@@ -1,0 +1,73 @@
+import { resolve } from 'node:path'
+import { defineConfig } from 'electron-vite'
+import vue from '@vitejs/plugin-vue'
+import type { Plugin } from 'vite'
+
+const r = (p: string) => resolve(import.meta.dirname, p)
+
+type Handler = (this: unknown, ...args: unknown[]) => unknown
+
+/**
+ * electron-vite 用 SSR 模式构建 preload（build.ssr = true），plugin-vue 会因此把 SFC 模板编译成
+ * ssrRender，在页面里挂载时没有 render 函数。preload 实际运行在浏览器环境，这里强制按客户端编译。
+ */
+function vueForPreload(): Plugin {
+  const plugin = vue() as Plugin
+  const patch = (hook: unknown, optIndex: number) => {
+    if (!hook || typeof hook !== 'object' || typeof (hook as { handler?: unknown }).handler !== 'function') {
+      throw new Error('@vitejs/plugin-vue hook shape changed, update vueForPreload()')
+    }
+    const h = hook as { handler: Handler }
+    const original = h.handler
+    h.handler = function (this: unknown, ...args: unknown[]) {
+      args[optIndex] = { ...(args[optIndex] as object | undefined), ssr: false }
+      return original.apply(this, args)
+    }
+  }
+  patch(plugin.load, 1) // load(id, opt)
+  patch(plugin.transform, 2) // transform(code, id, opt)
+  return plugin
+}
+
+export default defineConfig(({ mode }) => ({
+  // 主进程：package.json 为 "type": "module"，electron-vite 默认输出 ESM（out/main/index.js）。
+  // electron-store 12 只提供 ESM，所以主进程必须是 ESM；dependencies 默认外置，运行时从 node_modules 加载。
+  main: {
+    build: {
+      rolldownOptions: {
+        input: { index: r('src/main/index.ts') },
+      },
+    },
+  },
+  // preload：sandbox 下 preload 不能是 ESM，也不能 require 本地文件，所以每个入口打成一个独立的 CJS 文件，
+  // 依赖（vue）全部打进去：isolatedEntries 开、externalizeDeps 关。
+  preload: {
+    plugins: [vueForPreload()],
+    resolve: {
+      alias: {
+        // SSR 构建下默认会解析到 vue 的 node 版本，显式指向浏览器用的 runtime esm-bundler 版本
+        vue: r('node_modules/vue/dist/vue.runtime.esm-bundler.js'),
+      },
+    },
+    define: {
+      'process.env.NODE_ENV': JSON.stringify(mode === 'development' ? 'development' : 'production'),
+      __VUE_OPTIONS_API__: 'false',
+      __VUE_PROD_DEVTOOLS__: 'false',
+      __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',
+    },
+    build: {
+      isolatedEntries: true,
+      externalizeDeps: false,
+      rolldownOptions: {
+        input: {
+          main: r('src/preload/main/index.ts'),
+          player: r('src/preload/player/index.ts'),
+        },
+        output: {
+          format: 'cjs',
+          entryFileNames: '[name].cjs',
+        },
+      },
+    },
+  },
+}))

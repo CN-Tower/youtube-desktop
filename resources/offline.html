@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:" />
+    <title>无法连接到 YouTube</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #0f0f0f;
+        --fg2: #606060;
+        --line: rgba(0, 0, 0, 0.1);
+        --accent: #065fd4;
+        --accent-fg: #ffffff;
+        --code-bg: rgba(0, 0, 0, 0.05);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f0f0f;
+          --fg: #f1f1f1;
+          --fg2: #aaaaaa;
+          --line: rgba(255, 255, 255, 0.12);
+          --accent: #3ea6ff;
+          --accent-fg: #0f0f0f;
+          --code-bg: rgba(255, 255, 255, 0.08);
+        }
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        font-size: 14px;
+        line-height: 22px;
+      }
+      /* 无边框窗口：顶部 56px 作为拖拽区域，与 YouTube header 等高 */
+      .titlebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 56px;
+        -webkit-app-region: drag;
+      }
+      main {
+        box-sizing: border-box;
+        min-height: 100%;
+        padding: 96px 24px 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .card {
+        max-width: 520px;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-size: 22px;
+        line-height: 30px;
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 12px;
+        color: var(--fg2);
+      }
+      p strong {
+        color: var(--fg);
+        font-weight: 500;
+      }
+      code {
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: var(--code-bg);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px;
+      }
+      .actions {
+        margin-top: 24px;
+        display: flex;
+        gap: 12px;
+        -webkit-app-region: no-drag;
+      }
+      button {
+        height: 36px;
+        padding: 0 18px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      button.primary {
+        border-color: transparent;
+        background: var(--accent);
+        color: var(--accent-fg);
+      }
+      button:hover {
+        filter: brightness(1.08);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .detail {
+        margin-top: 20px;
+        font-size: 12px;
+        color: var(--fg2);
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="titlebar"></div>
+    <main>
+      <div class="card">
+        <h1>无法连接到 YouTube</h1>
+        <p id="ytdc-reason">网络连接失败。</p>
+        <p id="ytdc-hint-system" hidden>
+          当前代理设置为<strong>跟随系统</strong>，但系统代理没有开启或无法使用。YouTube 在部分地区不能直连，可以在
+          <strong>客户端设置 → 网络</strong> 里改为<strong>自定义</strong>，填写本机代理地址，例如
+          <code>http://127.0.0.1:7890</code>。
+        </p>
+        <p id="ytdc-hint-custom" hidden>
+          当前使用自定义代理 <code id="ytdc-proxy-url"></code>。请确认代理程序正在运行，或在
+          <strong>客户端设置 → 网络</strong> 里修改代理地址。
+        </p>
+        <p id="ytdc-hint-direct" hidden>
+          当前代理设置为<strong>不使用代理</strong>。如果所在网络不能直连 YouTube，请在
+          <strong>客户端设置 → 网络</strong> 里改为跟随系统或自定义代理。
+        </p>
+        <div class="actions">
+          <button id="ytdc-open-network" class="primary" type="button">打开网络设置</button>
+          <button id="ytdc-retry" type="button">重试</button>
+        </div>
+        <div class="detail">错误：<code id="ytdc-error">-</code></div>
+      </div>
+    </main>
+  </body>
+</html>

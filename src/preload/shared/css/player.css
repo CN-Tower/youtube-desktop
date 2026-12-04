@@ -1,0 +1,227 @@
+/* ===== 隐藏 YouTube header（docs 8.2）===== */
+#masthead-container,
+ytd-miniplayer,
+.ytp-miniplayer-button {
+  display: none !important;
+}
+
+/* 给客户端 header 让出 48px。变量设在 ytd-watch-flexy 自身，必须写在这个元素上 */
+ytd-app { --ytd-masthead-height: 48px !important; }
+ytd-watch-flexy { --ytd-watch-flexy-masthead-height: 48px !important; }
+ytd-shorts { --ytd-shorts-masthead-height: 48px !important; }
+
+html:not(.ytdc-html-fullscreen) ytd-page-manager#page-manager {
+  margin-top: 48px !important;
+}
+
+/* ===== 播放页 header（docs 8.3）===== */
+#ytdc-player-header {
+  --ytdc-bg: #ffffff;
+  --ytdc-fg: #0f0f0f;
+  --ytdc-line: rgba(0, 0, 0, 0.1);
+  --ytdc-hover: rgba(0, 0, 0, 0.05);
+  --ytdc-wc-height: 48px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  background: var(--ytdc-bg);
+  color: var(--ytdc-fg);
+  border-bottom: 1px solid var(--ytdc-line);
+  z-index: 2147483000;
+  font-family: 'Roboto', 'Arial', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  user-select: none;
+  -webkit-app-region: drag;
+}
+html[dark] #ytdc-player-header {
+  --ytdc-bg: #0f0f0f;
+  --ytdc-fg: #f1f1f1;
+  --ytdc-line: rgba(255, 255, 255, 0.1);
+  --ytdc-hover: rgba(255, 255, 255, 0.1);
+}
+/* 交通灯 x: 12 + 交通灯宽度 + 8px 间距（macOS 15 及以前 72px，macOS 26 起 80px） */
+html.ytdc-mac #ytdc-player-header { padding-left: calc(12px + var(--ytdc-tl-width, 52px) + 8px); }
+html.ytdc-mac.ytdc-fullscreen #ytdc-player-header { padding-left: 12px; }
+html.ytdc-win #ytdc-player-header { padding-right: 0; }
+
+.ytdc-ph-left,
+.ytdc-ph-right {
+  display: flex;
+  align-items: center;
+  flex: none;
+  position: relative;
+  z-index: 1;
+}
+.ytdc-ph-right { margin-left: auto; }
+.ytdc-ph-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  max-width: calc(100% - 2 * var(--ytdc-title-side, 260px));
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.ytdc-ph-home {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--ytdc-hover);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.ytdc-ph-home svg { width: 20px; height: 20px; }
+.ytdc-ph-home:hover { filter: brightness(0.95); }
+html[dark] .ytdc-ph-home:hover { filter: brightness(1.3); }
+
+.ytdc-ph-btn {
+  width: 32px;
+  height: 32px;
+  margin: 0 0 0 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.ytdc-ph-btn svg { width: 20px; height: 20px; transition: transform 0.15s; }
+.ytdc-ph-btn:hover,
+.ytdc-ph-btn.ytdc-active { background: var(--ytdc-hover); }
+.ytdc-ph-btn.ytdc-pinned svg { transform: rotate(-45deg); }
+.ytdc-ph-home:focus-visible,
+.ytdc-ph-btn:focus-visible { box-shadow: 0 0 0 2px #065fd4; outline: none; }
+.ytdc-ph-close-page { margin-left: 6px; display: none; }
+html.ytdc-embedded .ytdc-ph-close-page { display: inline-flex; }
+
+.ytdc-ph-sep {
+  width: 1px;
+  height: 16px;
+  margin-left: 20px;
+  background: var(--ytdc-line);
+}
+.ytdc-ph-right #ytdc-window-controls { height: 48px; }
+
+/* 播放器全屏：隐藏客户端 header，交给 YouTube 自己的全屏布局 */
+html.ytdc-html-fullscreen #ytdc-player-header { display: none !important; }
+
+/* ===== 小窗、悬浮窗：播放器铺满视口（docs 8.6、9.4）===== */
+html.ytdc-mini,
+html.ytdc-mini body,
+html.ytdc-float,
+html.ytdc-float body {
+  overflow: hidden !important;
+}
+html.ytdc-mini ytd-app,
+html.ytdc-float ytd-app {
+  visibility: hidden !important; /* 不用 display: none，避免播放器被卸载 */
+}
+html.ytdc-mini #ytdc-player-header,
+html.ytdc-float #ytdc-player-header {
+  display: none !important;
+}
+html.ytdc-mini .ytdc-fill-player,
+html.ytdc-float .ytdc-fill-player {
+  visibility: visible !important;
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  z-index: 2147482000 !important;
+  border-radius: 0 !important;
+}
+html.ytdc-mini .ytdc-fill-player video,
+html.ytdc-float .ytdc-fill-player video {
+  visibility: visible !important;
+}
+
+/* 悬浮条（小窗、悬浮窗） */
+#ytdc-mini-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 8px 0 12px;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  color: #fff;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0));
+  z-index: 2147483000;
+  font-family: 'Roboto', 'Arial', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 13px;
+  user-select: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+html.ytdc-mini #ytdc-mini-bar,
+html.ytdc-float #ytdc-mini-bar { display: flex; }
+html.ytdc-mini #ytdc-mini-bar { -webkit-app-region: drag; }
+/* 给交通灯留位：12 + 交通灯宽度 + 16（macOS 15 及以前 80px，与 docs 一致） */
+html.ytdc-mac.ytdc-mini #ytdc-mini-bar { padding-left: calc(12px + var(--ytdc-tl-width, 52px) + 16px); }
+#ytdc-mini-bar.ytdc-visible { opacity: 1; pointer-events: auto; }
+html.ytdc-mini #ytdc-mini-bar:not(.ytdc-visible) { -webkit-app-region: no-drag; }
+.ytdc-mb-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0 6px;
+  font-weight: 500;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
+}
+.ytdc-mb-btn {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.ytdc-mb-btn svg { width: 20px; height: 20px; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)); transition: transform 0.15s; }
+.ytdc-mb-btn:hover { background: rgba(255, 255, 255, 0.15); }
+.ytdc-mb-btn.ytdc-pinned svg { transform: rotate(-45deg); }
+.ytdc-mb-mini-only, .ytdc-mb-float-only, .ytdc-mb-win-only { display: none; }
+html.ytdc-mini .ytdc-mb-mini-only,
+html.ytdc-float .ytdc-mb-float-only { display: inline-flex; }
+html.ytdc-win.ytdc-mini .ytdc-mb-win-only { display: inline-flex; }
+html.ytdc-float #ytdc-mini-bar { cursor: grab; }
+html.ytdc-float.ytdc-float-dragging #ytdc-mini-bar { cursor: grabbing; }

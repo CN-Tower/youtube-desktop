@@ -1,0 +1,163 @@
+/**
+ * IPC 通道集中声明（docs 4.4、6.3、第 10 节）。
+ * 主进程和 preload 都从这里引用通道名和载荷类型；每个页面 → 主进程的通道声明允许的调用方角色，
+ * 主进程在 IpcRouter 统一校验。
+ */
+import type { Settings, SettingsPatch, WindowMode } from './settings'
+
+export type Role = 'main' | 'player'
+export type Platform = 'darwin' | 'win32' | 'linux'
+
+export interface WindowState {
+  maximized: boolean
+  fullscreen: boolean
+  focused: boolean
+}
+
+export interface NavState {
+  canGoBack: boolean
+  canGoForward: boolean
+  loading: boolean
+}
+
+export interface PlayerPageState {
+  /** 单窗口模式：播放页嵌在主窗口里（显示"关闭当前页"） */
+  embedded: boolean
+  pinned: boolean
+  mini: boolean
+  /** 单窗口模式：主界面右下角悬浮窗 */
+  float: boolean
+  /** 窗口模式切换后恢复播放：原来是暂停的，开始播放时立即暂停 */
+  startPaused: boolean
+}
+
+export interface HoverState {
+  inWindow: boolean
+  inBar: boolean
+}
+
+export type UpdateState = 'idle' | 'disabled' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error'
+
+export interface UpdateStatus {
+  state: UpdateState
+  message?: string
+  version?: string
+}
+
+export interface AppInfo {
+  name: string
+  version: string
+  electron: string
+  chrome: string
+  platform: Platform
+  /** 播放页当前是否打开（切换窗口模式前确认用） */
+  playerOpened: boolean
+}
+
+export type ModeSwitchResult = { ok: true } | { ok: false; reason: 'busy' | 'invalid' | 'error' }
+
+export type SettingsSetResult = { ok: true; settings: Settings } | { ok: false; error: string }
+
+export type FloatDragPhase = 'start' | 'move' | 'end'
+
+export type LogLevel = 'info' | 'warn' | 'error'
+
+/** 页面 → 主进程，单向（ipcRenderer.send） */
+export interface SendChannels {
+  'window:minimize': void
+  'window:toggle-maximize': void
+  'window:close': void
+  'window:titlebar-dblclick': void
+  'nav:back': void
+  'nav:forward': void
+  'nav:reload': void
+  'video:open': { url: string }
+  'main:open-url': { url: string }
+  'player:go-main': void
+  'player:toggle-pin': void
+  'player:enter-mini': void
+  'player:exit-mini': void
+  'player:toggle-mini': void
+  'player:close': void
+  /** 悬浮窗"恢复"：重新铺满主窗口 */
+  'player:restore': void
+  'player:video-ratio': number
+  'player:float-drag': { phase: FloatDragPhase }
+  /** 小窗悬浮条是否显示，macOS 交通灯随之显示 / 隐藏 */
+  'player:bar-visible': boolean
+  'app:theme': 'dark' | 'light'
+  'app:log': { level: LogLevel; message: string }
+}
+
+/** 页面 → 主进程，有返回值（ipcRenderer.invoke） */
+export interface InvokeChannels {
+  'settings:get': { args: void; result: Settings }
+  'settings:set': { args: SettingsPatch; result: SettingsSetResult }
+  'window-mode:set': { args: WindowMode; result: ModeSwitchResult }
+  'app:check-update': { args: void; result: UpdateStatus }
+  'app:install-update': { args: void; result: void }
+  'app:info': { args: void; result: AppInfo }
+  'app:open-external': { args: { url: string }; result: void }
+}
+
+/** 主进程 → 页面 */
+export interface PushChannels {
+  'window:state': WindowState
+  'nav:state': NavState
+  'main:covered': boolean
+  'player:state': PlayerPageState
+  'player:hover': HoverState
+  'settings:changed': Settings
+  'window-mode:switching': boolean
+  'update:status': UpdateStatus
+  /** 主进程请求主页面打开设置 modal（应用菜单"设置…"） */
+  'settings:open': void
+}
+
+export type SendChannel = keyof SendChannels
+export type InvokeChannel = keyof InvokeChannels
+export type PushChannel = keyof PushChannels
+
+const BOTH: readonly Role[] = ['main', 'player']
+const MAIN: readonly Role[] = ['main']
+const PLAYER: readonly Role[] = ['player']
+
+/** 每个通道允许的调用方（docs 10 "调用方" 列） */
+export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
+  'window:minimize': BOTH,
+  'window:toggle-maximize': BOTH,
+  'window:close': BOTH,
+  'window:titlebar-dblclick': BOTH,
+  'nav:back': MAIN,
+  'nav:forward': MAIN,
+  'nav:reload': MAIN,
+  'video:open': MAIN,
+  'main:open-url': PLAYER,
+  'player:go-main': PLAYER,
+  'player:toggle-pin': PLAYER,
+  'player:enter-mini': PLAYER,
+  'player:exit-mini': PLAYER,
+  'player:toggle-mini': PLAYER,
+  'player:close': PLAYER,
+  'player:restore': PLAYER,
+  'player:video-ratio': PLAYER,
+  'player:float-drag': PLAYER,
+  'player:bar-visible': PLAYER,
+  'app:theme': BOTH,
+  'app:log': BOTH,
+}
+
+export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
+  'settings:get': MAIN,
+  'settings:set': MAIN,
+  'window-mode:set': MAIN,
+  'app:check-update': MAIN,
+  'app:install-update': MAIN,
+  'app:info': MAIN,
+  'app:open-external': MAIN,
+}
+
+/** preload 通过 additionalArguments 拿到的启动参数前缀 */
+export const ARG_PLATFORM = '--ytdc-platform='
+/** macOS 交通灯三个按钮的总宽（pt） */
+export const ARG_TL_WIDTH = '--ytdc-tl-width='

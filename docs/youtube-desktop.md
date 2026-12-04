@@ -1,0 +1,1536 @@
+# YouTube 桌面客户端技术方案
+
+## 1. 概述
+
+用 Electron 承载 `https://www.youtube.com` 网页，做一个 macOS / Windows 桌面客户端。页面内容（首页、搜索、频道、订阅、播放器）全部使用 YouTube 官方网页，客户端只做三件事：
+
+- 窗口：主窗口负责浏览，播放窗口负责播放，支持多窗口 / 单窗口两种窗口模式；
+- header：主窗口沿用 YouTube 网页自带的 header，只做平台适配和按钮注入；播放窗口隐藏 YouTube header，换成客户端自己的 header；
+- 播放窗口能力：回到主界面、固定（置顶）、小窗播放。
+
+| 项目 | 内容 |
+| --- | --- |
+| 目标平台 | macOS 12+（Apple Silicon / Intel）、Windows 10 / 11 |
+| 页面来源 | `https://www.youtube.com`（远程网页，不打包页面代码） |
+| Electron | 45.x（2026-12-04 npm 最新为 45.6.1，第 3 节的验证基于该版本） |
+| 默认窗口模式 | 多窗口 |
+| 应用名 / 图标 | `Tube Desktop`，自绘占位图标；不使用 YouTube 的名称和 logo（13.3） |
+| 参考项目 | `bili-utils/bilibili-electron`（Electron 22.3.27） |
+| 文档状态 | 第一版，2026-12-04；同日按实现结果补充（第 17 节） |
+
+参考项目中可以直接借鉴的部分：
+
+| 参考点 | 参考项目位置 | 本方案的处理 |
+| --- | --- | --- |
+| 播放页 header（回到主界面、置顶、小窗、Windows 三键） | `src/render/components/player/PlayerHeader.vue` | 交互和尺寸照搬（48px、mac 左侧 65px 留白），实现改为向 YouTube 页面注入 DOM |
+| 小窗 header | `src/render/components/player/PlayerMiniHeader.vue` | 同上，渐变悬浮条，悬停显示 |
+| 窗口参数与交通灯位置 | `src/main/config/window-config.ts`、`src/main/window/window.factory.ts` | 播放窗口沿用 `{ x: 12, y: 16 }`；主窗口按 YouTube 56px header 重新计算 |
+| 小窗进入 / 退出 | `src/main/window/window.service.ts` 的 `miniPlayerWindow` / `unminPlayerWindow` | 沿用"两套窗口状态 + 锁定宽高比 + 鼠标轮询"的做法 |
+| 单窗口模式 | `specs/single-win-mode.md`、`src/main/window/window-host.service.ts` | 沿用"逻辑窗口与承载方式分离"的思路，只有播放页一种嵌入页面，规模小很多 |
+| 主进程框架 | NestJS + 自定义 IPC 层 | 不引入 NestJS，见 4.4 |
+
+## 2. 需求
+
+### 2.1 主窗口
+
+- 加载 `youtube.com`，使用网页默认 header（masthead）。
+- macOS：
+  - 左上角显示系统交通灯（红绿灯）；
+  - YouTube 的菜单按钮和 logo 整体右移，给交通灯让位；
+  - logo 右侧依次显示后退、前进、刷新、设置四个按钮；
+  - 点击设置弹出客户端设置 modal。
+- Windows：
+  - 不显示交通灯，菜单按钮和 logo 保持 YouTube 默认位置，logo 右侧同样显示四个按钮；
+  - header 右侧内容（通知、头像等）整体左移，最右侧放最小化、最大化 / 还原、关闭三键。
+- 主窗口不播放任何视频。点击视频后在播放窗口打开。
+
+### 2.2 播放窗口
+
+- 加载 YouTube 播放页（`/watch`、`/shorts`、`/live`），隐藏 YouTube 默认 header。
+- 顶部是客户端 header，交互参考 B 站客户端播放页：
+  - 左侧：回到主界面；
+  - 中间：视频标题；
+  - 右侧：固定（置顶）、小窗播放；Windows 再加三键。
+- 小窗播放：窗口缩小、置顶、锁定视频宽高比，header 变为悬停显示的悬浮条。
+
+### 2.3 窗口模式
+
+- 客户端设置中提供"多窗口模式 / 单窗口模式"，默认多窗口。
+- 多窗口：主窗口、播放窗口是两个独立窗口。
+- 单窗口：播放页铺满主窗口显示，"回到主界面"后播放页缩为主窗口右下角的悬浮窗继续播放。
+- 切换后立即生效，已打开的播放页按新模式重新打开，并从原进度继续播放。
+
+### 2.4 非目标
+
+- 不重写 YouTube 页面，不替换播放器，不调用 YouTube Data API。
+- 不去广告，不下载视频，不处理付费 / DRM 内容（见第 15 节）。
+- 不支持 Linux（技术上可行，一期不测试、不发布）。
+
+## 3. 已验证的关键事实
+
+方案中的关键假设在 2026-12-04 做过验证。环境：macOS，Electron 45.6.1（Chromium 156），`contextIsolation: true`、`sandbox: true`；另用 Chrome 158 检查 YouTube 的 DOM 和样式。
+
+| # | 结论 | 对方案的影响 |
+| --- | --- | --- |
+| 1 | `youtube.com` 响应头带 `X-Frame-Options: SAMEORIGIN` | 不能用 `<iframe>` 嵌入，用 `BrowserWindow.loadURL` / `WebContentsView` 承载 |
+| 2 | CSP 带 `require-trusted-types-for 'script'`。preload（隔离世界）中给 `innerHTML` 赋值、`DOMParser.parseFromString` 都会被拦截；`document.createElement` / `createElementNS` 正常；`trustedTypes.createPolicy` 可以创建任意名称的策略（CSP 中没有 `trusted-types` 指令） | 注入 UI 一律用 DOM API 创建节点，不用 `innerHTML` 拼模板（7.5） |
+| 3 | Vue 3.5.47 的 `runtime-dom` 会自行创建名为 `vue` 的 Trusted Types 策略 | 设置 modal 可以用 Vue（7.7） |
+| 4 | `webFrame.insertCSS` 在 YouTube 的 CSP 下生效；在 preload 顶层（`document.readyState` 为 `loading`）调用，`#masthead-container` 第一次出现时就已经是 `display: none` | 播放窗口隐藏 header 不会闪 |
+| 5 | Shadow DOM（`mode: 'closed'`）+ `adoptedStyleSheets` 样式正常生效 | 设置 modal 用 Shadow DOM 隔离样式 |
+| 6 | 隔离世界读取 `yt-navigate` 事件的 `detail` 得到 `null`，但在捕获阶段调用 `stopImmediatePropagation()` 能阻止 YouTube 站内跳转 | 需要读取跳转目标时，监听要装在主世界 |
+| 7 | `contextBridge.executeInMainWorld` 可用。装在主世界的 `yt-navigate` 捕获监听能读到 `detail.endpoint.watchEndpoint` 和 `commandMetadata.webCommandMetadata.url`（如 `/watch?v=JlZSZCKQqYM`），拦截后页面地址不变，再用 `postMessage` 把地址交给隔离世界 | 视频拦截的主路径（7.8） |
+| 8 | masthead 高 56px，结构为 `#container > #start / #center / #end`，`#container` 左右内边距 16px；`#start` 内依次是 `#back-button`（默认隐藏）、`#guide-button`（40×40）、`#logo` | 主窗口 header 的适配点（7.3、7.4） |
+| 9 | 视口 1400px 时侧栏常驻；1100px 时侧栏变为浮层抽屉，抽屉自带一份菜单按钮 + logo 的 header，位于 y=0，`z-index` 2030，高于 masthead 的 2020 | macOS 下抽屉 header 同样要给交通灯让位，并设为不可拖拽（7.3、7.6） |
+| 10 | 播放页 `#page-manager` 的 `margin-top` 为 56px；播放器高度由 `ytd-watch-flexy` 上的 `--ytd-watch-flexy-masthead-height` 等变量计算，变量设在 `ytd-watch-flexy` 自身，只覆盖 `ytd-app` 上的变量不生效 | 覆盖时直接写在 `ytd-watch-flexy` 上；改为 48px 后默认布局和影院模式的播放器位置正确（实测 1100×720 视口影院模式播放器为 y=48、1100×551） |
+| 11 | 把 `#movie_player` 用 CSS 固定铺满视口后派发一次 `resize` 事件，播放器按新尺寸重新布局（视频 1100×619 居中、控制栏铺满宽度）；去掉样式后恢复原布局 | 小窗、悬浮窗只需切换页面样式，播放不中断（8.6） |
+| 12 | 文档级读取不到 `--yt-spec-text-primary` 等主题变量（为空，或指向混淆过的变量名）；暗色主题由 `html[dark]` 属性表示 | 客户端 UI 自带一套颜色，按 `html[dark]` 切换 |
+| 13 | Electron 45 默认使用系统代理（本机代理 127.0.0.1:7890 下无需配置即可打开 YouTube）；`WebContentsView`、`webContents.navigationHistory` 可用 | 代理默认跟随系统；单窗口模式用 `WebContentsView` |
+
+未验证、需要在 M0 完成的事项见 16.2。
+
+## 4. 技术选型
+
+### 4.1 技术栈
+
+| 项 | 选择 | 说明 |
+| --- | --- | --- |
+| 运行时 | Electron 45.x | 使用 `WebContentsView`（`BrowserView` 自 Electron 30 起已废弃）、`contextBridge.executeInMainWorld` |
+| 语言 | TypeScript | 主进程、preload、注入 UI 共用类型 |
+| 构建 | electron-vite 6 | 主进程、两个 preload 分别构建；preload 打成单个 CommonJS 文件（sandbox 下 preload 不能加载其它本地模块） |
+| 注入 UI | 原生 DOM（header 按钮）+ Vue 3.5（设置 modal） | 见 4.3 |
+| 存储 | electron-store 12 | 设置、窗口位置；12.x 只提供 ESM，主进程按 ESM 构建 |
+| 打包 / 更新 | electron-builder 26 + electron-updater 6 | macOS dmg + zip（签名、公证），Windows NSIS |
+| 测试 | Playwright（`_electron`） | 见第 14 节 |
+
+### 4.2 页面承载方式
+
+| 方式 | 结论 |
+| --- | --- |
+| `<iframe src="https://www.youtube.com">` | 被 `X-Frame-Options` 拒绝，不可行 |
+| `<webview>` | 官方不推荐，且需要本地壳页面，层级和事件都多一层，不采用 |
+| `BrowserWindow.loadURL` | 主窗口、多窗口模式的播放窗口采用 |
+| `WebContentsView` | 单窗口模式下播放页挂在主窗口上，采用 |
+
+需求里的"网页嵌入"在本方案中指 Electron 直接加载远程网页，客户端 UI 通过 preload 注入到网页里，没有本地壳页面。
+
+### 4.3 客户端 UI 放在哪里
+
+**header 按钮、播放页 header**：注入到 YouTube 页面，用 `document.createElement` / `createElementNS` 直接创建节点。数量少，结构固定，不需要框架。
+
+**设置 modal**：两种做法对比：
+
+| 维度 | A. 页面内 Shadow DOM（采用） | B. 盖在主窗口上的透明 `WebContentsView`，加载本地页面 |
+| --- | --- | --- |
+| 实现量 | 一个挂载点，显示 / 隐藏改 CSS | 视图创建、布局、焦点、Esc、窗口缩放都要处理 |
+| 与 YouTube 的隔离 | Shadow DOM 隔离样式；需要拦截键盘事件，避免触发 YouTube 快捷键 | 完全隔离，不受 Trusted Types 影响 |
+| Windows 拖拽区域 | 不涉及 | 宿主页面的拖拽区域会盖过上层视图（参考项目在 Electron 22 上实测），要先清掉主页面的拖拽区域 |
+| 受 YouTube 改版影响 | 只依赖 `document.body` | 不受影响 |
+
+选择 A。B 的优势在于完全隔离，但多出的视图管理和 Windows 拖拽问题成本更高。如果 YouTube 以后在 CSP 中加入 `trusted-types` 指令限制策略名，Vue 无法创建策略，再改为 B。
+
+### 4.4 主进程结构
+
+参考项目用 NestJS 组织几十个模块。本项目主进程只有窗口、导航、设置三块逻辑，按功能分目录、用普通 class 和函数组织即可。保留参考项目两个做法：
+
+- IPC 通道集中声明在 `src/shared/ipc.ts`，主进程、preload 都从这里引用；
+- 每个通道声明允许的调用方（主窗口页面 / 播放页面），在统一入口校验（6.3）。
+
+### 4.5 Windows 三键：自绘还是系统
+
+Electron 提供 `titleBarOverlay`，由系统绘制三键，Windows 11 悬停最大化按钮时有贴靠布局（Snap Layouts）浮层。没有采用，原因：
+
+- 小窗需要三键随 header 悬停显示、移开隐藏，系统三键不能隐藏；
+- 单窗口模式下 header 高度在 56px 和 48px 之间切换，悬浮窗、小窗也各有布局，自绘更好控制；
+- 与参考项目一致。
+
+代价是失去 Snap Layouts 浮层（`Win + Z` 和拖到屏幕边缘贴靠仍然可用）。
+
+## 5. 总体架构
+
+### 5.1 进程与职责
+
+```mermaid
+flowchart LR
+    subgraph Main["主进程"]
+        WM["WindowManager<br/>主窗口 / 播放窗口"]
+        HOST["PlayerHost<br/>多窗口 / 单窗口承载"]
+        NAV["NavGuard<br/>导航拦截 / 外链"]
+        IPC["IpcRouter<br/>调用方校验"]
+        ST["Settings<br/>electron-store"]
+    end
+    subgraph MainPage["主窗口：youtube.com"]
+        MP["main-preload<br/>header 适配 / 四个按钮 / 三键 / 设置 modal / 视频拦截"]
+        MW1["主世界 hook<br/>yt-navigate 拦截"]
+    end
+    subgraph PlayerPage["播放窗口：youtube.com/watch"]
+        PP["player-preload<br/>隐藏 masthead / 播放页 header / 小窗 / 悬浮窗"]
+        MW2["主世界 hook<br/>站内跳转分流"]
+    end
+    MW1 -- postMessage --> MP
+    MW2 -- postMessage --> PP
+    MP --> IPC
+    PP --> IPC
+    IPC --> WM
+    IPC --> HOST
+    IPC --> ST
+    NAV --> HOST
+```
+
+- 主进程不解析 YouTube DOM。所有 DOM 适配都在 preload 中，YouTube 改版时改动集中在 `src/preload/`。
+- 主世界 hook 只做一件事：读取 `yt-navigate` 的跳转目标，按规则拦截并通知隔离世界。其余逻辑都在隔离世界。
+- `PlayerHost` 对外提供 `open`、`goMain`、`togglePin`、`enterMini`、`exitMini`、`close`，内部按窗口模式分别用播放窗口或主窗口内的视图实现。其它模块不关心当前是哪种模式。
+
+### 5.2 目录结构
+
+```text
+youtube-desktop/
+├─ docs/youtube-desktop.md
+├─ electron.vite.config.ts
+├─ electron-builder.yml
+├─ src/
+│  ├─ main/
+│  │  ├─ index.ts                 # 生命周期、单实例、session 初始化
+│  │  ├─ session.ts               # 分区、UA、权限、代理
+│  │  ├─ windows/
+│  │  │  ├─ main-window.ts        # 主窗口创建与事件
+│  │  │  ├─ player-window.ts      # 多窗口模式的播放窗口
+│  │  │  ├─ player-host.ts        # 播放页承载：多窗口 / 单窗口 / 小窗 / 悬浮窗
+│  │  │  ├─ window-state.ts       # 位置、尺寸、最大化记忆（正常 / 小窗两份）
+│  │  │  └─ traffic-light.ts      # macOS 交通灯位置常量与切换
+│  │  ├─ nav-guard.ts             # will-navigate、window.open、外链
+│  │  ├─ ipc-router.ts            # 通道注册与调用方校验
+│  │  ├─ settings.ts              # 设置读写、校验、广播
+│  │  ├─ tray.ts                  # Windows 托盘
+│  │  └─ updater.ts
+│  ├─ preload/
+│  │  ├─ main/                    # 主窗口 preload 入口与模块
+│  │  │  ├─ index.ts
+│  │  │  ├─ masthead.ts           # header 让位、四个按钮、重挂载
+│  │  │  ├─ window-controls.ts    # Windows 三键
+│  │  │  ├─ video-intercept.ts    # 视频拦截（隔离世界部分）
+│  │  │  ├─ media-block.ts        # 主窗口禁止播放
+│  │  │  └─ settings-modal/       # Vue 3 设置 modal
+│  │  ├─ player/
+│  │  │  ├─ index.ts
+│  │  │  ├─ header.ts             # 48px 播放页 header
+│  │  │  ├─ mini.ts               # 小窗布局与悬浮条
+│  │  │  ├─ float.ts              # 单窗口悬浮窗布局与拖动
+│  │  │  └─ nav-split.ts          # 播放页内站内跳转分流
+│  │  └─ shared/
+│  │     ├─ main-world-hook.ts    # 注入主世界的 yt-navigate 监听
+│  │     ├─ dom.ts                # h()、svg() 等 DOM 工具，不使用 innerHTML
+│  │     ├─ icons.ts              # 图标 path 数据
+│  │     ├─ selectors.ts          # YouTube 选择器集中定义
+│  │     ├─ theme.ts              # html[dark] 监听
+│  │     └─ css/                  # 以 ?inline 导入的样式
+│  └─ shared/
+│     ├─ ipc.ts                   # 通道、载荷类型、允许的调用方
+│     ├─ settings.ts              # Settings 类型与默认值
+│     └─ urls.ts                  # YouTube URL 分类（主进程、preload 共用）
+└─ tests/
+   ├─ fixtures/                   # 仿 YouTube DOM 结构的本地页面
+   └─ e2e/
+```
+
+注入样式的类名统一用 `ytdc-` 前缀（YouTube Desktop Client）。`ytd-` 是 YouTube 自己的自定义元素前缀（`ytd-app`、`ytd-masthead`），不能使用。
+
+### 5.3 状态模型
+
+```ts
+type WindowMode = 'multi' | 'single'
+
+interface PlayerState {
+  opened: boolean        // 播放页是否打开（被关闭后为 false）
+  shown: boolean         // 单窗口：是否铺满主窗口；多窗口：播放窗口是否可见
+  pinned: boolean        // 置顶
+  mini: boolean          // 小窗
+  float: boolean         // 单窗口：是否为主界面右下角悬浮窗
+  videoRatio: number     // 当前视频宽高比，小窗锁定比例用，默认 16 / 9
+}
+```
+
+| 场景 | 多窗口 | 单窗口 |
+| --- | --- | --- |
+| 浏览 | 主窗口 | 主窗口，播放视图未挂载 |
+| 播放 | 播放窗口 | 播放视图铺满主窗口 |
+| 回到主界面 | 主窗口到前台，播放窗口继续播放 | 播放视图缩为右下角悬浮窗继续播放 |
+| 小窗 | 播放窗口缩小、置顶 | 主窗口整体缩小为小窗，播放视图保持铺满 |
+| 关闭播放页 | 播放窗口隐藏，页面换成 `about:blank` | 移除播放视图，页面换成 `about:blank` |
+
+## 6. 安全与会话
+
+### 6.1 webPreferences
+
+YouTube 是远程页面，不能沿用参考项目的 `nodeIntegration: true`、`webSecurity: false`：
+
+```ts
+const webPreferences: WebPreferences = {
+  partition: 'persist:youtube',   // 主窗口、播放窗口共用，登录态一致
+  contextIsolation: true,
+  sandbox: true,                  // preload 只用 ipcRenderer、webFrame、contextBridge，sandbox 下都可用（已验证）
+  nodeIntegration: false,
+  webSecurity: true,
+  spellcheck: false,
+  preload: join(__dirname, '../preload/main.cjs'),   // 播放页为 player.cjs
+}
+```
+
+- 不向主世界暴露任何 API。主世界 hook 通过 `contextBridge.executeInMainWorld` 注入，只调用 `postMessage`。
+- 主世界 hook 发出的消息带一个每次加载随机生成的 token。页面脚本理论上能伪造消息，所以主进程对 `video:open` 等通道的 URL 再做一次白名单校验（6.3），最坏情况只是打开一个 YouTube 视频。
+
+### 6.2 session
+
+```ts
+const ses = session.fromPartition('persist:youtube')
+
+// 1. UA：去掉 Electron 和应用名标识，版本号跟随内置 Chromium，不写死
+app.userAgentFallback = buildChromeUA(process.versions.chrome)
+
+// 2. 权限：只放行播放需要的
+ses.setPermissionRequestHandler((_wc, permission, cb) => {
+  cb(['fullscreen', 'clipboard-sanitized-write', 'mediaKeySystem'].includes(permission))
+})
+
+// 3. 代理：默认跟随系统；设置中选择"自定义"时
+await ses.setProxy({ proxyRules: 'socks5://127.0.0.1:7890', proxyBypassRules: '<local>' })
+```
+
+```ts
+function buildChromeUA(chrome: string) {
+  const major = chrome.split('.')[0]
+  const os =
+    process.platform === 'darwin' ? 'Macintosh; Intel Mac OS X 10_15_7' : 'Windows NT 10.0; Win64; x64'
+  return `Mozilla/5.0 (${os}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`
+}
+```
+
+- 用 `app.userAgentFallback` 统一设置，Service Worker 和新开的窗口也生效。
+- 版本号只保留主版本（与 Chrome 自身的 UA 精简规则一致）。
+- **实测后放弃伪装（17.2）**：伪装成 Chrome UA 后，YouTube 在播放约 45s 时拒绝视频流（`ump.spsrejectfailure`），Google 登录也照样被拒绝。实现改为保留 Electron 默认 UA（Chromium 实际版本 + `Electron/45.6.1`），与 Client Hints（品牌为 `Chromium`）一致，只去掉 UA 里的应用名一段。上面的 `buildChromeUA` 不再使用。
+- 通知、地理位置、摄像头、麦克风等一律拒绝。
+
+### 6.3 IPC 调用方校验
+
+- webContents 创建时登记角色：`main`（主窗口页面）、`player`（播放窗口或播放视图的页面）。
+- `src/shared/ipc.ts` 为每个通道声明允许的角色。`IpcRouter` 收到调用时，先查 `event.sender.id` 的角色，不在允许列表中就拒绝并打日志。
+- 页面是远程的，还要校验 `event.senderFrame` 是顶层 frame，且 `senderFrame.url` 的域名是 `www.youtube.com`（或 `m.youtube.com`，会被重定向）。
+- 带 URL 的通道（`video:open`、`main:open-url`）在主进程按 `src/shared/urls.ts` 再分类一次，只接受 `https://www.youtube.com/*`、`https://youtu.be/*`。
+
+### 6.4 导航与外链
+
+| 情况 | 处理 |
+| --- | --- |
+| 站内导航 | 允许（主窗口的视频跳转先被拦截，见 7.8） |
+| Google 登录（`accounts.google.com` 等登录域名） | ~~在当前窗口内允许~~ 改为在独立的登录窗口打开（系统标题栏、不加载 preload、共用 `persist:youtube`），登录完成回到 YouTube 后关闭，主窗口重新加载；Google 拒绝时降级（17.3） |
+| 其它站外链接（`will-navigate`） | 阻止，`shell.openExternal` 打开 |
+| `window.open`、`target=_blank`、Ctrl / Cmd + 点击、中键 | `setWindowOpenHandler` 一律 `deny`；视频地址交给播放页，站内其它地址在主窗口打开，站外地址用系统浏览器打开 |
+| `shell.openExternal` 的协议 | 只允许 `https:`、`http:`、`mailto:` |
+| 证书错误 | 保持 Chromium 默认行为，不注册 `certificate-error` 放行 |
+
+## 7. 主窗口
+
+### 7.1 窗口参数
+
+```ts
+const MAIN_WINDOW = { defaultWidth: 1280, defaultHeight: 800, minWidth: 1000, minHeight: 640 }
+
+const mainWindow = new BrowserWindow({
+  ...mainWindowState.bounds(),          // 记忆的位置尺寸，超出屏幕时回到默认值
+  minWidth: MAIN_WINDOW.minWidth,
+  minHeight: MAIN_WINDOW.minHeight,
+  show: false,
+  titleBarStyle: 'hidden',              // mac 保留交通灯；Windows 去掉标题栏，保留缩放边框
+  trafficLightPosition: MAIN_TRAFFIC_LIGHT,
+  backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f0f0f' : '#ffffff',
+  webPreferences: { ...webPreferences, preload: join(__dirname, '../preload/main.cjs') },
+})
+mainWindow.loadURL('https://www.youtube.com/')
+mainWindow.once('ready-to-show', () => mainWindow.show())
+```
+
+- `minWidth: 1000`：左侧多了交通灯留白和四个按钮（约 260px），再窄搜索框会被压得过短。
+- 背景色按系统主题取，减少首屏白闪。YouTube 的主题以页面 `html[dark]` 为准，页面加载后 preload 把实际主题通知主进程，主进程更新 `setBackgroundColor`。
+
+### 7.2 注入流程
+
+`src/preload/main/index.ts` 在 preload 顶层执行：
+
+1. 安装主世界 hook（7.8）。要在 YouTube 脚本执行前完成，所以放在顶层，不等 `DOMContentLoaded`。
+2. `webFrame.insertCSS(mainCss)`：header 让位、拖拽区域、禁止预览等全部样式。顶层调用即可生效（第 3 节第 4 条）。
+3. 给 `<html>` 加平台类名 `ytdc-mac` / `ytdc-win`。~~`<html>` 在 preload 执行时已经存在。~~ 实测 Electron 45.6.1 的 preload 顶层执行时 `document.documentElement` 为 `null`，直接操作会抛错、整个 preload 失败。`htmlClass()` 先记下类名，用 `MutationObserver` 监听 `document` 的子节点，`<html>` 一出现就补上（回调在微任务里执行，早于首帧）。`insertCSS` 不受影响。
+4. `DOMContentLoaded` 后：
+   - 等 `ytd-masthead #logo` 出现，插入四个按钮；
+   - Windows 下插入三键；
+   - 创建设置 modal 的挂载点（首次打开时才挂载 Vue 应用）；
+   - 安装隔离世界的视频拦截、禁止播放逻辑；
+   - 监听 `html[dark]` 变化，同步客户端 UI 主题，并通知主进程。
+5. 重挂载：YouTube 是单页应用，masthead 可能被重新渲染，插入的节点会丢失。监听 `ytd-masthead #start` 的 `childList` 变化和 `yt-navigate-finish` 事件，检查按钮组是否还在 logo 之后，不在就重新插入；另加 2s 一次的兜底检查。不对整个文档做 `subtree` 监听，YouTube 页面的 DOM 变化非常频繁。
+
+所有 YouTube 选择器集中在 `src/preload/shared/selectors.ts`。找不到节点时跳过对应功能并打日志，不能抛错影响页面。
+
+### 7.3 macOS header
+
+```text
+┌───────────────────────────────────────────────────────────────────────────────┐
+│ ● ● ●   ☰  ▶YouTube   ←  →  ⟳  ⚙          [ 搜索                 🔍 ] 🎤    ＋ 🔔 👤 │
+└───────────────────────────────────────────────────────────────────────────────┘
+  └交通灯┘ └─YouTube──┘ └─客户端注入─┘
+x: 16     84         124 + logo 宽 + 12
+```
+
+- 交通灯位置 `MAIN_TRAFFIC_LIGHT = { x: 16, y: 20 }`：
+  - 参考项目在 48px header 中用 `y: 16`，即按 16px 高度垂直居中；YouTube header 为 56px，`(56 - 16) / 2 = 20`；
+  - `x: 16` 与 YouTube `#container` 的 16px 左内边距对齐。
+- 菜单按钮从 x=16 移到 x=84：`#container` 原有 16px 内边距，再给 `#start` 加 68px 左内边距。
+- **实测修正（M0 第 3 项，macOS 27.0.1，截图量像素）**：macOS 26 起交通灯变大，圆点直径约 14pt、圆心间距 23pt，三个按钮总宽 60pt（以前是 12pt、20pt、52pt），圆心 = `y + 6.5pt`。按上面的值，圆心比菜单按钮中心（28pt）高 1.5pt，而且 68px 的留白只剩 8px 间距。实现按系统版本取值（`src/main/windows/traffic-light.ts`）：
+
+  | | macOS 15 及以前 | macOS 26 及以后 |
+  | --- | --- | --- |
+  | 主窗口交通灯 | `{ x: 16, y: 20 }` | `{ x: 16, y: 21 }` |
+  | 播放页交通灯 | `{ x: 12, y: 16 }` | `{ x: 12, y: 17 }` |
+  | 主窗口让位 `--ytdc-tl-space` | 68px | 76px（交通灯总宽 + 16px） |
+  | 播放页 header 左侧留白 | 72px | 80px（12 + 交通灯总宽 + 8px） |
+
+  交通灯总宽由主进程通过 `additionalArguments` 传给 preload，写成 CSS 变量 `--ytdc-tl-width`。修正后量得交通灯圆心 y=27.5pt、菜单按钮中心 y=27.75pt，菜单按钮左边缘距绿灯右边缘 16pt。
+- 侧栏变为浮层抽屉时（窗口较窄，第 3 节第 9 条），抽屉自带的 header 盖在 masthead 上，同样右移。
+
+```css
+html.ytdc-mac { --ytdc-tl-space: 68px; }
+
+html.ytdc-mac ytd-masthead #start,
+html.ytdc-mac tp-yt-app-drawer#guide #header {
+  padding-left: var(--ytdc-tl-space) !important;
+}
+
+/* 抽屉宽 240px，右移后放不下菜单按钮 + logo，加宽抽屉（M0 确认变量名） */
+html.ytdc-mac tp-yt-app-drawer#guide {
+  --app-drawer-width: calc(240px + var(--ytdc-tl-space));
+}
+
+/* 原生全屏时系统隐藏交通灯，去掉留白 */
+html.ytdc-mac.ytdc-fullscreen ytd-masthead #start,
+html.ytdc-mac.ytdc-fullscreen tp-yt-app-drawer#guide #header {
+  padding-left: 0 !important;
+}
+```
+
+- `ytdc-fullscreen` 由主进程在 `enter-full-screen` / `leave-full-screen` 时通过 `window:state` 通知 preload 添加或移除。
+- 交通灯位置在主进程集中定义（`traffic-light.ts`），单窗口模式下切换（9.2）。
+
+### 7.4 Windows header
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ ☰  ▶YouTube   ←  →  ⟳  ⚙         [ 搜索                 🔍 ] 🎤     ＋ 🔔 👤 │  ─   □   ✕ │
+└──────────────────────────────────────────────────────────────────────────────────┘
+  └─YouTube──┘ └─客户端注入─┘                                    └─右移让位─┘ └─ 三键 ─┘
+```
+
+- `#start` 保持 YouTube 默认位置，四个按钮同样插在 logo 之后。
+- `#container` 的右内边距加上三键宽度，`#end`（通知、头像）整体左移：
+
+```css
+html.ytdc-win { --ytdc-wc-space: 147px; }   /* 三键 46 × 3 = 138px，加 1px 分隔线和 8px 间距 */
+
+html.ytdc-win ytd-masthead #container {
+  padding-right: calc(16px + var(--ytdc-wc-space)) !important;
+}
+```
+
+- 三键挂在 `document.body` 下的固定定位容器中，宽 46px、高与 header 相同（主窗口 56px，播放页 48px）。
+- 图标用系统字体 `Segoe Fluent Icons`（Windows 10 回退 `Segoe MDL2 Assets`）的字形：最小化 `U+E921`、最大化 `U+E922`、还原 `U+E923`、关闭 `U+E8BB`。通过 `textContent` 写入（如 `btn.textContent = '\uE921'`），不需要 SVG，外观与系统一致。
+- 关闭按钮悬停为 `#c42b1c` 底、白色图标；其余悬停为浅灰（暗色主题为 `rgba(255,255,255,0.08)`）。
+- `z-index` 设为 2147483000，高于 YouTube 的抽屉遮罩（2030）和对话框，任何时候都能点到。
+- 最大化状态由主进程在 `maximize` / `unmaximize` 时通过 `window:state` 推送，用于切换最大化 / 还原图标。
+- 点击关闭按钮调用 `window:close`，按设置"关闭主窗口时"处理（11.1）。
+
+### 7.5 四个按钮
+
+| 按钮 | 行为 | 状态 |
+| --- | --- | --- |
+| 后退 | `webContents.navigationHistory.goBack()` | 不能后退时置灰 |
+| 前进 | `navigationHistory.goForward()` | 不能前进时置灰 |
+| 刷新 | `webContents.reload()` | 加载中图标旋转 |
+| 设置 | 打开 / 关闭设置 modal | modal 打开时保持按下态 |
+
+- 尺寸与 YouTube 的菜单按钮一致：40×40 圆形，图标 24px；按钮间距 4px，按钮组距 logo 12px。
+- 颜色：浅色主题 `#0f0f0f`，暗色主题 `#f1f1f1`；悬停底色分别为 `rgba(0,0,0,0.1)`、`rgba(255,255,255,0.1)`。不依赖 YouTube 的 `--yt-spec-*` 变量（第 3 节第 12 条）。
+- 提示文案用 `title`；按钮带 `aria-label`。
+- 快捷键：macOS `Cmd+[`、`Cmd+]`、`Cmd+R`（放在应用菜单里），Windows `Alt+←`、`Alt+→`、`Ctrl+R` / `F5`（`before-input-event` 处理）。
+
+节点用 DOM API 创建（第 3 节第 2 条）：
+
+```ts
+// src/preload/shared/dom.ts
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+export function icon(d: string, size = 24) {
+  const svg = document.createElementNS(SVG_NS, 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('width', String(size))
+  svg.setAttribute('height', String(size))
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(SVG_NS, 'path')
+  path.setAttribute('d', d)
+  path.setAttribute('fill', 'currentColor')
+  svg.append(path)
+  return svg
+}
+
+// src/preload/main/masthead.ts
+function buildNav(actions: NavActions) {
+  const nav = document.createElement('div')
+  nav.id = 'ytdc-nav'
+  for (const def of NAV_BUTTONS) {           // back / forward / reload / settings
+    const btn = document.createElement('button')
+    btn.className = 'ytdc-nav-btn'
+    btn.dataset.action = def.id
+    btn.title = def.title
+    btn.setAttribute('aria-label', def.title)
+    btn.append(icon(def.path))
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation()                    // 不让 YouTube 的 masthead 处理这次点击
+      actions[def.id]()
+    })
+    nav.append(btn)
+  }
+  return nav
+}
+```
+
+主进程推送导航状态：
+
+```ts
+const pushNavState = () => {
+  const wc = mainWindow.webContents
+  send(wc, 'nav:state', {
+    canGoBack: wc.navigationHistory.canGoBack(),
+    canGoForward: wc.navigationHistory.canGoForward(),
+    loading: wc.isLoading(),
+  })
+}
+for (const evt of ['did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading'] as const) {
+  mainWindow.webContents.on(evt as any, pushNavState)
+}
+```
+
+YouTube 站内跳转走 `history.pushState`，会触发 `did-navigate-in-page`，所以后退、前进对站内页面同样有效。视频跳转在 `pushState` 之前就被拦截，主窗口的历史记录里只有浏览页。
+
+### 7.6 拖拽区域
+
+规则：只把 masthead 的背景设为可拖拽，其它所有可交互元素、以及会盖到 header 区域的浮层都显式设为不可拖拽。Chromium 计算拖拽区域时只看 `-webkit-app-region`，不看元素是否被其它元素盖住，没有声明的浮层盖在拖拽区域上时，点击会变成拖动窗口。
+
+```css
+ytd-masthead #container { -webkit-app-region: drag; }
+
+ytd-masthead #guide-button,
+ytd-masthead #logo,
+ytd-masthead #center,
+ytd-masthead #end,
+ytd-masthead button,
+ytd-masthead a,
+tp-yt-app-drawer#guide,          /* 浮层抽屉，盖在 masthead 左侧 */
+ytd-popup-container,             /* 账号菜单、通知等下拉层 */
+tp-yt-iron-dropdown,
+#ytdc-nav,
+#ytdc-window-controls {
+  -webkit-app-region: no-drag;
+}
+
+/* 设置 modal 打开时整页不可拖拽，避免点遮罩变成拖动窗口；三键仍可用 */
+html.ytdc-modal-open *:not(#ytdc-window-controls):not(#ytdc-window-controls *) {
+  -webkit-app-region: no-drag !important;
+}
+```
+
+- `#center`（搜索框）整体不可拖拽。搜索框两侧的空白属于 `#container`，可以拖动。
+- 双击 header：
+  - Windows 由系统处理（拖拽区域相当于标题栏），双击最大化 / 还原；
+  - macOS 参考项目的做法，在 preload 监听 header 空白处的 `dblclick`，调用 `window:titlebar-dblclick`，主进程按系统设置 `AppleActionOnDoubleClick` 执行缩放或最小化。M0 先确认 Electron 45 是否已原生处理，已处理就去掉这段逻辑。
+
+### 7.7 设置 modal
+
+```text
+┌──────────────────────────────────────────────────────────┐
+│  客户端设置                                          ✕   │
+├──────────┬───────────────────────────────────────────────┤
+│  窗口    │  窗口模式                                     │
+│  网络    │  (•) 多窗口模式   播放页使用独立窗口           │
+│  关于    │  ( ) 单窗口模式   播放页在主窗口内打开         │
+│          │  切换后立即生效，正在播放的视频会重新打开      │
+│          │                                               │
+│          │  关闭主窗口时（仅 Windows）   [ 退出应用  ▾ ]  │
+└──────────┴───────────────────────────────────────────────┘
+```
+
+设置项（一期只放必要的）：
+
+| 分组 | 设置项 | 取值 | 默认 | 生效方式 |
+| --- | --- | --- | --- | --- |
+| 窗口 | 窗口模式 | 多窗口 / 单窗口 | 多窗口 | 立即；播放页打开时先确认"切换后将重新打开当前视频"（第 9 节） |
+| 窗口 | 关闭主窗口时（仅 Windows） | 退出应用 / 最小化到托盘 | 退出应用 | 立即 |
+| 网络 | 代理 | 跟随系统 / 不使用代理 / 自定义 | 跟随系统 | 立即，已打开的页面重新加载 |
+| 网络 | 自定义代理地址 | `http://host:port`、`socks5://host:port` | 空 | 同上；格式不合法时不保存并提示 |
+| 关于 | 版本号、检查更新、开源许可 | - | - | - |
+
+修改后立即生效，没有"保存 / 取消"按钮。
+
+实现：
+
+- 挂载点 `div#ytdc-settings-host` 放在 `document.body` 下，`attachShadow({ mode: 'closed' })`，页面脚本拿不到内部节点。
+- Vue 应用挂载在 shadow root 内。样式不能用 SFC 的 `<style>`（构建后会插到主文档的 `<head>`），改为单独的 CSS 文件以 `?inline` 导入，`new CSSStyleSheet()` + `replaceSync` 后设置到 `shadowRoot.adoptedStyleSheets`。
+- 字体继承页面（Roboto / 系统字体），颜色按 `html[dark]` 切换，与 YouTube 观感一致。
+- 键盘：打开期间在 `window` 捕获阶段监听 `keydown` / `keyup` / `keypress`，事件来自 modal 内部时 `stopPropagation()`，避免 YouTube 快捷键（`/` 聚焦搜索等）响应；Esc 关闭 modal。焦点限制在 modal 内（Tab 循环），关闭后还给设置按钮。
+- 打开时 `<html>` 加 `ytdc-modal-open`：锁定页面滚动，关闭拖拽区域（7.6）。
+- 点击遮罩、✕、Esc 关闭。
+- 读写：打开时 `settings:get`，修改时 `settings:set(patch)`，主进程校验后广播 `settings:changed`；窗口模式走 `window-mode:set`（第 9 节）。
+
+### 7.8 视频拦截
+
+主窗口里的视频入口很多：卡片、搜索结果、播放列表的"全部播放"、通知、键盘回车。按三层处理，前一层漏掉的由后一层兜底。
+
+**第一层：主世界 hook（主路径）**
+
+YouTube 的站内跳转都会先派发 `yt-navigate` 事件，`detail.endpoint` 描述目标页面：视频为 `watchEndpoint`，Shorts 为 `reelWatchEndpoint`。隔离世界读不到 `detail`（第 3 节第 6 条），所以监听装在主世界：
+
+```ts
+// src/preload/shared/main-world-hook.ts
+export function installNavHook(token: string, role: 'main' | 'player') {
+  contextBridge.executeInMainWorld({
+    // func 会被序列化后在主世界执行，不能引用外部变量，参数通过 args 传入
+    func: (token: string, role: string) => {
+      document.addEventListener(
+        'yt-navigate',
+        (e: any) => {
+          const ep = e.detail?.endpoint
+          const url = ep?.commandMetadata?.webCommandMetadata?.url
+          if (!url) return
+          const isVideo = !!(ep.watchEndpoint || ep.reelWatchEndpoint)
+          // 主窗口拦截视频跳转；播放页拦截非视频跳转（8.7）
+          if (role === 'main' ? !isVideo : isVideo) return
+          e.stopImmediatePropagation()
+          e.preventDefault()
+          window.postMessage({ __ytdc: token, type: 'nav', url, isVideo }, location.origin)
+        },
+        true
+      )
+    },
+    args: [token, role],
+  })
+}
+```
+
+隔离世界收到消息（校验 `event.source === window` 和 token）后调用 `video:open`。
+
+按跳转目标的类型判断，比按 URL 判断更可靠：频道的 `/@xxx/live`、播放列表的"全部播放"在跳转前看不出是视频，但 endpoint 已经是 `watchEndpoint`。
+
+**第二层：隔离世界的点击捕获**
+
+不经过 YouTube 路由的普通链接（如简介、评论里的视频链接）在 `document` 捕获阶段处理：`closest('a[href]')` 指向视频地址、且没有按修饰键时，`preventDefault()` + `stopPropagation()` 后调用 `video:open`。
+
+**第三层：主进程兜底**
+
+```ts
+const wc = mainWindow.webContents
+wc.on('will-navigate', (e, url) => {
+  if (classify(url).kind === 'video') { e.preventDefault(); playerHost.open(url, 'fallback-will-navigate') }
+})
+wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
+  if (isMainFrame && classify(url).kind === 'video') {
+    playerHost.open(url, 'fallback-in-page')
+    wc.navigationHistory.goBack()
+  }
+})
+wc.on('did-navigate', (_e, url) => {
+  // 页面刷新时正停在视频页、或启动参数直接是视频地址
+  if (classify(url).kind === 'video') { playerHost.open(url, 'fallback-load'); wc.loadURL('https://www.youtube.com/') }
+})
+```
+
+兜底层每次命中都打日志。命中说明前两层漏了某个入口（多半是 YouTube 改版），需要跟进。
+
+**带修饰键的点击**（Ctrl / Cmd / Shift + 点击、中键）由浏览器按新窗口处理，进入 `setWindowOpenHandler`（6.4）。
+
+**URL 分类**（`src/shared/urls.ts`，主进程和 preload 共用）：
+
+| 地址 | 在主窗口中 | 在播放页中 |
+| --- | --- | --- |
+| `/watch?v=…`、`/shorts/<id>`、`/live/<id>`、`youtu.be/<id>` | 交给播放页 | 在当前播放页播放 |
+| `/embed/<id>` | 转为 `/watch?v=<id>` 交给播放页 | 同左 |
+| `/playlist?list=…` | 主窗口浏览 | 交给主窗口 |
+| 频道、搜索、订阅、历史、`/hashtag/…` 等其它站内页面 | 主窗口浏览 | 交给主窗口 |
+| 站外地址 | 系统浏览器 | 系统浏览器 |
+
+`video:open` 的处理：多窗口模式下创建或显示播放窗口并加载该地址；单窗口模式见第 9 节。播放页只有一个，打开新视频会替换当前视频。
+
+### 7.9 主窗口不播放
+
+除了点击跳转，主窗口还会在两种情况下播放视频：首页卡片悬停时的静音预览、频道首页自动播放的预告片。处理：
+
+- CSS 隐藏预览层：`ytd-video-preview, #video-preview { display: none !important; }`。
+- 在 `document` 捕获阶段监听 `play` 事件（媒体事件不冒泡，但捕获阶段能收到），任何 `<video>` 开始播放就 `pause()`。
+- 主窗口 webContents 调用 `setAudioMuted(true)`。主窗口永远不需要声音，作为最后一道保险。单窗口模式的播放视图是另一个 webContents，不受影响。
+- 频道预告片：点击画面时取它的视频地址交给播放页。
+
+## 8. 播放窗口
+
+### 8.1 窗口参数
+
+```ts
+const PLAYER_WINDOW = { defaultWidth: 1086, defaultHeight: 660, minWidth: 640, minHeight: 400 }   // 默认尺寸同参考项目
+const PLAYER_TRAFFIC_LIGHT = { x: 12, y: 16 }                                                     // 同参考项目，对应 48px header
+
+const playerWindow = new BrowserWindow({
+  ...playerWindowState.bounds(),
+  minWidth: PLAYER_WINDOW.minWidth,
+  minHeight: PLAYER_WINDOW.minHeight,
+  show: false,
+  titleBarStyle: 'hidden',
+  trafficLightPosition: PLAYER_TRAFFIC_LIGHT,
+  backgroundColor: '#0f0f0f',
+  webPreferences: { ...webPreferences, preload: join(__dirname, '../preload/player.cjs') },
+})
+```
+
+- 与主窗口共用 `persist:youtube` 分区，登录态一致。
+- 位置尺寸记两份：正常尺寸（`playerWindowState`）、小窗尺寸（`miniWindowState`），互不覆盖。
+- 窗口标题沿用页面标题（Electron 默认行为），任务栏、`Cmd + ~` 切换时能看到视频名。
+
+### 8.2 隐藏 YouTube header
+
+preload 顶层调用 `webFrame.insertCSS`，masthead 不会闪现（第 3 节第 4 条）：
+
+```css
+#masthead-container,
+ytd-miniplayer,                       /* YouTube 自带的页内小窗 */
+.ytp-miniplayer-button {
+  display: none !important;
+}
+
+/* 给客户端 header 让出 48px。变量设在 ytd-watch-flexy 自身，必须写在这个元素上（第 3 节第 10 条） */
+ytd-app { --ytd-masthead-height: 48px !important; }
+ytd-watch-flexy { --ytd-watch-flexy-masthead-height: 48px !important; }
+ytd-shorts { --ytd-shorts-masthead-height: 48px !important; }   /* M0 确认 Shorts 页变量所在元素 */
+
+html:not(.ytdc-html-fullscreen) ytd-page-manager#page-manager {
+  margin-top: 48px !important;
+}
+
+/* 播放器全屏：隐藏客户端 header，交给 YouTube 自己的全屏布局 */
+html.ytdc-html-fullscreen #ytdc-player-header { display: none !important; }
+```
+
+- 播放器全屏走 HTML Fullscreen API，Electron 会让窗口一起进入全屏。preload 监听 `fullscreenchange`，切换 `ytdc-html-fullscreen`。
+- 窗口全屏（macOS 绿色按钮）不隐藏 header，只去掉交通灯留白，类名为 `ytdc-fullscreen`，与主窗口一致。
+- masthead 隐藏后，YouTube 页面里的搜索、返回入口一并消失。播放页只做播放，返回由"回到主界面"承担。
+
+### 8.3 播放页 header
+
+```text
+macOS
+┌────────────────────────────────────────────────────────────────────┐
+│ ● ● ●  [⌂ 回到主界面]  ✕          视频标题……                  📌  ⧉ │ 48px
+├────────────────────────────────────────────────────────────────────┤
+│                  YouTube 播放页（masthead 已隐藏）                   │
+
+Windows
+┌────────────────────────────────────────────────────────────────────┐
+│ [⌂ 回到主界面]  ✕            视频标题……               📌  ⧉ │ ─  □  ✕ │
+└────────────────────────────────────────────────────────────────────┘
+  ✕（关闭当前页）只在单窗口模式显示
+```
+
+尺寸照搬参考项目 `PlayerHeader.vue`：
+
+| 元素 | 规格 |
+| --- | --- |
+| header | 高 48px，左右内边距 12px，`position: fixed; top: 0`，可拖拽 |
+| macOS 左侧留白 | 65px，对应交通灯 `{ x: 12, y: 16 }` |
+| 回到主界面 | 高 32px，左右内边距 12px，圆角 4px，图标 20px + 文字，有底色 |
+| 关闭当前页 | 32×32 图标按钮，位于"回到主界面"右侧，只在单窗口模式显示 |
+| 标题 | 居中，单行省略，左右各留 80px |
+| 固定、小窗 | 32×32，圆角 4px，左间距 10px；已固定时图标旋转 -45° |
+| Windows 三键 | 前面 1×16px 分隔线（左间距 20px），按钮宽 46px、高 48px，与主窗口三键同一实现 |
+
+颜色按 `html[dark]` 切换：
+
+| | 暗色 | 浅色 |
+| --- | --- | --- |
+| header 背景 | `#0f0f0f` | `#ffffff` |
+| 底部分隔线 | `rgba(255,255,255,0.1)` | `rgba(0,0,0,0.1)` |
+| 文字、图标 | `#f1f1f1` | `#0f0f0f` |
+| 按钮悬停、"回到主界面"底色 | `rgba(255,255,255,0.1)` | `rgba(0,0,0,0.05)` |
+
+按钮行为：
+
+| 按钮 | 多窗口 | 单窗口 | 快捷键 |
+| --- | --- | --- | --- |
+| 回到主界面 | 见 8.4 | 播放页缩为悬浮窗，露出主界面（9.4） | A |
+| 关闭当前页 | 不显示 | 关闭播放页并回到主界面（9.6） | - |
+| 固定 | 播放窗口置顶 / 取消置顶（8.5） | 作用于主窗口 | - |
+| 小窗 | 进入小窗（8.6） | 主窗口整体缩为小窗（9.5） | S |
+| 最小化、最大化 / 还原 | 作用于播放窗口 | 作用于主窗口 | - |
+| 关闭（Windows） | 见 8.8 | 见 9.6 | - |
+
+实现要点：
+
+- header 挂在 `document.body` 下，节点用 DOM API 创建（7.5 的 `icon()` 工具）。
+- `z-index` 2147483000，高于页面内所有元素；播放器全屏时 YouTube 的全屏元素在 top layer，不会被 header 遮挡。
+- 按钮、标题设为 `no-drag`；双击 header 空白处与主窗口相同（7.6）。
+- 是否显示"关闭当前页"、是否已固定、是否小窗，都来自主进程推送的 `player:state`，页面不自行判断窗口模式。
+- 标题：监听 `<title>` 的变化（`MutationObserver`），去掉前缀的未读数 `(3) ` 和后缀 ` - YouTube`。YouTube 页内切换视频时标题随之更新。
+
+### 8.4 回到主界面（多窗口）
+
+```ts
+function goMain() {
+  if (state.pinned && !state.mini) setPinned(false)   // 与参考项目一致：取消置顶，主窗口才能到前面
+  mainWindow.show()
+  mainWindow.focus()
+}
+```
+
+- 播放窗口保持原样，视频继续播放。
+- 小窗状态下不取消置顶，小窗继续浮在主窗口上方，这是小窗的用途。这一点与参考项目不同（参考项目回到主界面时总是取消置顶）。
+- 主窗口被隐藏（macOS 关闭、Windows 托盘）时重新显示；最小化时 `restore()`。
+
+### 8.5 固定
+
+```ts
+function setPinned(pinned: boolean) {
+  const win = playerHost.hostWindow()        // 多窗口为播放窗口，单窗口为主窗口
+  win.setAlwaysOnTop(pinned, 'floating')
+  state.pinned = pinned
+  pushPlayerState()
+}
+```
+
+- 只保存在内存，下次启动不恢复。
+- 进入小窗时自动固定，退出小窗时恢复进入前的固定状态。
+
+### 8.6 小窗
+
+```text
+┌───────────────────────────────────────────┐
+│ (● ● ●)  ⌂   视频标题（滚动）…    📌  ⤢  ✕ │ ← 48px 渐变悬浮条，悬停时显示
+│                                           │
+│                 视频画面                   │
+│  ▶  ━━━━━━━━━━━━━━━━━━━  YouTube 控制栏   │
+└───────────────────────────────────────────┘
+  交通灯只在 macOS、悬浮条显示时出现；✕ 只在 Windows 显示
+```
+
+**主进程（多窗口）**
+
+```ts
+const MINI = { longSide: 480, minWidth: 288, minHeight: 162 }
+
+async function enterMini(ratio = state.videoRatio) {
+  const win = playerWindow
+  if (state.mini) return
+  if (win.isFullScreen()) { win.setFullScreen(false); await once(win, 'leave-full-screen') }
+  state.preMini = { maximized: win.isMaximized(), pinned: state.pinned }
+  playerWindowState.unmanage()                    // 正常尺寸不被小窗覆盖
+  if (state.preMini.maximized) win.unmaximize()
+  win.setMaximizable(false)
+  win.setFullScreenable(false)
+  win.setMinimumSize(MINI.minWidth, MINI.minHeight)
+  win.setBounds(miniWindowState.boundsFor(ratio), true)   // 上次的小窗位置；首次为当前屏幕工作区右下角，边距 24px
+  win.setAspectRatio(ratio)
+  miniWindowState.manage(win)
+  setPinned(true)
+  if (IS_MAC) win.setWindowButtonVisibility(false)
+  state.mini = true
+  pushPlayerState()
+  startCursorWatch(win)
+}
+
+function exitMini() {
+  const win = playerWindow
+  if (!state.mini) return                         // 幂等，多个入口都会调用
+  stopCursorWatch()
+  miniWindowState.unmanage()
+  win.setAspectRatio(0)
+  win.setMaximizable(true)
+  win.setFullScreenable(true)
+  win.setMinimumSize(PLAYER_WINDOW.minWidth, PLAYER_WINDOW.minHeight)
+  win.setBounds(playerWindowState.bounds(), true)
+  playerWindowState.manage(win)
+  if (state.preMini.maximized) win.maximize()
+  setPinned(state.preMini.pinned)
+  if (IS_MAC) win.setWindowButtonVisibility(true)
+  state.mini = false
+  pushPlayerState()
+}
+```
+
+- 小窗尺寸按视频比例计算，长边 480px：横屏 16:9 为 480×270，竖屏（Shorts）为 270×480。
+- 宽高比来自页面：preload 在捕获阶段监听 `loadedmetadata`，读取 `videoWidth / videoHeight` 后发 `player:video-ratio`。小窗期间换了比例不同的视频，保持宽度不变，重算高度并重新 `setAspectRatio`。
+- 小窗状态写入 `miniWindowState`。关闭播放窗口时正处于小窗的，下次打开视频仍以小窗打开（与参考项目一致）。
+
+**页面布局**
+
+主进程推送 `player:state { mini: true }` 后，preload 给 `<html>` 加 `ytdc-mini`，让播放器铺满视口，再派发一次 `resize` 事件让播放器按新尺寸布局（第 3 节第 11 条）：
+
+```css
+html.ytdc-mini,
+html.ytdc-mini body { overflow: hidden !important; }
+
+html.ytdc-mini ytd-app { visibility: hidden !important; }   /* 不用 display: none，避免播放器被卸载 */
+
+html.ytdc-mini #movie_player {
+  visibility: visible !important;
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 2147482000 !important;
+}
+
+html.ytdc-mini #ytdc-player-header { display: none !important; }
+```
+
+- 同一个 webContents，不重新加载，播放不中断。
+- Shorts 页的播放器不是 `#movie_player`（M0 确认选择器，候选 `#shorts-player`），选择器放在 `selectors.ts`。
+- 退出小窗时去掉类名，再派发一次 `resize`。
+
+**悬浮条**
+
+- 结构参考 `PlayerMiniHeader.vue`：高 48px，背景 `linear-gradient(to bottom, rgba(0,0,0,0.8), rgba(0,0,0,0))`，白色图标。
+  - 左侧：回到主界面；macOS 左边距 80px，给交通灯留位；
+  - 中间：滚动标题；
+  - 右侧：固定、退出小窗；Windows 再加关闭。
+- 悬浮条可拖拽，按钮不可拖拽。视频画面不可拖拽，单击仍是 YouTube 的暂停 / 播放。
+- 显示条件：鼠标在窗口内，并且 YouTube 控制栏可见（`#movie_player` 没有 `ytp-autohide` 类）或鼠标在悬浮条上。与控制栏同步显示、隐藏，观感一致。
+- 鼠标位置由主进程判断：Windows 下拖拽区域属于非客户区，页面收不到 `mousemove` / `mouseleave`，所以小窗期间主进程每 100ms 读取 `screen.getCursorScreenPoint()`，变化时推送 `player:hover { inWindow, inBar }`（参考项目同样用轮询）。
+- macOS 交通灯随悬浮条显示：`setWindowButtonVisibility(visible)`。
+
+### 8.7 播放页内的跳转
+
+- 播放页内点击推荐视频、播放列表、自动连播：在当前播放页切换，不拦截。
+- 点击频道、话题、搜索等非视频页面：主世界 hook 拦截（7.8 中 `role === 'player'` 的分支），通过 `main:open-url` 交给主窗口加载并显示主窗口，播放页继续播放。
+- 键盘 `i`（YouTube 页内小窗）在捕获阶段拦截。页内小窗会把播放页切回浏览模式，与客户端小窗冲突。
+- 站外链接、`window.open` 按 6.4 处理。
+- 兜底：`did-navigate-in-page` 发现播放页跳到了非视频页面时，把地址交给主窗口，播放页 `goBack()`。
+
+### 8.8 关闭与复用（多窗口）
+
+- 点击关闭（Windows 三键、macOS 红灯、`Cmd+W`）时，在 `close` 事件中 `preventDefault()`，然后：
+  1. 播放器全屏时先退出全屏；
+  2. 记录是否处于小窗，然后取消置顶；
+  3. `webContents.loadURL('about:blank')`：停止播放、释放页面内存，隐藏的窗口不会继续出声；
+  4. `hide()`。
+- 再次打开视频：显示窗口并 `loadURL(视频地址)`。上次关闭时是小窗的，加载后进入小窗。
+- 退出应用（`before-quit`）时放开拦截，真正关闭窗口。
+- 主窗口关闭并退出应用时，播放窗口一起关闭。
+
+### 8.9 快捷键
+
+| 按键 | 行为 | 说明 |
+| --- | --- | --- |
+| A | 回到主界面 | 同参考项目 |
+| S | 进入 / 退出小窗 | 同参考项目 |
+| Esc | 小窗中退出小窗 | 播放器全屏时 Esc 由 YouTube 退出全屏，不处理 |
+| i | 拦截 | 见 8.7 |
+
+- 在 `window` 捕获阶段监听 `keydown`，焦点在输入框、文本域、`contenteditable`（评论框）时不处理。
+- 命中后 `stopPropagation()`。A、S 目前不是 YouTube 的快捷键，拦截不影响播放器。
+
+## 9. 窗口模式
+
+### 9.1 切换流程
+
+设置 modal 调用 `window-mode:set(mode)`，主进程按"关闭后按新模式重新打开"处理，不在两种承载方式之间迁移 webContents：
+
+1. 正在切换时返回 `{ ok: false, reason: 'busy' }`；目标与当前相同时直接返回成功。
+2. 广播 `window-mode:switching(true)`，设置 modal 显示"切换中…"并禁用选项。
+3. 播放页已打开时，读取恢复信息（在播放页主世界执行，超时 1s，失败时只恢复地址）：
+
+   ```ts
+   const resume = await playerContents.executeJavaScript(`(() => {
+     const v = document.querySelector('#movie_player video')
+     return { url: location.href, t: Math.floor(v?.currentTime ?? 0), paused: v?.paused ?? false }
+   })()`)
+   ```
+
+4. 按旧模式关闭播放页：先退出小窗、悬浮窗，再销毁播放窗口或播放视图。
+5. 写入 `settings.windowMode`，广播 `settings:changed`。
+6. 有恢复信息时按新模式打开：地址去掉原有的 `t` 参数，加上 `t=${t}s`；原来是暂停的，页面开始播放时立即暂停（主进程通过 `player:state.startPaused` 告诉 preload）。不恢复小窗。
+7. 广播 `window-mode:switching(false)`，返回 `{ ok: true }`。
+
+- 播放页打开时，设置 modal 在调用前先确认"切换后将重新打开当前视频"。
+- 第 6 步失败只打日志，设置已经生效。用户可以重新打开视频。
+- 启动时按 `settings.windowMode` 决定模式，运行期间只有这个流程会改变它。
+
+### 9.2 单窗口模式布局
+
+播放页是一个 `WebContentsView`，挂在主窗口的 `contentView` 上，铺满整个内容区，盖住主窗口的 YouTube 页面：
+
+```text
+┌──────────────────────────────────────────────────────────────┐
+│ ● ● ●  [⌂ 回到主界面]  ✕       视频标题……       📌  ⧉ │ ─ □ ✕ │ ← 播放页自己的 48px header
+├──────────────────────────────────────────────────────────────┤
+│                                                              │
+│              WebContentsView：YouTube 播放页                  │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+bounds = { x: 0, y: 0, width: contentWidth, height: contentHeight }
+```
+
+- 播放页的 preload、样式、header 与多窗口完全相同，只是 `player:state.embedded` 为 true，header 多显示一个"关闭当前页"按钮。
+- 布局：在主窗口 `resize`、`maximize`、`unmaximize`、`enter-full-screen`、`leave-full-screen`、`restore` 以及挂载视图时，按 `getContentBounds()` 重算 bounds。不用自动缩放（参考项目实测 Windows 下最大化、还原时有偏差）。
+- macOS 交通灯：播放页铺满时 `setWindowButtonPosition(PLAYER_TRAFFIC_LIGHT)`（`{ x: 12, y: 16 }`），回到主界面时切回 `MAIN_TRAFFIC_LIGHT`（`{ x: 16, y: 20 }`）。
+- Windows 三键：播放页铺满时用播放页 header 的三键，主进程按调用方映射到主窗口（10 节"作用对象"）；主窗口的三键被盖住，同一时刻只看到一套。
+- 主窗口最小尺寸始终为 1000×640（小窗期间除外），回到主界面后 YouTube 布局不受影响。
+- 置顶作用于主窗口。
+
+### 9.3 显示与隐藏
+
+```ts
+function show() {                               // 打开视频、悬浮窗点"恢复"
+  if (state.shown) return
+  coverMain(true)                               // 先通知主页面清掉拖拽区域，再挂载视图（9.7 第 1 条）
+  if (state.float) leaveFloat()                 // 视图已挂载，只改布局
+  else mainWindow.contentView.addChildView(playerView)
+  layoutPlayer()
+  mainWindow.setWindowButtonPosition?.(PLAYER_TRAFFIC_LIGHT)
+  state.shown = true
+  pushPlayerState()
+  playerView.webContents.focus()
+}
+
+function goMain() {                             // 回到主界面
+  if (!state.shown) return
+  if (state.mini) exitMini()                    // 单窗口下小窗是主窗口本身，先恢复
+  if (state.pinned) setPinned(false)
+  state.shown = false
+  coverMain(false)
+  mainWindow.setWindowButtonPosition?.(MAIN_TRAFFIC_LIGHT)
+  enterFloat()                                  // 播放页缩为悬浮窗继续播放（9.4）
+  pushPlayerState()
+  mainWindow.webContents.focus()
+}
+
+function closePlayer() {                        // 关闭当前页、悬浮窗的 ✕
+  if (state.mini) exitMini()
+  if (state.pinned) setPinned(false)
+  mainWindow.contentView.removeChildView(playerView)
+  playerView.webContents.loadURL('about:blank') // 保留 webContents，下次打开更快
+  Object.assign(state, { opened: false, shown: false, float: false })
+  coverMain(false)
+  mainWindow.setWindowButtonPosition?.(MAIN_TRAFFIC_LIGHT)
+  pushPlayerState()
+}
+```
+
+`coverMain(covered)`：
+
+- 向主页面发送 `main:covered`，主页面给 `<html>` 加 / 去掉 `ytdc-main-covered`，期间所有元素 `-webkit-app-region: no-drag`；
+- `covered` 为 true 时调用主页面 `setBackgroundThrottling(false)`，回到主界面后再恢复（9.7 第 1、2 条）。
+
+### 9.4 回到主界面与悬浮窗
+
+单窗口下没有另一个窗口能让视频继续显示，所以参考项目的做法是：回到主界面时，播放页缩为主界面右下角的悬浮窗继续播放。
+
+```text
+┌──────────────────────────────────────────────────────────────┐
+│ ● ● ●  ☰ ▶YouTube ← → ⟳ ⚙       [ 搜索 ]           ＋ 🔔 👤 │
+├──────────────────────────────────────────────────────────────┤
+│                                                              │
+│                  主窗口 YouTube 页面                          │
+│                                          ┌───────────────┐   │
+│                                          │ 标题…   ⤢  ✕  │   │
+│                                          │   368 × 207   │   │
+│                                          └───────────────┘   │
+└──────────────────────────────────────────────────────────────┘
+```
+
+- 尺寸 368×207（参考项目 `PLAYER_FLOAT`），默认距内容区右、下边缘各 24px。
+- 可移动范围：内容区内、masthead 下方（y ≥ 64）。Windows 下主页面的拖拽区域会盖过视图（9.7 第 1 条），悬浮窗不能移到 header 上。
+- 位置按到右、下边缘的距离记录，主窗口改变大小时保持在右下角；只保存在内存。
+- 页面布局：`player:state.float` 为 true 时加 `ytdc-float`，样式与小窗相同（播放器铺满视口，8.6），再加圆角 8px。
+- 顶部悬浮条：渐变背景，左侧标题，右侧"恢复"（⤢，调用 `show()`）和"关闭"（✕，调用 `closePlayer()`）。悬停显示，与 YouTube 控制栏同步。
+- 拖动：悬浮窗是主窗口里的一个视图，`-webkit-app-region: drag` 会拖动整个主窗口，不能用。改为在悬浮条上监听 `pointerdown`，按下并移动超过 3px 后发送 `player:float-drag { phase: 'start' }`，之后每帧最多发送一次 `move`，松开时发送 `end`。主进程用 `screen.getCursorScreenPoint()` 计算新位置后 `setBounds`，不依赖页面坐标。
+- 画面区域保持 YouTube 的行为（单击暂停 / 播放）。
+- 主窗口最小化、隐藏时悬浮窗随之不可见；主窗口进入小窗不会发生（小窗只能从播放页进入）。
+
+### 9.5 单窗口模式下的小窗
+
+小窗由主窗口整体缩小实现，播放视图保持铺满，与参考项目单窗口模式一致：
+
+- 进入：流程同 8.6，作用对象换成主窗口；`mainWindowState.unmanage()` 后套用 `miniWindowState`，主窗口保存的正常尺寸不会被覆盖；最小尺寸改为 288×162。
+- 退出：恢复主窗口的位置、尺寸、最大化状态和最小尺寸（1000×640）。
+- 小窗中点"回到主界面"：先退出小窗，再按 9.3 回到主界面（转为悬浮窗）。
+- 小窗期间被盖住的主页面会按小尺寸重新布局，退出后恢复，用户看不到。
+
+### 9.6 关闭
+
+| 操作 | 多窗口 | 单窗口 |
+| --- | --- | --- |
+| 播放页 header 的"关闭当前页" | 不显示 | `closePlayer()`，主窗口保持显示 |
+| 悬浮窗的 ✕ | 无悬浮窗 | `closePlayer()` |
+| 播放页 header 的 ✕（Windows） | 关闭播放窗口（8.8） | 先 `closePlayer()`，再按"关闭主窗口时"设置退出应用或最小化到托盘 |
+| macOS 红灯、`Cmd+W` | 关闭当前聚焦的窗口 | 播放页铺满时：`closePlayer()` 后隐藏主窗口；主界面显示时：隐藏主窗口（悬浮窗随之隐藏） |
+| 主窗口 ✕（Windows，主界面显示时） | 按设置退出或最小化到托盘 | 同左；悬浮窗随主窗口处理 |
+
+macOS 上主窗口关闭后应用不退出，点 Dock 图标重新显示主界面，这是 macOS 的惯例。
+
+### 9.7 参考项目踩过的坑
+
+以下问题来自参考项目 `specs/single-win-mode.md`，环境是 Electron 22 + `BrowserView`。本方案先按对策实现，M3 在 Electron 45 + `WebContentsView` 上逐条复测，问题已经不存在的就删掉对应对策：
+
+| # | 问题 | 原因 | 对策 |
+| --- | --- | --- | --- |
+| 1 | Windows 下播放视图铺满时，主页面 header 所在位置点不了 | Windows 按宿主 webContents 上报的拖拽区域做命中测试，不管上面有没有视图；主页面被完全盖住后停止渲染，去掉拖拽区域的样式也不会上报 | 先发 `main:covered`，再挂载视图；覆盖期间主页面 `setBackgroundThrottling(false)` 保持渲染 |
+| 2 | Windows 下覆盖期间改变窗口大小，回到主界面白屏 0.5~1.5s | 隐藏状态下改变尺寸，Chromium 丢弃旧画面 | 覆盖期间一直不恢复后台节流（同第 1 条） |
+| 3 | 切到其它应用再切回来，快捷键对播放页无效 | 窗口重新获得焦点时，焦点回到窗口自身的 webContents（被盖住的主页面） | 主窗口 `focus` 后的下一个任务里，播放页铺满时把焦点还给播放视图 |
+| 4 | 悬浮窗恢复铺满时，左上角闪一下悬浮窗画面 | 视图放大后、页面按新尺寸出第一帧之前，显示的仍是旧画面 | 先把页面内容设为透明，放大视图，等页面按新尺寸渲染后再显示内容 |
+| 5 | macOS 下缩为悬浮窗时偶尔在左上角闪一帧 | 视图的位置和页面画面分别提交，不同步 | 先移除视图，50ms 后按悬浮窗尺寸重新挂载 |
+| 6 | 悬浮窗圆角外露出底色 | 视图背景在页面切换样式前被改回不透明 | 页面进入悬浮窗样式后，再设置一次视图透明背景 |
+
+## 10. IPC 清单
+
+通道定义在 `src/shared/ipc.ts`。"调用方"是允许发送的页面角色（6.3）；"作用对象"说明主进程把调用落到哪个窗口。
+
+| 通道 | 方向 | 载荷 | 调用方 | 作用对象 / 说明 |
+| --- | --- | --- | --- | --- |
+| `window:minimize` | 页面 → 主进程 | - | main、player | 调用方所在的原生窗口（单窗口模式的播放视图映射到主窗口） |
+| `window:toggle-maximize` | 页面 → 主进程 | - | main、player | 同上 |
+| `window:close` | 页面 → 主进程 | - | main、player | 主窗口按"关闭主窗口时"；播放页按 8.8 / 9.6 |
+| `window:titlebar-dblclick` | 页面 → 主进程 | - | main、player | 仅 macOS，按系统设置缩放或最小化 |
+| `window:state` | 主进程 → 页面 | `{ maximized, fullscreen, focused }` | - | 变化时推送，页面加载完成后推送一次 |
+| `nav:back` / `nav:forward` / `nav:reload` | 页面 → 主进程 | - | main | 主窗口 webContents |
+| `nav:state` | 主进程 → 页面 | `{ canGoBack, canGoForward, loading }` | - | 主窗口 |
+| `video:open` | 页面 → 主进程 | `{ url }` | main | 校验 URL 后 `playerHost.open` |
+| `main:open-url` | 页面 → 主进程 | `{ url }` | player | 主窗口加载该地址并显示 |
+| `main:covered` | 主进程 → 页面 | `boolean` | - | 单窗口模式，发给主页面 |
+| `player:go-main` | 页面 → 主进程 | - | player | 8.4 / 9.3 |
+| `player:toggle-pin` | 页面 → 主进程 | - | player | 播放页所在的原生窗口 |
+| `player:enter-mini` / `player:exit-mini` | 页面 → 主进程 | - | player | 8.6 / 9.5 |
+| `player:close` | 页面 → 主进程 | - | player | 单窗口"关闭当前页"、悬浮窗 ✕ |
+| `player:video-ratio` | 页面 → 主进程 | `number` | player | 小窗锁定比例 |
+| `player:float-drag` | 页面 → 主进程 | `{ phase: 'start' \| 'move' \| 'end' }` | player | 只在悬浮窗状态处理 |
+| `player:state` | 主进程 → 页面 | `{ embedded, pinned, mini, float, startPaused }` | - | 变化时推送 |
+| `player:hover` | 主进程 → 页面 | `{ inWindow, inBar }` | - | 小窗期间的鼠标位置 |
+| `settings:get` | 页面 → 主进程 | - | main | 返回完整设置 |
+| `settings:set` | 页面 → 主进程 | `Partial<Settings>` | main | 按 schema 校验，未知字段丢弃；不能修改 `windowMode` |
+| `settings:changed` | 主进程 → 页面 | `Settings` | - | 广播给主页面 |
+| `window-mode:set` | 页面 → 主进程 | `'multi' \| 'single'` | main | 9.1，返回 `{ ok, reason? }` |
+| `window-mode:switching` | 主进程 → 页面 | `boolean` | - | 发给主页面 |
+| `app:theme` | 页面 → 主进程 | `'dark' \| 'light'` | main、player | 更新窗口背景色 |
+| `app:check-update` | 页面 → 主进程 | - | main | 设置 modal 的"检查更新" |
+
+单窗口模式下，播放视图的 webContents 登记为 `player` 角色，宿主窗口为主窗口。窗口类通道用"登记的宿主窗口"而不是 `BrowserWindow.fromWebContents` 查找作用对象：视图被移除（关闭播放页）后后者会返回 null。
+
+## 11. 配置与存储
+
+### 11.1 设置
+
+```ts
+// src/shared/settings.ts
+export interface Settings {
+  version: 1
+  windowMode: 'multi' | 'single'
+  closeMainWindow: 'quit' | 'tray'           // 仅 Windows 使用
+  proxy: { mode: 'system' | 'direct' | 'custom'; url: string }
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  version: 1,
+  windowMode: 'multi',
+  closeMainWindow: 'quit',
+  proxy: { mode: 'system', url: '' },
+}
+```
+
+- 用 electron-store 的 `schema`（JSON Schema）校验，读到非法值时回退默认值并打日志。
+- `version` 用于以后迁移。
+- 代理：`system` 对应 `session.setProxy({ mode: 'system' })`，`direct` 对应 `{ mode: 'direct' }`，`custom` 对应 `{ proxyRules: url, proxyBypassRules: '<local>' }`。切换后重新加载主窗口和播放页。
+
+### 11.2 窗口状态
+
+| 键 | 内容 |
+| --- | --- |
+| `windowState.main` | 主窗口位置、尺寸、是否最大化 |
+| `windowState.player` | 播放窗口正常尺寸（多窗口模式） |
+| `windowState.mini` | 小窗位置、尺寸（两种模式共用） |
+| `windowState.playerWasMini` | 关闭播放窗口时是否为小窗（多窗口模式） |
+
+- 恢复时校验位置是否落在当前某块屏幕的工作区内（拔掉外接显示器后），不在就居中到主屏。
+- 移动、缩放时防抖 500ms 写入。
+
+## 12. 关键时序
+
+### 12.1 主窗口点击视频（多窗口）
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant MW as 主窗口主世界
+    participant MI as main-preload
+    participant M as 主进程
+    participant P as 播放窗口
+    MW->>MW: 捕获 yt-navigate，endpoint 为 watchEndpoint
+    MW->>MW: stopImmediatePropagation，主窗口不跳转
+    MW->>MI: postMessage { url }
+    MI->>M: video:open { url }
+    M->>M: 校验调用方与 URL
+    alt 播放窗口不存在
+        M->>P: 创建窗口，loadURL(url)
+    else 已存在（可能隐藏）
+        M->>P: loadURL(url)，show()
+    end
+    P->>P: preload 顶层 insertCSS，隐藏 masthead，挂载 header
+    M->>P: player:state
+```
+
+### 12.2 单窗口模式：回到主界面
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant PV as 播放视图
+    participant M as 主进程
+    participant MP as 主页面
+    PV->>M: player:go-main
+    M->>M: 小窗中先退出小窗；置顶时取消置顶
+    M->>MP: main:covered(false)
+    MP->>MP: 恢复拖拽区域
+    M->>M: 交通灯切回 { x: 16, y: 20 }
+    M->>PV: player:state { float: true }
+    PV->>PV: 切换悬浮窗样式，派发 resize
+    M->>M: playerView.setBounds(右下角 368×207)
+    M->>MP: 聚焦主页面
+```
+
+### 12.3 切换窗口模式
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as 设置 modal
+    participant M as 主进程
+    participant Old as 旧播放页
+    participant New as 新播放页
+    S->>S: 播放页已打开时确认
+    S->>M: window-mode:set('single')
+    M-->>S: window-mode:switching(true)
+    M->>Old: executeJavaScript 读取 url、t、paused
+    M->>Old: 退出小窗 / 悬浮窗，销毁
+    M->>M: 写入 windowMode，广播 settings:changed
+    M->>New: 按新模式打开 url + t
+    M-->>S: window-mode:switching(false)
+    M-->>S: { ok: true }
+```
+
+## 13. 工程与发布
+
+### 13.1 开发环境
+
+```bash
+pnpm install
+pnpm dev             # electron-vite dev（不监听文件；需要修改后自动重启用 pnpm dev:watch）
+pnpm typecheck       # tsc（主进程）+ vue-tsc（preload）
+pnpm build           # 构建到 out/
+pnpm dist            # electron-builder 打包
+pnpm test            # Playwright：目前只有 URL 分类、设置校验的单元测试（tests/unit）
+```
+
+包管理器为 pnpm（`package.json` 的 `packageManager` 字段固定版本）。`.npmrc` 设置了 `node-linker=hoisted`，node_modules 为扁平布局，electron-builder 打包时才能完整收集运行时依赖。Electron 二进制在第一次运行 `electron` 时下载，不依赖 install 脚本。
+
+国内开发环境访问 YouTube 需要代理（本机为 `http://127.0.0.1:7890`）：
+
+- Electron 默认使用系统代理。系统代理已指向 7890 时不需要额外配置（第 3 节第 13 条）。
+- 系统代理没有开启时，用环境变量 `YTDC_PROXY=http://127.0.0.1:7890 pnpm dev`。主进程只在开发模式读取这个变量，启动时按"自定义代理"设置到 `persist:youtube` 会话，不写入用户设置。
+- 安装 Electron 时下载二进制也要走代理：`ELECTRON_GET_USE_PROXY=1 GLOBAL_AGENT_HTTPS_PROXY=http://127.0.0.1:7890 pnpm dev`（Electron 45 在第一次运行时下载二进制，所以变量加在第一次运行的命令上）；或者改用镜像 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`。只设 `https_proxy` 时依赖包能装上，但 Electron 二进制下载不会生效。
+- e2e 的线上冒烟用例（14.1）同样需要代理，CI 机器要配置 `YTDC_PROXY`。
+- 其它开发专用环境变量（只在未打包时生效，`src/main/env.ts`、`src/main/index.ts`）：
+
+  | 变量 | 作用 |
+  | --- | --- |
+  | `YTDC_USER_DATA=<dir>` | 独立的数据目录。单实例锁按数据目录区分，可以和正在使用的实例同时运行 |
+  | `YTDC_DEBUG_PORT=<port>` | 打开 Chromium 远程调试端口（127.0.0.1），自动化验证用 |
+  | `YTDC_INACTIVE=1` | 窗口只 `showInactive`、不抢前台、全部静音、被遮挡时不停止渲染。别人正在用这台电脑时跑验证用 |
+  | `YTDC_UI_PLATFORM=win32` | 在 mac 上预览 Windows 的注入 UI（三键、header 让位），窗口行为仍按真实平台 |
+
+- 实测：Playwright 1.65 的 `chromium.connectOverCDP` 连 Electron 45 的调试端口会卡在连接阶段（超时），自动化验证改为直接用 CDP WebSocket（`Runtime.evaluate`、`Input.dispatchMouseEvent`）。14.1 用 `_electron.launch()` 的方案没有受影响，但还没有落地。
+
+### 13.2 构建
+
+electron-vite 三个构建目标：
+
+| 目标 | 入口 | 产物 | 说明 |
+| --- | --- | --- | --- |
+| main | `src/main/index.ts` | `out/main/index.js`（ESM） | electron-store 12 只提供 ESM |
+| preload | `src/preload/main/index.ts`、`src/preload/player/index.ts` | `out/preload/main.cjs`、`player.cjs` | CommonJS 单文件，Vue 打进主窗口 preload；sandbox 下 preload 不能 `require` 本地文件 |
+| 样式 | `src/preload/shared/css/*.css` | 以字符串打进 preload | `import css from './main.css?inline'`，再交给 `insertCSS` 或 `adoptedStyleSheets` |
+
+构建配置（`electron.vite.config.ts`）的实现细节：
+
+- Vite 8 底层是 rolldown，electron-vite 6 读 `build.rolldownOptions`。
+- 主进程：`package.json` 为 `"type": "module"`，electron-vite 默认输出 ESM；用 `import.meta.dirname` 代替 `__dirname`。`dependencies` 默认外置，运行时从 `node_modules` 加载。
+- preload：`output.format: 'cjs'`、`entryFileNames: '[name].cjs'`，`isolatedEntries: true`（两个入口各自打成独立文件、不拆共享 chunk），`externalizeDeps: false`（vue 打进去）。
+- vue：显式 alias 到 `vue/dist/vue.runtime.esm-bundler.js`，并定义 `process.env.NODE_ENV`、`__VUE_OPTIONS_API__` 等编译开关。
+- electron-vite 用 SSR 模式构建 preload（`build.ssr = true`），`@vitejs/plugin-vue` 因此会把 SFC 模板编译成 `ssrRender`，挂载时没有 `render` 函数。配置里用 `vueForPreload()` 包一层，把 plugin-vue 的 `load` / `transform` 强制按客户端编译。plugin-vue 升级后如果 hook 结构变了，构建会直接报错提示。
+- 没有 renderer：所有页面都是远程 YouTube 页面，构建时 electron-vite 会提示 `renderer config is missing`，可以忽略。
+- 网络错误提示页 `resources/offline.html` 是静态文件，打包时随 `resources/**` 一起放进 asar（17.4）。
+
+### 13.3 打包与签名
+
+- macOS：dmg + zip，`arm64` 和 `x64` 分别打包；启用 hardened runtime，签名后公证（notarize）。zip 供自动更新使用。
+- Windows：NSIS 安装包（x64），代码签名。未签名的安装包会被 SmartScreen 拦截提示。
+- `appId`、产品名、图标在立项时确定，注意 16.1 中的品牌风险。
+- **已定（2026-12-04）**：产品名 `Tube Desktop`，`appId` 暂用 `dev.tubedesktop.app`，图标为自绘占位图标（靛蓝渐变圆角方块 + 白色圆形 + 播放三角，`scripts/make-icons.mjs` 生成 `build/icon.png` 1024px、`build/tray.png` 32px）。不使用 YouTube 的名称和 logo，避免 16.1 的品牌风险；正式图标、`appId` 发布前替换。`package.json` 的 `name` 仍为 `youtube-desktop`（只是 npm 包名，不对用户展示）；`userData` 目录随 `productName` 为 `~/Library/Application Support/Tube Desktop`。
+- 签名、公证不写进仓库：`electron-builder.yml` 里 `notarize: false`，证书和 Apple ID 在 CI 用环境变量提供；`publish: null`，更新源确定前 electron-updater 不检查更新（设置"关于"里显示"未配置更新源"）。
+
+### 13.4 更新
+
+- electron-updater，全量更新；启动 10s 后检查一次，之后每 6 小时检查一次。
+- 下载完成后在设置 modal 的"关于"中提示重启；不强制更新。
+
+### 13.5 单实例与启动参数
+
+- `app.requestSingleInstanceLock()`；第二个实例启动时把参数交给第一个实例，显示并聚焦主窗口。
+- 参数中有 YouTube 地址时按 URL 分类处理：视频交给播放页，其它在主窗口打开。
+
+### 13.6 日志
+
+用 electron-log 写入 `userData/logs`。必须记录：兜底拦截命中（7.8）、IPC 调用被拒绝（6.3）、选择器找不到节点（7.2）、窗口模式切换结果（9.1）。不记录 Cookie、账号信息和完整的请求头。
+
+## 14. 测试与验收
+
+### 14.1 自动化
+
+两类用例：
+
+- **固定页面用例**（每次提交都跑）：测试模式下用 `session.protocol.handle('https', …)` 拦截 `https://www.youtube.com/*`，返回 `tests/fixtures/` 中仿 YouTube DOM 结构的页面（masthead、侧栏抽屉、播放页的 `#movie_player`、派发 `yt-navigate` 的卡片）。地址仍是 youtube.com，调用方校验照常生效，结果稳定，不依赖网络。覆盖：按钮注入与重挂载、header 让位、视频拦截三层、播放页 header、小窗样式切换、窗口模式切换。
+- **线上冒烟用例**（每天跑一次）：加载真实的 youtube.com，检查 `selectors.ts` 中每个选择器都能找到节点、点击推荐视频能被拦截、播放页隐藏 masthead 后播放器位置正确。失败说明 YouTube 改版，需要更新适配。
+
+Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` 拿到主窗口和播放窗口；单窗口模式的播放视图通过测试模式下暴露的 `webContents.id` 连接。
+
+### 14.2 功能矩阵
+
+| 功能 | mac 多窗口 | mac 单窗口 | Win 多窗口 | Win 单窗口 |
+| --- | --- | --- | --- | --- |
+| 主窗口 header 让位、四个按钮 | ✓ | ✓ | ✓ | ✓ |
+| 交通灯 / 三键 | 交通灯 | 交通灯（切换位置） | 三键 | 三键（两套交替） |
+| 视频在播放页打开 | 播放窗口 | 视图铺满 | 播放窗口 | 视图铺满 |
+| 播放页 header | ✓ | ✓（含关闭当前页） | ✓ | ✓（含关闭当前页） |
+| 回到主界面 | 聚焦主窗口 | 悬浮窗 | 聚焦主窗口 | 悬浮窗 |
+| 固定 | 播放窗口 | 主窗口 | 播放窗口 | 主窗口 |
+| 小窗 | 播放窗口缩小 | 主窗口缩小 | 播放窗口缩小 | 主窗口缩小 |
+| 设置 modal | ✓ | ✓ | ✓ | ✓ |
+| 窗口模式切换 | ✓ | ✓ | ✓ | ✓ |
+
+### 14.3 必测用例
+
+**主窗口**
+
+1. macOS：交通灯与菜单按钮垂直居中、不重叠；窗口缩窄到侧栏变为浮层抽屉后，打开抽屉，抽屉 header 同样让位且可以点击。
+2. Windows：三键与通知、头像不重叠；最大化后图标变为还原；系统缩放 100%、150%、200% 下位置正确。
+3. 后退、前进、刷新：站内跳转后状态正确；刷新时图标旋转；快捷键可用。
+4. 切换 YouTube 主题（设置里的外观），客户端按钮、三键、设置 modal 跟随变化。
+5. 从首页卡片、搜索结果、播放列表"全部播放"、通知、Ctrl / Cmd + 点击打开视频，主窗口都不跳转、不出声，视频在播放页打开。
+6. 首页悬停卡片不播放预览；频道首页预告片不自动播放。
+7. 在 masthead 空白处可以拖动窗口；在搜索框、按钮、头像菜单、浮层抽屉上不会误拖。
+8. 设置 modal：打开后按 `/`、`k` 不触发 YouTube 快捷键；Esc、遮罩、✕ 都能关闭；Windows 下点遮罩顶部不会拖动窗口。
+
+**播放页**
+
+1. 打开时看不到 YouTube masthead 闪现；默认布局、影院模式下播放器顶部紧贴客户端 header。
+2. 播放器全屏、退出全屏后 header 和布局正确。
+3. 标题随页内切换视频更新，带未读数前缀时正确去掉。
+4. 点击频道名、话题标签：主窗口打开对应页面并显示，播放页继续播放。
+5. 固定后其它窗口不能盖住播放窗口；再次点击取消。
+6. 小窗：尺寸按视频比例；拖动边缘时保持比例；悬浮条随鼠标显示、隐藏；macOS 交通灯随之显示；退出后恢复原位置、尺寸、最大化和固定状态。
+7. 小窗中关闭再打开视频，仍为小窗。
+8. 关闭播放窗口后不再出声，重新打开视频正常。
+9. 按 `i` 不会出现 YouTube 页内小窗。
+
+**单窗口模式**
+
+1. 打开视频时播放页铺满主窗口；Windows 下 header 上的每个按钮都能点（9.7 第 1 条）。
+2. 回到主界面后悬浮窗在右下角继续播放；可以拖动，不能拖到 header 上；改变主窗口大小时保持在右下角。
+3. 悬浮窗"恢复"、新打开视频时恢复铺满，没有闪烁（9.7 第 4、5 条）。
+4. "关闭当前页"、悬浮窗 ✕ 后回到主界面，主窗口保持显示。
+5. 小窗进入、退出后主窗口恢复原位置和尺寸。
+6. 切到其它应用再切回，快捷键直接对播放页生效（9.7 第 3 条）。
+7. 播放中切换窗口模式：两个方向都从原进度继续；原来暂停的保持暂停。
+
+## 15. 里程碑
+
+| 阶段 | 内容 | 完成标准 |
+| --- | --- | --- |
+| M0 技术验证 | 16.2 的验证清单；最小原型：主窗口加载 YouTube + 注入一个按钮 + 拦截视频 | 清单逐条有结论；Google 登录有可行方案，否则先暂停项目 |
+| M1 主窗口与多窗口播放 | 工程骨架、session、IPC 层；主窗口 header 适配（两个平台）、四个按钮、三键、视频拦截、禁止播放；播放窗口隐藏 masthead、播放页 header、回到主界面、关闭与复用 | 14.3 主窗口全部用例、播放页 1~4、8 通过 |
+| M2 播放窗口能力与设置 | 固定、小窗（悬浮条、鼠标轮询、比例锁定）；设置 modal；代理设置 | 播放页用例全部通过 |
+| M3 单窗口模式 | `WebContentsView` 承载、显示与隐藏、悬浮窗、单窗口小窗、窗口模式切换；复测 9.7 | 单窗口用例全部通过 |
+| M4 发布 | 打包、签名、公证、自动更新、日志、线上冒烟用例 | 两个平台安装包可用，更新链路走通 |
+
+## 16. 风险与待验证
+
+### 16.1 风险
+
+| 风险 | 影响 | 应对 |
+| --- | --- | --- |
+| Google 拒绝在内嵌浏览器中登录（"此浏览器或应用可能不安全"） | 无法登录，订阅、历史、会员都不可用 | **已实测：被拒绝**（17.3）。独立登录窗口 + Chrome UA + 去掉 Electron 标识仍然被拒。已做降级：检测到拒绝页后关闭登录窗口、说明原因，客户端未登录继续可用，需要账号功能时在系统浏览器打开。不再尝试绕过 Google 的检测 |
+| YouTube 拒绝视频流（播放约 45s 后"出了点问题"，`ump.spsrejectfailure`） | 视频播放中断 | **已实测并处理**（17.2）：由伪装 Chrome UA 引起，改为保留 Electron 默认 UA 后正常。不伪造 PoToken、不改写播放器和 BotGuard 脚本、不伪装浏览器指纹 |
+| YouTube 改版导致选择器、CSS 变量、`yt-navigate` 事件失效 | 按钮丢失、布局错位、视频在主窗口播放 | 选择器集中管理；找不到节点时跳过而不是报错；视频拦截有三层兜底；线上冒烟用例每天检查 |
+| YouTube 的 CSP 收紧 Trusted Types（加入 `trusted-types` 指令限制策略名） | Vue 无法创建策略，设置 modal 失效 | header 和按钮不依赖策略；设置 modal 改为方案 B（4.3） |
+| 付费电影、部分会员内容需要 Widevine | Electron 官方版本不含 Widevine，这类内容无法播放 | 一期不支持并在文档中说明；如需支持，评估 castlabs 的 Electron 发行版 |
+| 内存占用 | 主窗口和播放页是两个完整的 YouTube 页面 | 关闭播放页时加载 `about:blank`；M0 测量常驻内存 |
+| Windows 下 `WebContentsView` 的拖拽区域问题 | 单窗口模式下 header 点不了或拖不动 | 9.7 的对策；M3 复测 |
+| 品牌与服务条款 | 使用 YouTube 名称、logo 作为应用名和图标可能违反品牌规范；修改页面行为需符合服务条款 | 发布前确认应用名、图标和分发方式；不去广告、不下载视频 |
+| 网络 | 部分地区直连不可用 | 代理默认跟随系统，设置中可以自定义；客户端不内置代理服务 |
+
+### 16.2 M0 验证清单
+
+1. Google 账号登录（含两步验证、通行密钥）在 Electron 45 + Chrome UA 下是否可用。
+2. macOS 双击拖拽区域时 Electron 45 是否按系统设置缩放（7.6）。
+3. 交通灯 `{ x: 16, y: 20 }` 与 YouTube 菜单按钮是否垂直居中（截图量像素）。
+4. 浮层抽屉：`--app-drawer-width` 是否生效，抽屉 header 让位后的观感。
+5. Shorts 页：masthead 高度变量所在元素、播放器选择器、小窗布局。
+6. 直播页（含聊天室）隐藏 masthead 后的布局。
+7. Windows：masthead 拖拽、双击最大化、三键位置；系统缩放 150%、200%。
+8. Windows + `WebContentsView`：9.7 第 1~3 条是否仍然存在。
+9. 小窗：用 `ytp-autohide` 同步悬浮条是否自然；Windows 下鼠标轮询的延迟是否可接受。
+10. 登录后首页的悬停预览、频道预告片是否全部被阻止。
+11. 前贴片广告播放期间，小窗、标题、宽高比的表现。
+12. 主窗口 + 播放窗口同时打开时的常驻内存。
+
+## 17. 实现补充（2026-12-04）
+
+M0 原型和 M1~M3 的主要功能已经实现，本节记录实现时补充的决定、实测结论和修正。环境：macOS 27.0.1（Apple Silicon），Electron 45.6.1（Chromium 156.0.8078.129），代理 `http://127.0.0.1:7890`。
+
+### 17.1 文档没定的细节：决定与理由
+
+| 项 | 决定 | 理由 |
+| --- | --- | --- |
+| 应用名、图标 | `Tube Desktop`，自绘占位图标（13.3） | 不使用 YouTube 的名称和 logo，避开 16.1 的品牌风险 |
+| 主窗口 header 按钮顺序 | logo 右侧依次为后退、前进、刷新、设置 | 已定 |
+| Google 登录页 | 在独立的普通窗口打开（系统标题栏、不加载 preload，与主窗口共用 `persist:youtube`）。回到 youtube.com（非 `/signin` 中转页）后关闭，主窗口重新加载；未登录时访问订阅等页面被服务器重定向到登录页，也在 `will-redirect` 里转到登录窗口 | 主窗口和播放页都是无边框窗口，登录页没有 YouTube header，在里面打开就没有返回入口，也没有拖拽区域 |
+| 应用菜单（macOS） | 应用（关于、设置… `Cmd+,`、隐藏、退出）、编辑（撤销、剪切、拷贝、粘贴、全选）、导航（`Cmd+[`、`Cmd+]`、`Cmd+R`）、显示（缩放、全屏，开发模式下有开发者工具）、窗口（最小化、缩放、关闭、主界面 `Cmd+0`） | macOS 惯例；没有编辑菜单时输入框里的 `Cmd+C` / `Cmd+V` 不可用 |
+| 应用菜单（Windows） | 不显示菜单栏，快捷键在 `before-input-event` 里处理 | 无边框窗口，与 7.5 一致 |
+| 主窗口被页面 `window.close()` 销毁 | 点 Dock 图标（`activate`）时重新创建 | macOS 惯例，避免应用变成没有窗口的状态 |
+| 设置的持久化校验 | 不用 electron-store 的 `schema`，读出后由 `normalizeSettings` 逐字段校验，非法值回退默认并打日志；JSON 本身损坏时 `clearInvalidConfig` 重建 | `schema` 校验失败时 electron-store 的构造函数直接抛错，应用起不来 |
+| 小窗最小尺寸 | 横屏 288×162，竖屏 162×288 | 8.6 只给了横屏，竖屏视频（Shorts）按同样的长短边处理 |
+| 小窗中换了比例不同的视频 | 保持长边不变，右下角不动，重算尺寸（8.6 原为保持宽度） | 横屏 480 宽切到竖屏，保持宽度会变成 480×853 |
+| 小窗位置 | 上次的位置，按新尺寸限制在所在屏幕的工作区内 | 横竖切换后尺寸变了，原位置可能超出屏幕 |
+| 单窗口模式的小窗入口 | 只能从铺满的播放页进入，悬浮窗状态下不能进入 | 与 9.4 最后一条一致 |
+| 播放页 header 标题宽度 | 左右留白 = 两侧按钮组中较宽的一侧 + 80px，用 `ResizeObserver` 动态计算 | 8.3 要求标题居中、左右各留 80px，按钮组宽度随平台和单窗口模式变化 |
+| Windows 三键图标 | 优先用 `Segoe Fluent Icons` / `Segoe MDL2 Assets` 字形，非 Windows（开发预览）回退为 SVG | 7.4 的字形只在 Windows 上有 |
+| 窗口模式切换确认 | 在设置 modal 内联显示"切换后将重新打开当前视频"及取消 / 切换按钮，不弹原生对话框 | 焦点和键盘拦截都留在 modal 内 |
+| 自定义代理 | 选"自定义"后填写地址、点"应用"才保存；格式不合法时不保存并提示 | 7.7 要求"格式不合法时不保存并提示"，边输边存会在输入过程中反复切代理 |
+| 设置 modal 的"关于" | 版本、Electron、Chromium 版本；检查更新；开源许可；"与 YouTube、Google 没有关联"的说明 | 13.4、16.1 |
+| macOS 双击标题栏 | 页面报告双击后，主进程等 250ms：窗口已经开始缩放或最小化，就认为系统已经处理；否则按 `AppleActionOnDoubleClick` 处理 | Electron 45 内置的 Chromium（`native_widget_mac_nswindow.mm`）也会读取这个设置，两边都处理会缩放两次（等于没变）。是否原生处理需要真实指针确认（17.5 第 2 项） |
+| 播放页的后台节流 | 播放页 `backgroundThrottling: false`，主页面保持默认（单窗口覆盖时按 9.3 关闭） | 多窗口"回到主界面"后播放窗口在后面继续播放，小窗、悬浮窗切换不会白屏 |
+| 其它安全细节 | 所有 webContents 禁止附加 `<webview>`；`setPermissionCheckHandler` 与请求处理用同一白名单；`preload-error`、`render-process-gone` 写日志 | 6.1 的补充 |
+| 播放器报错 | 播放页每 3s 检查一次 `.ytp-error`，出现时写一条日志（只记录播放进度和错误文案第一行） | 17.2 的问题排查时需要；13.6 的补充 |
+
+IPC 在第 10 节的基础上增加了这些通道（`src/shared/ipc.ts`）：`player:toggle-mini`（S 键）、`player:restore`（悬浮窗"恢复"）、`player:bar-visible`（小窗悬浮条显示状态，macOS 交通灯随之显示）、`app:log`（页面写日志）、`app:info`、`app:open-external`、`app:install-update`（页面 → 主进程），以及 `settings:open`（应用菜单"设置…"）、`update:status`（主进程 → 页面）。
+
+### 17.2 播放约 45s 后中断：伪装 Chrome UA 引起
+
+现象：按 6.2 设置 Chrome UA 后，视频播放约 45~50s 时 YouTube 播放器显示"出了点问题。请刷新或稍后重试"，`getDebugText()` 中 `debug_error.errorCode` 为 `ump.spsrejectfailure`（`HTML5_SPS_UMP_STATUS_REJECTED`，服务端拒绝继续下发视频流）。刷新后又能播放约 1 分钟。
+
+对照实验（同一视频 `aqz-KE-bpKQ`、同一代理，每组 90~120s）：
+
+| 环境 | UA | 结果 |
+| --- | --- | --- |
+| 不带 preload 的最小 Electron 45 | Chrome UA，精简版本（`Chrome/156.0.0.0`，6.2 的写法） | 45~50s 中断 |
+| 不带 preload 的最小 Electron 45 | Chrome UA，完整版本（`Chrome/156.0.8078.129`，去掉 `Electron/`） | 45~50s 中断 |
+| 不带 preload 的最小 Electron 45 | Electron 默认 UA（带 `Electron/45.6.1`） | 120s 正常 |
+| Chrome 158（新 profile，非 headless） | Chrome 自身 | 90s 正常 |
+| 本应用（改为 Electron 默认 UA 后） | 见下 | 90s 正常 |
+
+结论：问题与本应用注入的代码和代理出口 IP 都无关，是 UA 声称自己是 Chrome、而浏览器的其它特征（Client Hints 品牌为 `Chromium`，没有 `Google Chrome`）对不上引起的。处理：
+
+- 保留 Electron 默认 UA（Chromium 实际版本 + `Electron/45.6.1`），只去掉 UA 里的应用名一段（`src/main/session.ts`），UA 与 Client Hints 一致。6.2 的 `buildChromeUA` 不再使用。
+- 不做下面这些事：伪造或自行生成 PoToken、改写或拦截 YouTube 播放器和 BotGuard 的脚本、伪装浏览器指纹。这些属于绕过 YouTube 的反滥用检测。
+- castlabs ECS（带 Widevine 和 VMP 的 Electron 发行版）只做了评估，没有替换：最新的 45.x 是 `v45.5.0+wvcus`，比 45.6.1 低一个小版本；它解决的是 Widevine DRM 内容的播放（16.1 付费内容），与这个问题无关；生产环境的 VMP 签名需要另外接入 castlabs EVS。
+
+复现方法：`tests` 之外的最小脚本，用 `app.userAgentFallback` 设成 Chrome UA，`loadURL('https://www.youtube.com/watch?v=aqz-KE-bpKQ')`，每 10s 读取 `#movie_player video` 的 `currentTime` 和 `#movie_player .ytp-error` 是否可见；约 50s 时出现错误。YouTube 的判断规则随时可能变化，每次升级 Electron 时都应重跑这组对照。
+
+### 17.3 Google 登录实测
+
+- 环境：独立登录窗口（不加载 preload）+ Chrome UA + 去掉 Electron 标识（当时 17.2 的修改还没有做）。
+- 结果：输入账号后跳到 `accounts.google.com/v3/signin/rejected`，提示"无法登录 / 此浏览器或应用可能不安全"。Google 不允许在内嵌浏览器里登录，改回 Electron 默认 UA 只会更明确地被识别为内嵌浏览器。
+- 降级（已实现，`src/main/windows/login-window.ts`）：检测到拒绝页后隐藏登录窗口，弹框说明原因，提供"继续未登录使用"和"在浏览器中打开 YouTube"两个选项。客户端在未登录状态下可以正常浏览、搜索、播放。
+- 不再尝试绕过 Google 的检测。如果以后一定要支持登录，可以评估的合规方向是 Google 官方的 OAuth 授权流程（在系统浏览器里授权），但那只能拿到 API 令牌，不能让网页登录，和本方案"不调用 YouTube Data API"的前提冲突，需要重新立项讨论。
+
+### 17.4 网络错误提示页
+
+问题：设置默认"跟随系统"代理。系统代理没有开启时（本机当时就是这种情况，`scutil --proxy` 显示 HTTP / HTTPS / SOCKS 都未启用），直连 YouTube 的 TCP 连接会一直挂着，实测 90s 都不报错，用户只能看到白屏。
+
+处理（`src/main/windows/main-window.ts`、`resources/offline.html`、`src/preload/main/offline.ts`）：
+
+- 主窗口加载 YouTube 页面时，`did-fail-load`（主框架、非 `ERR_ABORTED`）或导航开始后 20s 仍未收到响应，就停止加载，打开本地页面 `resources/offline.html`。
+- 提示页按当前代理模式给出说明：跟随系统时提示系统代理未开启或不可用，建议在"客户端设置 → 网络"里改为自定义并填写本机代理地址（如 `http://127.0.0.1:7890`）；自定义时提示确认代理程序在运行；不使用代理时建议改为跟随系统或自定义。
+- "打开网络设置"直接在提示页里打开设置 modal 的"网络"分组（主窗口 preload 在这个本地页面上也会挂载设置 modal；IPC 调用方校验额外允许这个 `file://` 页面，仅限主窗口角色）。"重试"重新加载失败的地址。顶部 56px 是拖拽区域，Windows 下有三键。
+- 代理设置改变后主窗口重新加载失败的地址；加载成功后清空导航历史，后退不会回到提示页。
+- 实测：关掉 `YTDC_PROXY` 启动，20s 后出现提示页；在提示页里改为自定义代理并应用后，YouTube 正常加载，后退按钮为禁用状态。
+
+### 17.5 M0 验证清单结论（16.2）
+
+| # | 项 | 结论 |
+| --- | --- | --- |
+| 1 | Google 登录 | 被拒绝，已做降级（17.3） |
+| 2 | macOS 双击拖拽区域是否按系统设置缩放 | 未确认，需要真实指针手测。Electron 45 的 Chromium 二进制里包含读取 `AppleActionOnDoubleClick` 的代码，所以可能已经原生处理；实现了"250ms 内未处理才补做"的兜底，避免处理两次（17.1） |
+| 3 | 交通灯与菜单按钮垂直居中 | 原值不居中（macOS 26 起交通灯变大），已按系统版本修正（7.3）。主窗口量得交通灯圆心与菜单按钮中心差 0.25pt；播放页交通灯圆心 y=23.75pt，"回到主界面"按钮中心 23.5pt，按钮左边缘距绿灯右边缘 13pt。另外发现 `setWindowButtonVisibility(true)` 会把交通灯放回系统默认位置（退出小窗后交通灯跑到 y≈16pt），实现里显示后重新设置一次位置 |
+| 4 | 浮层抽屉 | `--app-drawer-width` 生效。抽屉 header 自带 16px 左内边距，让位要多加 16px；抽屉内菜单列表固定 240px，要设为 100%。修正后菜单按钮与 masthead 对齐 |
+| 5 | Shorts 页 | 变量 `--ytd-shorts-masthead-height` 在 `ytd-shorts` 上，覆盖为 48px 生效；播放器为 `#shorts-player`（附录 A）；小窗为 270×480，播放器铺满 |
+| 6 | 直播页 | 隐藏 masthead 后布局正常：播放器在 48px header 下方，聊天室在右侧 |
+| 7 | Windows：masthead 拖拽、双击最大化、三键位置、系统缩放 | 未测，这台机器是 Mac。用 `YTDC_UI_PLATFORM=win32` 在 mac 上预览过布局：三键在右上角，通知、头像整体左移，不重叠 |
+| 8 | Windows + `WebContentsView` 的 9.7 第 1~3 条 | 未测，需要 Windows 机器 |
+| 9 | 小窗悬浮条随 `ytp-autohide` 同步 | 显示逻辑已实现，鼠标在窗口内时悬浮条可见；观感是否自然需要真实指针手测。Windows 的轮询延迟未测 |
+| 10 | 登录后悬停预览、频道预告片 | 未登录状态下首页卡片悬停 5s 没有视频播放，预览层为 `display: none`，频道页没有视频在播放。登录后的情况无法测（17.3） |
+| 11 | 前贴片广告期间的小窗、标题、宽高比 | 未测：测试期间没有出现前贴片广告 |
+| 12 | 常驻内存 | 主窗口加一个播放窗口（播放 1080p）共约 1.4GB RSS：两个渲染进程约 400MB 和 460MB（JS 堆各约 110MB），GPU 进程约 115MB，主进程约 190MB |
+
+另外实测到的两处与文档不一致的地方，已在原文对应位置标注：preload 顶层执行时 `document.documentElement` 为 `null`（7.2），伪装 Chrome UA 导致播放中断（6.2、17.2）。
+
+### 17.6 14.3 必测用例的实测情况
+
+在 macOS 上用独立的测试实例实测（独立数据目录、`YTDC_INACTIVE=1`，通过 CDP 派发页面内的鼠标和键盘事件，见 13.1）：
+
+- 主窗口：四个按钮位置正确，后退和前进的启用状态随站内跳转变化，刷新可用，设置打开 modal（第 3 条）；`html[dark]` 切换后客户端按钮和三键跟着变色（第 4 条）；从搜索结果点视频，主窗口不跳转、不出声，视频在播放窗口打开（第 5 条，搜索结果入口）；首页悬停没有预览（第 6 条）；masthead 的 `-webkit-app-region` 计算值正确：`#container` 为 drag，`#center`、`#end`、菜单按钮、logo、`#ytdc-nav`、抽屉、弹出层为 no-drag（第 7 条的样式部分）；modal 打开时按 `/` 不聚焦搜索框，Esc 关闭（第 8 条）。
+- 播放页：masthead 不出现，播放器位于 48px header 下方（第 1 条）；标题去掉未读数前缀和 ` - YouTube` 后缀（第 3 条）；点频道名后主窗口打开频道页，播放页继续播放（第 4 条）；固定、取消固定可用，回到主界面时取消固定（第 5 条）；小窗为 480×270、置顶、播放器铺满，S 键和 Esc 都能退出，退出后恢复原位置、尺寸和固定状态（第 6 条的非指针部分）；小窗中关闭再打开仍为小窗（第 7 条）；关闭后页面变为 `about:blank`、窗口隐藏，再次打开复用同一个 webContents（第 8 条）；按 `i` 不会出现页内小窗（第 9 条）。
+- 单窗口模式：播放页铺满主窗口并显示"关闭当前页"（第 1 条的 mac 部分）；回到主界面后在右下角缩为 368×207 的悬浮窗，"恢复"重新铺满（第 2、3 条的非指针部分）；"关闭当前页"后主窗口保持显示，不再被遮住（第 4 条）；小窗时主窗口整体缩为 480×270，退出后恢复原位置和尺寸（第 5 条）；播放中切换窗口模式，两个方向都从原进度继续，原来暂停的保持暂停（第 7 条）。第一次测试时暂停状态没有保持：YouTube 起播阶段被暂停后会自己再次播放，已改为 8s 内、用户没有操作过页面时，每次开始播放都暂停。
+
+需要真实指针或真实按键、留给人工测试的项：拖动 masthead 和播放页 header 移动窗口，搜索框、按钮、抽屉上不会误拖；双击标题栏（17.5 第 2 项）；macOS 应用菜单快捷键 `Cmd+[`、`Cmd+]`、`Cmd+R`、`Cmd+W`、`Cmd+,`（CDP 派发的按键不会触发应用菜单）；小窗拖动边缘时保持比例；小窗悬浮条随真实鼠标移入移出显示、隐藏，以及 macOS 交通灯随之显示；悬浮窗拖动，并且不能拖到 header 上；单窗口模式切到其它应用再切回来，快捷键直接对播放页生效（第 6 条）；播放器全屏和退出全屏（第 2 条）。
+
+Windows 相关的用例都没有测（这台机器是 Mac），包括三键、缩放 150% / 200%、托盘、"关闭主窗口时"设置、9.7 的各项复测。
+
+## 附录 A：YouTube 选择器
+
+均放在 `src/preload/shared/selectors.ts`，2026-12-04 在 Chrome 158 上核对。
+
+| 用途 | 选择器 | 备注 |
+| --- | --- | --- |
+| header 容器 | `#masthead-container`、`ytd-masthead` | 高 56px，`position: fixed`，`z-index` 2020 |
+| header 三段 | `ytd-masthead #container > #start / #center / #end` | `#container` 左右内边距 16px |
+| 菜单按钮 | `ytd-masthead #guide-button` | 40×40 |
+| logo | `ytd-masthead #logo`（`ytd-topbar-logo-renderer`） | 宽度随地区角标变化（约 113~129px），按钮组插在它之后 |
+| 浮层抽屉 | `tp-yt-app-drawer#guide`，其中 `#header` | 窄窗口下出现，`z-index` 2030 |
+| 弹出层 | `ytd-popup-container`、`tp-yt-iron-dropdown` | 账号菜单、通知等 |
+| 播放页内容区 | `ytd-page-manager#page-manager` | `margin-top` 56px |
+| 播放页布局 | `ytd-watch-flexy` | 变量 `--ytd-watch-flexy-masthead-height` 在此元素上 |
+| 播放器 | `#movie_player`（`.html5-video-player`） | 控制栏隐藏时带 `ytp-autohide` 类 |
+| Shorts 播放器 | `#shorts-player`、`#shorts-player video` | 2026-12-04 Electron 45 实测。Shorts 页同时存在一个 0×0 的隐藏 `#movie_player`，要按页面类型选择 |
+| Shorts 布局 | `ytd-shorts` | 变量 `--ytd-shorts-masthead-height` 在此元素上，覆盖为 48px 生效 |
+| 抽屉内菜单列表 | `tp-yt-app-drawer#guide ytd-guide-renderer#guide-renderer` | 固定 240px，抽屉加宽后要跟着设为 100% |
+| 频道预告片 | `ytd-channel-video-player-renderer` | |
+| 视频元素 | `#movie_player video` | |
+| 视频标题 | `<title>`，或 `ytd-watch-metadata h1` | 优先用 `<title>` |
+| 悬停预览 | `ytd-video-preview`、`#video-preview` | |
+| 页内小窗 | `ytd-miniplayer`、`.ytp-miniplayer-button` | 播放页隐藏 |
+| 暗色主题 | `html[dark]` | |
+
+## 附录 B：验证方法
+
+第 3 节的结论用两种方式得到：
+
+- **Electron 探测**：在临时目录写一个最小应用（`contextIsolation: true`、`sandbox: true`），preload 中分别尝试 `insertCSS`、`innerHTML`、`DOMParser`、`trustedTypes.createPolicy`、Shadow DOM、`yt-navigate` 拦截和 `contextBridge.executeInMainWorld`，把结果通过 IPC 发回主进程打印。加载地址为 `https://www.youtube.com/watch?v=jNQXAC9IVRw`。主要结论基于 45.6.1；另用 Electron 22.3.27（参考项目版本）跑过前半部分，`insertCSS` 生效、`innerHTML` 被拦截，与 45.6.1 一致。
+- **Chrome 检查**：用 Chrome DevTools 在真实页面上读取元素位置、计算样式和 CSS 变量；在 1400px、1100px 两种视口下检查侧栏形态；临时插入样式验证播放页 48px 偏移和小窗布局，验证后移除。
+
+YouTube 页面经常变化，M0 和每次大版本发布前都应重新跑一遍。

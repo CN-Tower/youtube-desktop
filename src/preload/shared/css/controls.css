@@ -1,0 +1,48 @@
+/* Windows 三键（docs 7.4）：宽 46px、高与 header 相同，系统图标字体 */
+#ytdc-window-controls {
+  display: flex;
+  align-items: stretch;
+  height: var(--ytdc-wc-height, 56px);
+  -webkit-app-region: no-drag;
+  user-select: none;
+}
+#ytdc-window-controls.ytdc-wc-fixed {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 2147483000; /* 高于 YouTube 的抽屉遮罩（2030）和对话框 */
+}
+#ytdc-window-controls.ytdc-wc-fixed::before {
+  content: '';
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  margin-right: 8px;
+  background: rgba(0, 0, 0, 0.1);
+}
+html[dark] #ytdc-window-controls.ytdc-wc-fixed::before { background: rgba(255, 255, 255, 0.1); }
+.ytdc-wc-btn {
+  width: 46px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ytdc-wc-fg, #0f0f0f);
+  font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets';
+  font-size: 10px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+html[dark] .ytdc-wc-btn { --ytdc-wc-fg: #f1f1f1; }
+.ytdc-wc-btn svg { width: 16px; height: 16px; }
+.ytdc-wc-btn:hover { background: rgba(0, 0, 0, 0.06); }
+html[dark] .ytdc-wc-btn:hover { background: rgba(255, 255, 255, 0.08); }
+.ytdc-wc-btn.ytdc-wc-close:hover { background: #c42b1c; color: #fff; }
+.ytdc-wc-btn:active { opacity: 0.8; }
