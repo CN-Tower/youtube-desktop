@@ -1,7 +1,6 @@
 import { contextBridge, ipcRenderer, webFrame } from 'electron'
 import {
   ARG_PLATFORM,
-  ARG_PLAYER_THEME,
   ARG_THEME,
   ARG_TL_WIDTH,
   type InvokeChannel,
@@ -25,15 +24,12 @@ function readPlatform(): JsbPlatform {
   const themeArg = process.argv.find((a) => a.startsWith(ARG_THEME))?.slice(ARG_THEME.length)
   const prefersDark = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
   const theme = themeArg === 'dark' || themeArg === 'light' ? themeArg : prefersDark ? 'dark' : 'light'
-  const playerThemeArg = process.argv.find((a) => a.startsWith(ARG_PLAYER_THEME))?.slice(ARG_PLAYER_THEME.length)
-  const playerTheme = playerThemeArg === 'dark' || playerThemeArg === 'light' ? playerThemeArg : null
   return {
     name,
     isMacUi: name === 'darwin',
     hasWindowControls: name !== 'darwin',
     trafficLightWidth,
     theme,
-    playerTheme,
     css: `html.ytdc-mac { --ytdc-tl-width: ${trafficLightWidth}px; }`,
   }
 }

@@ -108,14 +108,6 @@ ytd-masthead yt-searchbox .ytSearchboxComponentSuggestionsContainer * {
   -webkit-app-region: no-drag;
 }
 
-/* 主题切换：菜单由脚本打开、点击、立即收起，隐藏渲染避免闪一下（不影响 click()） */
-html.ytdc-theme-switching ytd-popup-container,
-html.ytdc-theme-switching tp-yt-iron-overlay-backdrop,
-html.ytdc-theme-switching ytd-multi-page-menu-renderer,
-html.ytdc-theme-switching tp-yt-iron-dropdown {
-  visibility: hidden !important;
-}
-
 /* 设置 modal 打开时整页不可拖拽，避免点遮罩变成拖动窗口；三键仍可用 */
 html.ytdc-modal-open *:not(#ytdc-window-controls):not(#ytdc-window-controls *) {
   -webkit-app-region: no-drag !important;

@@ -206,6 +206,10 @@ youtube-desktop/
 │  │  ├─ nav-guard.ts             # will-navigate、window.open、外链
 │  │  ├─ ipc-router.ts            # 通道注册与调用方校验
 │  │  ├─ settings.ts              # 设置读写、校验、广播
+│  │  ├─ theme.ts                 # 主题内存 / 持久化、PREF
+│  │  ├─ cookies.ts               # Cookie 写回（hostOnly / domain）
+│  │  ├─ player-session.ts        # 播放页分区 Cookie 同步
+│  │  ├─ autostart.ts             # 开机自启
 │  │  ├─ tray.ts                  # Windows 托盘
 │  │  └─ updater.ts
 │  ├─ preload/                    # 只放 IPC jsb，不含页面逻辑
@@ -217,7 +221,6 @@ youtube-desktop/
 │  │  │  ├─ index.ts              # startMainPage：注入流程
 │  │  │  ├─ masthead.ts           # header 让位、五个按钮、重挂载
 │  │  │  ├─ fixed-buttons.ts      # 右下角"打开播放页""回到顶部"
-│  │  │  ├─ theme-switch.ts       # 通过 YouTube 外观菜单切换主题
 │  │  │  ├─ offline.ts            # 本地启动页 / 网络错误提示页
 │  │  │  ├─ video-intercept.ts    # 视频拦截（隔离世界部分）
 │  │  │  └─ media-block.ts        # 主窗口禁止播放
@@ -234,7 +237,7 @@ youtube-desktop/
 │  │     ├─ dom.ts                # h()、svg() 等 DOM 工具，不使用 innerHTML
 │  │     ├─ icons.ts              # 图标 path 数据
 │  │     ├─ selectors.ts          # YouTube 选择器集中定义
-│  │     ├─ theme.ts              # html[dark] 监听
+│  │     ├─ theme.ts              # YouTube 页面 html[dark] 监听
 │  │     ├─ window-controls.ts    # Windows 三键
 │  │     └─ css/                  # 以 ?inline 导入的样式
 │  └─ shared/
@@ -279,7 +282,8 @@ YouTube 是远程页面，不能沿用参考项目的 `nodeIntegration: true`、
 
 ```ts
 const webPreferences: WebPreferences = {
-  partition: 'persist:youtube',   // 主窗口、播放窗口共用，登录态一致
+  // 播放页独立分区，PREF 主题可以和主窗口不同；打开前从主分区同步 Cookie（8.10）
+  partition: role === 'player' ? 'persist:youtube-player' : 'persist:youtube',
   contextIsolation: true,
   sandbox: true,                  // preload 只用 ipcRenderer、webFrame、contextBridge，sandbox 下都可用（已验证）
   nodeIntegration: false,
@@ -295,19 +299,26 @@ const webPreferences: WebPreferences = {
 ### 6.2 session
 
 ```ts
-const ses = session.fromPartition('persist:youtube')
+const main = session.fromPartition('persist:youtube')
+const player = session.fromPartition('persist:youtube-player')
 
 // 1. UA：去掉 Electron 和应用名标识，版本号跟随内置 Chromium，不写死
 app.userAgentFallback = buildChromeUA(process.versions.chrome)
 
-// 2. 权限：只放行播放需要的
-ses.setPermissionRequestHandler((_wc, permission, cb) => {
-  cb(['fullscreen', 'clipboard-sanitized-write', 'mediaKeySystem'].includes(permission))
-})
+// 2. 权限：只放行播放需要的（两个分区都设置）
+for (const ses of [main, player]) {
+  ses.setPermissionRequestHandler((_wc, permission, cb) => {
+    cb(['fullscreen', 'clipboard-sanitized-write', 'mediaKeySystem'].includes(permission))
+  })
+}
 
-// 3. 代理：默认跟随系统；设置中选择"自定义"时
-await ses.setProxy({ proxyRules: 'socks5://127.0.0.1:7890', proxyBypassRules: '<local>' })
+// 3. 代理：默认跟随系统；设置中选择"自定义"时（两个分区都设置）
+for (const ses of [main, player]) {
+  await ses.setProxy({ proxyRules: 'socks5://127.0.0.1:7890', proxyBypassRules: '<local>' })
+}
 ```
+
+- 主窗口、登录窗口使用 `persist:youtube`；播放页使用 `persist:youtube-player`。播放页打开前 `syncPlayerSession()` 把主分区 Cookie 复制过去（保留登录态），PREF 的 `f6` 改成播放页主题（8.10）。登录态变化在下次打开播放页时同步。
 
 ```ts
 function buildChromeUA(chrome: string) {
@@ -335,7 +346,7 @@ function buildChromeUA(chrome: string) {
 | 情况 | 处理 |
 | --- | --- |
 | 站内导航 | 允许（主窗口的视频跳转先被拦截，见 7.8） |
-| Google 登录（`accounts.google.com` 等登录域名） | ~~在当前窗口内允许~~ 改为在独立的登录窗口打开（系统标题栏、不加载 preload、共用 `persist:youtube`），登录完成回到 YouTube 后关闭，主窗口重新加载；Google 拒绝时降级（17.3） |
+| Google 登录（`accounts.google.com` 等登录域名） | ~~在当前窗口内允许~~ 改为在独立的登录窗口打开（系统标题栏、不加载 preload、使用主分区的 `persist:youtube`），登录完成回到 YouTube 后关闭，主窗口重新加载；Google 拒绝时降级（17.3） |
 | 其它站外链接（`will-navigate`） | 阻止，`shell.openExternal` 打开 |
 | `window.open`、`target=_blank`、Ctrl / Cmd + 点击、中键 | `setWindowOpenHandler` 一律 `deny`；视频地址交给播放页，站内其它地址在主窗口打开，站外地址用系统浏览器打开 |
 | `shell.openExternal` 的协议 | 只允许 `https:`、`http:`、`mailto:` |
@@ -482,17 +493,9 @@ html.ytdc-win ytd-masthead #container {
 | 前进 | `navigationHistory.goForward()` | 不能前进时置灰 |
 | 刷新 | `webContents.reload()` | 加载中图标旋转 |
 | 设置 | 打开 / 关闭设置 modal | modal 打开时保持按下态 |
-| 主题 | 通过 YouTube 自己的"外观"菜单在深色 / 浅色之间切换 | 浅色显示月亮（"切换到深色主题"），深色显示太阳 |
+| 主题 | 切换主界面主题（7.12）：当前深色切到浅色，当前浅色切到深色 | 浅色显示月亮（"切换到深色主题"），深色显示太阳 |
 
-主题按钮的实现（`src/render/main/theme-switch.ts`）：不能只改 `html[dark]`。YouTube 的内部状态、`PREF` cookie 和其它组件（搜索框、账号菜单里的"外观：浅色 / 深色"）都按它自己的设置渲染，只改属性会出现菜单仍显示旧主题、搜索框颜色错乱。按钮改为模拟 YouTube 自己的操作：
-
-1. 打开设置菜单（未登录点设置齿轮）或账号菜单（已登录点头像）：在 `#end` 里从右往左点 `ytd-topbar-menu-button-renderer button` / `ytd-button-renderer button`，直到 `ytd-toggle-theme-compact-link-renderer` 出现（账号菜单需要加载，最多等 2s）；
-2. 点击"外观"项，等 `ytd-compact-link-renderer` 里出现"深色主题"或"浅色主题"（按当前 `html[dark]` 取相反项）；
-3. 点击目标项，等 `html[dark]` 变化后按 Esc 收起菜单。
-
-实测（Electron 45.6.1，未登录）：点击后约 1s 主题切换，`PREF` cookie 变成 `f6=400`（深色）/ `f6=80000`（浅色），按钮图标跟着变；重启后 YouTube 自己按 cookie 恢复主题。深色下搜索框、按钮颜色正常。
-
-切换过程对用户不可见：需要脚本打开菜单时，先给 `<html>` 加 `ytdc-theme-switching` 类，`main.css` 用它把 `ytd-popup-container`、`tp-yt-iron-overlay-backdrop`、`ytd-multi-page-menu-renderer`、`tp-yt-iron-dropdown` 设为 `visibility: hidden`（只影响渲染，不影响脚本 `click()`），菜单关闭的过渡结束后再移除。实测点击后 80ms / 200ms 时 popup 和菜单的计算样式都是 `hidden`，400ms 时菜单已销毁、主题已切换，随后恢复 `visible`；中途截图看不到菜单。用户自己已经打开着菜单时不做隐藏，直接操作。
+主题按钮直接修改设置里的 `mainTheme`（`jsb.invoke('settings:set', { mainTheme })`），主进程按新主题更新 PREF 并重新加载主页面。和设置弹窗里的"主界面主题"是同一个设置，持久化在 electron-store；系统跟随需要在设置里选择。
 
 - 尺寸与 YouTube 的菜单按钮一致：40×40 圆形，图标 24px；按钮间距 4px，按钮组距 logo 12px。
 - 颜色：浅色主题 `#0f0f0f`，暗色主题 `#f1f1f1`；悬停底色分别为 `rgba(0,0,0,0.1)`、`rgba(255,255,255,0.1)`。不依赖 YouTube 的 `--yt-spec-*` 变量（第 3 节第 12 条）。
@@ -636,26 +639,34 @@ html.ytdc-modal-open *:not(#ytdc-window-controls):not(#ytdc-window-controls *) {
 
 ```text
 ┌──────────────────────────────────────────────────────────┐
-│  客户端设置                                          ✕   │
+│ (▶) Tube Desktop 设置                              ✕    │
+│     多窗口模式 · 播放页使用独立窗口                       │
 ├──────────┬───────────────────────────────────────────────┤
-│  窗口    │  窗口模式                                     │
-│  网络    │  (•) 多窗口模式   播放页使用独立窗口           │
-│  关于    │  ( ) 单窗口模式   播放页在主窗口内打开         │
-│          │  切换后立即生效，正在播放的视频会重新打开      │
+│ ▤ 通用   │ 启动                                          │
+│ ▣ 外观   │ 开机自启                              [开关]  │
+│ ◉ 网络   │ 登录系统后自动启动客户端。                    │
+│ ⓘ 关于   │ 关闭主窗口时              [ 隐藏到托盘 ▾ ]      │
 │          │                                               │
-│          │  播放页主题  (•) 跟随主窗口  ( ) 浅色  ( ) 深色 │
 │          │                                               │
-│          │  关闭主窗口时（仅 Windows）   [ 退出应用  ▾ ]  │
-└──────────┴───────────────────────────────────────────────┘
+│ · 已应用 │                                               │
+├──────────┴───────────────────────────────────────────────┤
+│ 设置会立即生效                                  [ 完成 ]  │
+└──────────────────────────────────────────────────────────┘
 ```
+
+- 样式参考 youtube-desktop2 的设置弹窗：品牌头部、带图标的侧栏、窗口模式卡片、行式设置和固定底部栏；颜色变量按 `data-theme` 切换，主色浅色 `#ff0033`、深色 `#ff4d68`。
+- 窗口模式的切换提示放在卡片上方。
 
 设置项（一期只放必要的）：
 
 | 分组 | 设置项 | 取值 | 默认 | 生效方式 |
 | --- | --- | --- | --- | --- |
-| 窗口 | 窗口模式 | 多窗口 / 单窗口 | 多窗口 | 立即；播放页打开时先确认"切换后将重新打开当前视频"（第 9 节） |
-| 窗口 | 播放页主题 | 跟随主窗口 / 浅色 / 深色 | 跟随主窗口 | 立即；只影响播放页，主窗口主题不变（8.10） |
-| 窗口 | 关闭主窗口时（仅 Windows） | 退出应用 / 最小化到托盘 | 退出应用 | 立即 |
+| 通用 | 开机自启 | 开 / 关 | 关 | 立即；通过 `app.setLoginItemSettings` 注册登录项（开发模式跳过） |
+| 通用 | 关闭主窗口时 | 隐藏到托盘 / 退出客户端 | Windows 退出客户端；macOS 隐藏到托盘 | 立即；macOS v1 配置迁移为隐藏到托盘 |
+| 通用 · 图形 | 禁用GPU加速 | 开 / 关 | 关 | 重启客户端后生效；启动时在 app ready 之前调用 `app.disableHardwareAcceleration()` |
+| 外观 · 主题 | 主界面主题 | 跟随系统 / 浅色 / 深色 | 跟随系统 | 立即；主窗口页面、客户端 UI、窗口底色和本地页面一起切换，页面重新加载（7.12） |
+| 外观 | 窗口模式 | 多窗口 / 单窗口 | 多窗口 | 立即；播放页打开时先确认"切换后将重新打开当前视频"（第 9 节） |
+| 外观 · 主题 | 播放窗口主题 | 跟随主窗口 / 浅色 / 深色 | 跟随主窗口 | 立即；播放页按当前进度重新加载，只影响播放窗口，主窗口主题不变（8.10） |
 | 网络 | 代理 | 跟随系统 / 不使用代理 / 自定义 | 跟随系统 | 立即，已打开的页面重新加载 |
 | 网络 | 自定义代理地址 | `http://host:port`、`socks5://host:port` | 空 | 同上；格式不合法时不保存并提示 |
 | 关于 | 版本号、检查更新、开源许可 | - | - | - |
@@ -786,6 +797,23 @@ wc.on('did-navigate', (_e, url) => {
 - 主界面的 B 监听在设置 modal 创建之后注册，B 在 `isEditable()` 为真时不处理。设置 modal 打开时由 modal 自己的按键处理接管：焦点在文本输入框、文本域时按输入处理，其余位置（按钮、单选项等）按 B 切换窗口。播放页沿用 8.9 的捕获监听，B 在输入框判断之后处理。
 - B / Ctrl+Tab 不是 YouTube 的快捷键，拦截后不影响页面。
 
+### 7.12 主界面主题
+
+设置 modal 的"外观"分组最上面是"主题"分组，包含"主界面主题"（三个带效果示意的卡片）和"播放窗口主题"。
+
+| 选项 | 行为 |
+| --- | --- |
+| 跟随系统（默认） | 跟随 macOS / Windows 的浅色 / 深色外观，系统切换时实时更新 |
+| 浅色 | 客户端 UI 始终使用浅色 |
+| 深色 | 客户端 UI 始终使用深色 |
+
+- 控制整个主窗口：YouTube 主页面、注入的客户端按钮 / 三键 / 悬浮按钮、设置 modal、窗口底色、本地启动页 / 网络错误提示页。
+- 主进程用 `resolveMainTheme()` 解析（固定值优先，`system` 取 `nativeTheme.shouldUseDarkColors`）；启动时 `initTheme()` 按它初始化，`applyThemeCookie()` 把主分区 `PREF` 的 `f6` 写成对应主题，窗口底色和本地页面也用它。
+- 设置变化或系统外观变化时：更新 `PREF`、清一次主分区 HTTP 缓存、按当前地址重新加载主页面，并更新窗口底色。设置 modal 打开时，重新加载后自动重新打开（`settings:visible` + `settings:open`）。
+- header 的主题按钮也是修改这个设置（固定浅色 / 深色之间切换）；系统跟在设置里选。
+- 播放页主题为"跟随主窗口"时会同步切换播放页（8.10）。
+- 三个卡片是纯 CSS 效果示意（跟随系统为左右分半，浅色 / 深色为对应底色）。
+
 ## 8. 播放窗口
 
 ### 8.1 窗口参数
@@ -806,7 +834,7 @@ const playerWindow = new BrowserWindow({
 })
 ```
 
-- 与主窗口共用 `persist:youtube` 分区，登录态一致。
+- 使用独立的 `persist:youtube-player` 分区（8.10）：打开播放页前从主分区同步 Cookie，登录态一致；PREF 主题可以与主窗口不同。
 - 窗口和单窗口播放视图的底色跟随主题（`themeBackground()`）：浅色 `#ffffff`、深色 `#0f0f0f`。单窗口打开视频时页面还没加载出来显示的是白色，不再黑屏；悬浮窗恢复铺满的过渡期间视图背景保持透明，主题变化不会覆盖。
 - 位置尺寸记两份：正常尺寸（`playerWindowState`）、小窗尺寸（`miniWindowState`），互不覆盖。
 - 窗口标题沿用页面标题（Electron 默认行为），任务栏、`Cmd + ~` 切换时能看到视频名。
@@ -1061,7 +1089,7 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 
 ### 8.10 播放页主题
 
-设置 modal 的"窗口"分组里可以单独设置播放页主题：
+设置 modal → 外观 → 主题 → 播放窗口主题里可以单独设置播放页主题：
 
 | 选项 | 行为 |
 | --- | --- |
@@ -1072,10 +1100,12 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 实现：
 
 - 设置在 `Settings.playerTheme`（`follow` / `light` / `dark`），通过 `settings:set` 修改，主进程广播 `settings:changed`。
-- 主进程用 `effectivePlayerTheme()` 解析：固定浅色 / 深色优先，`follow` 时取主窗口主题（`currentTheme()`）。
-- 播放页打开（`dom-ready`）、设置变化、跟随模式下主窗口主题变化时，主进程推送 `player:theme`；同时通过 `additionalArguments` 的 `--ytdc-player-theme=` 把初始值传给 preload，首帧之前就能应用。
-- 播放页收到后强制 `html[dark]`，并在 `yt-navigate-finish` 和 `<html>` 的 `dark` 属性变化时重新应用，防止 YouTube 页内跳转后改回。播放窗口 / 播放视图的底色同步使用 `effectivePlayerTheme()`。
-- 播放页上报的 `app:theme` 只更新播放页自己的底色，不再覆盖主窗口主题和 electron-store 里的 `theme`。
+- 主进程用 `effectivePlayerTheme()` 解析：固定浅色 / 深色优先，`follow` 时取主界面主题（`resolveMainTheme()`，7.12）。
+- 播放页使用独立分区 `persist:youtube-player`。打开前（以及切换视频前）调用 `syncPlayerSession()`：清空播放页分区的 Cookie，从主分区复制全部 Cookie，保留登录态；`PREF` 的 `f6` 改为播放页主题（深色 `400`、浅色 `80000`）。主题变化时顺带清一次 HTTP 缓存，避免重新加载拿到旧主题页面。
+- 不修改 `html[dark]`：YouTube 的组件颜色不仅看这个属性，强行改会让推荐栏、页面背景等样式不一致。播放页从它的 PREF 加载，和 YouTube 自己的主题切换结果一致。
+- 设置变化或跟随模式下主窗口主题变化时，重新同步 Cookie 并按当前进度重新加载播放页：读取 `{ url, t, paused }`，用 `withStartTime()` 恢复进度，原来的暂停状态通过 `player:state.startPaused` 恢复。
+- 播放窗口 / 播放视图的底色同步使用 `effectivePlayerTheme()`。
+- 播放页上报的 `app:theme` 只更新播放页自己的底色，不覆盖主窗口主题和 electron-store 里的 `theme`。
 
 ## 9. 窗口模式
 
@@ -1211,11 +1241,11 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | --- | --- | --- |
 | 播放页 header 的"关闭当前页" | 不显示 | `closePlayer()`，主窗口保持显示 |
 | 悬浮窗的 ✕ | 无悬浮窗 | `closePlayer()` |
-| 播放页 header 的 ✕（Windows） | 关闭播放窗口（8.8） | 先 `closePlayer()`，再按"关闭主窗口时"设置退出应用或最小化到托盘 |
-| macOS 红灯、`Cmd+W` | 关闭当前聚焦的窗口 | 播放页铺满时：`closePlayer()` 后隐藏主窗口；主界面显示时：隐藏主窗口（悬浮窗随之隐藏） |
-| 主窗口 ✕（Windows，主界面显示时） | 按设置退出或最小化到托盘 | 同左；悬浮窗随主窗口处理 |
+| 播放页 header 的 ✕（Windows） | 关闭播放窗口（8.8） | 先 `closePlayer()`，再按"关闭主窗口时"设置隐藏到托盘或退出客户端 |
+| macOS 红灯、`Cmd+W` | 关闭当前聚焦的窗口 | 播放页铺满时：`closePlayer()` 后按设置隐藏到托盘或退出客户端；主界面显示时：同左（悬浮窗随之隐藏） |
+| 主窗口 ✕ | 按设置隐藏到托盘或退出客户端 | 同左；悬浮窗随主窗口处理 |
 
-macOS 上主窗口关闭后应用不退出，点 Dock 图标重新显示主界面，这是 macOS 的惯例。
+默认迁移后 macOS 上主窗口关闭会隐藏到托盘（菜单栏），点 Dock 图标或托盘图标重新显示主界面；也可以在设置里改为退出客户端。
 
 ### 9.7 参考项目踩过的坑
 
@@ -1242,6 +1272,7 @@ macOS 上主窗口关闭后应用不退出，点 Dock 图标重新显示主界�
 | `window:titlebar-dblclick` | 页面 → 主进程 | - | main、player | 仅 macOS，按系统设置缩放或最小化 |
 | `window:switch` | 页面 → 主进程 | - | main、player | B / Ctrl+Tab：main 切到播放页（多窗口聚焦、单窗口恢复铺满），player 回到主界面（7.11） |
 | `window:state` | 主进程 → 页面 | `{ maximized, fullscreen, focused }` | - | 变化时推送，页面加载完成后推送一次 |
+| `settings:visible` | 页面 → 主进程 | `boolean` | main | 设置 modal 打开 / 关闭；主界面主题切换重新加载后用它决定是否重新打开 modal（7.12） |
 | `nav:back` / `nav:forward` / `nav:reload` | 页面 → 主进程 | - | main | 主窗口 webContents |
 | `nav:state` | 主进程 → 页面 | `{ canGoBack, canGoForward, loading }` | - | 主窗口 |
 | `video:open` | 页面 → 主进程 | `{ url }` | main | 校验 URL 后 `playerHost.open` |
@@ -1257,13 +1288,12 @@ macOS 上主窗口关闭后应用不退出，点 Dock 图标重新显示主界�
 | `player:video-ratio` | 页面 → 主进程 | `number` | player | 小窗锁定比例 |
 | `player:float-drag` | 页面 → 主进程 | `{ phase: 'start' \| 'move' \| 'end' }` | player | 只在悬浮窗状态处理 |
 | `player:state` | 主进程 → 页面 | `{ embedded, pinned, mini, float, startPaused }` | - | 变化时推送 |
-| `player:theme` | 主进程 → 页面 | `'dark' \| 'light'` | - | 播放页实际使用的主题（设置里的固定值或跟随主窗口），8.10 |
 | `player:main-state` | 主进程 → 页面 | `{ opened }` | - | 主界面右下角悬浮按钮的状态 |
 | `player:hover` | 主进程 → 页面 | `{ inWindow, inBar }` | - | 小窗期间的鼠标位置 |
 | `settings:get` | 页面 → 主进程 | - | main | 返回完整设置 |
 | `settings:set` | 页面 → 主进程 | `Partial<Settings>` | main | 按 schema 校验，未知字段丢弃；不能修改 `windowMode` |
 | `settings:changed` | 主进程 → 页面 | `Settings` | - | 广播给主页面 |
-| `settings:open` | 主进程 → 页面 | `{ tab?: 'window' \| 'network' \| 'about' }` | - | 打开设置 modal；应用菜单和播放页设置按钮都传 `window` |
+| `settings:open` | 主进程 → 页面 | `{ tab?: 'general' \| 'window' \| 'network' \| 'about' }` | - | 打开设置 modal；应用菜单传 `general`，播放页设置按钮传 `window`（界面标签为“外观”） |
 | `window-mode:set` | 页面 → 主进程 | `'multi' \| 'single'` | main | 9.1，返回 `{ ok, reason? }` |
 | `window-mode:switching` | 主进程 → 页面 | `boolean` | - | 发给主页面 |
 | `app:theme` | 页面 → 主进程 | `'dark' \| 'light'` | main、player | 记录当前主题，更新窗口和单窗口播放视图的背景色 |
@@ -1278,25 +1308,33 @@ macOS 上主窗口关闭后应用不退出，点 Dock 图标重新显示主界�
 ```ts
 // src/shared/settings.ts
 export interface Settings {
-  version: 1
+  version: 2
   windowMode: 'multi' | 'single'
-  closeMainWindow: 'quit' | 'tray'           // 仅 Windows 使用
+  closeMainWindow: 'quit' | 'tray'           // 退出客户端 / 隐藏到托盘
+  mainTheme: 'system' | 'light' | 'dark'     // 主界面主题（整个主窗口），默认跟随系统
   playerTheme: 'follow' | 'light' | 'dark'   // 播放页单独主题，默认跟随主窗口
+  launchAtLogin: boolean                     // 开机自启
+  disableGpu: boolean                        // 禁用 GPU 加速，重启后生效
   proxy: { mode: 'system' | 'direct' | 'custom'; url: string }
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  version: 1,
+  version: 2,
   windowMode: 'multi',
   closeMainWindow: 'quit',
+  mainTheme: 'system',
   playerTheme: 'follow',
+  launchAtLogin: false,
+  disableGpu: false,
   proxy: { mode: 'system', url: '' },
 }
 ```
 
 - 用 electron-store 的 `schema`（JSON Schema）校验，读到非法值时回退默认值并打日志。
-- `version` 用于以后迁移。
+- `version` 用于以后迁移。v1 → v2：macOS 上原来这个设置不可用、配置里的 `quit` 都是默认值，迁移为 `tray`（隐藏到托盘）；Windows 保持 `quit`。
 - 代理：`system` 对应 `session.setProxy({ mode: 'system' })`，`direct` 对应 `{ mode: 'direct' }`，`custom` 对应 `{ proxyRules: url, proxyBypassRules: '<local>' }`。切换后重新加载主窗口和播放页。
+- 开机自启：启动时和设置变化时调用 `configureLoginItem()` → `app.setLoginItemSettings({ openAtLogin })`；开发模式（`!app.isPackaged`）跳过，避免把 Electron 二进制写进登录项。
+- 禁用 GPU 加速：主进程在 `app.whenReady()` 之前读取 `disableGpu`，为 true 时调用 `app.disableHardwareAcceleration()`；修改后需要重启客户端。
 
 ### 11.2 窗口状态
 
@@ -1317,9 +1355,9 @@ export const DEFAULT_SETTINGS: Settings = {
 | `theme` | `'dark' \| 'light'`，最近一次页面 `app:theme` 上报的主题 |
 
 - 启动时 `initTheme()` 在创建窗口之前读取；主窗口、播放窗口、单窗口播放视图的初始底色用 `themeBackground()`（浅色 `#ffffff`、深色 `#0f0f0f`）。没有记录时按系统主题。
-- 有记录时，启动阶段还会调用 `applyThemeCookie()`，把 YouTube `PREF` cookie 的 `f6` 设置为对应值（深色 `400`、浅色 `80000`），保留其它字段、域名和过期时间。这样即使上次切换时 cookie 没有落盘（例如切完立刻退出），打开客户端后也不会又变回旧主题。
-- 主题通过 `additionalArguments` 的 `--ytdc-theme=` 传给 preload；本地页面（启动页、网络错误提示页）在首帧之前给 `<html>` 设置 `dark`，`resources/offline.html` 的颜色变量按 `html[dark]` 切换，不再使用 `prefers-color-scheme`，避免应用主题与系统不一致时页面和窗口底色不同。
-- 只有主窗口页面（role `main`）上报的 `app:theme` 会更新 `theme` 并写入 electron-store；播放页上报的主题只影响播放页自己的底色（8.10），值没有变化时不重复写。
+- 有记录时，启动阶段还会调用 `applyThemeCookie()`，把主分区 YouTube `PREF` cookie 的 `f6` 设置为对应值（深色 `400`、浅色 `80000`），保留其它字段、域名和过期时间（hostOnly 和 domain 两份都会更新）。这样即使上次切换时 cookie 没有落盘（例如切完立刻退出），打开客户端后也不会又变回旧主题。播放页分区在打开前由 `syncPlayerSession()` 按播放页主题设置 PREF（8.10）。
+- 主界面主题通过 `additionalArguments` 的 `--ytdc-theme=` 传给 preload；本地页面（启动页、网络错误提示页）在首帧之前给 `<html>` 设置 `dark`，`resources/offline.html` 的颜色变量按 `html[dark]` 切换，不再使用 `prefers-color-scheme`。主页面也按主界面主题的 PREF 加载，客户端 UI 和 YouTube 页面都用 `html[dark]`，不会出现深浅混杂。
+- 启动时 `initTheme()` 按 `mainTheme` + 系统主题设置当前主题并写入 `theme`；之后只有主窗口页面（role `main`）上报的 `app:theme` 会更新它，播放页上报的主题只影响播放页自己的底色（8.10）。
 
 ## 12. 关键时序
 
@@ -1403,7 +1441,7 @@ pnpm test            # Playwright：目前只有 URL 分类、设置校验的单
 国内开发环境访问 YouTube 需要代理（本机为 `http://127.0.0.1:7890`）：
 
 - Electron 默认使用系统代理。系统代理已指向 7890 时不需要额外配置（第 3 节第 13 条）。
-- 系统代理没有开启时，用环境变量 `YTDC_PROXY=http://127.0.0.1:7890 pnpm dev`。主进程只在开发模式读取这个变量，启动时按"自定义代理"设置到 `persist:youtube` 会话，不写入用户设置。
+- 系统代理没有开启时，用环境变量 `YTDC_PROXY=http://127.0.0.1:7890 pnpm dev`。主进程只在开发模式读取这个变量，启动时按"自定义代理"设置到主分区和播放页分区，不写入用户设置。
 - 安装 Electron 时下载二进制也要走代理：`ELECTRON_GET_USE_PROXY=1 GLOBAL_AGENT_HTTPS_PROXY=http://127.0.0.1:7890 pnpm dev`（Electron 45 在第一次运行时下载二进制，所以变量加在第一次运行的命令上）；或者改用镜像 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`。只设 `https_proxy` 时依赖包能装上，但 Electron 二进制下载不会生效。
 - e2e 的线上冒烟用例（14.1）同样需要代理，CI 机器要配置 `YTDC_PROXY`。
 - 其它开发专用环境变量（只在未打包时生效，`src/main/env.ts`、`src/main/index.ts`）：
@@ -1492,7 +1530,7 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 2. Windows：三键与通知、头像不重叠；最大化后图标变为还原；系统缩放 100%、150%、200% 下位置正确。
 3. 后退、前进、刷新：站内跳转后状态正确；刷新时图标旋转；快捷键可用。
 4. 切换 YouTube 主题（设置里的外观），客户端按钮、三键、设置 modal 跟随变化。
-4a. 点击主题按钮：YouTube 自己的"外观"设置跟着变（设置 / 账号菜单里显示一致），搜索框等组件颜色正常，按钮图标随之变化；重启后保持。播放页在下次加载时按 cookie 应用主题。
+4a. 点击主题按钮：主窗口页面和客户端 UI 一起切换浅色 / 深色，设置里的“主界面主题”变成对应的固定值，按钮图标和页面颜色一致；重启后保持。设置里选择“跟随系统”后，系统切换外观时主窗口跟着切换。
 5. 从首页卡片、搜索结果、播放列表"全部播放"、通知、Ctrl / Cmd + 点击打开视频，主窗口都不跳转、不出声，视频在播放页打开。
 6. 首页悬停卡片不播放预览；频道首页预告片不自动播放。
 7. 在 masthead 空白处可以拖动窗口；在搜索框、按钮、头像菜单、浮层抽屉上不会误拖。
@@ -1511,7 +1549,7 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 7. 小窗中关闭再打开视频，仍为小窗。
 8. 关闭播放窗口后不再出声，重新打开视频正常。
 9. 按 `i` 不会出现 YouTube 页内小窗。
-10. header 右侧"客户端设置"按钮：切到主窗口（单窗口为悬浮窗），设置 modal 打开在"窗口"分组。
+10. header 右侧"客户端设置"按钮：切到主窗口（单窗口为悬浮窗），设置 modal 打开在"外观"分组。
 
 **单窗口模式**
 
@@ -1561,6 +1599,9 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 8. Windows + `WebContentsView`：9.7 第 1~3 条是否仍然存在。
 9. 小窗：用 `ytp-autohide` 同步悬浮条是否自然；Windows 下鼠标轮询的延迟是否可接受。
 10. 登录后首页的悬停预览、频道预告片是否全部被阻止。
+11. 主题设置："播放窗口主题"选深色、主窗口浅色（及反向）时，播放页推荐栏、页面背景、文字等样式一致，不会出现深浅混杂；主窗口主题不受影响；切换后播放页按原进度继续；播放页仍保持登录态。
+12. 图形：开启“禁用GPU加速”后重启客户端，GPU 进程不再用于页面渲染（可通过 `app.isHardwareAccelerationEnabled()` 确认为 false）；主窗口和播放页仍能正常显示。
+13. 主界面主题：三种卡片可切换；切换后主页面、客户端 header、设置 modal、窗口底色和本地页面一起变化，页面重新加载，设置 modal 自动重新打开；系统切换浅色 / 深色时“跟随系统”实时更新；播放页主题选“跟随主窗口”时跟着切换。
 11. 前贴片广告播放期间，小窗、标题、宽高比的表现。
 12. 主窗口 + 播放窗口同时打开时的常驻内存。
 
@@ -1574,7 +1615,7 @@ M0 原型和 M1~M3 的主要功能已经实现，本节记录实现时补充的�
 | --- | --- | --- |
 | 应用名、图标 | `Tube Desktop`，自绘占位图标（13.3） | 不使用 YouTube 的名称和 logo，避开 16.1 的品牌风险 |
 | 主窗口 header 按钮顺序 | logo 右侧依次为后退、前进、刷新、设置 | 已定 |
-| Google 登录页 | 在独立的普通窗口打开（系统标题栏、不加载 preload，与主窗口共用 `persist:youtube`）。回到 youtube.com（非 `/signin` 中转页）后关闭，主窗口重新加载；未登录时访问订阅等页面被服务器重定向到登录页，也在 `will-redirect` 里转到登录窗口 | 主窗口和播放页都是无边框窗口，登录页没有 YouTube header，在里面打开就没有返回入口，也没有拖拽区域 |
+| Google 登录页 | 在独立的普通窗口打开（系统标题栏、不加载 preload，与主窗口共用主分区 `persist:youtube`）。回到 youtube.com（非 `/signin` 中转页）后关闭，主窗口重新加载；未登录时访问订阅等页面被服务器重定向到登录页，也在 `will-redirect` 里转到登录窗口 | 主窗口和播放页都是无边框窗口，登录页没有 YouTube header，在里面打开就没有返回入口，也没有拖拽区域 |
 | 应用菜单（macOS） | 应用（关于、设置… `Cmd+,`、隐藏、退出）、编辑（撤销、剪切、拷贝、粘贴、全选）、导航（`Cmd+[`、`Cmd+]`、`Cmd+R`）、显示（缩放、全屏，开发模式下有开发者工具）、窗口（最小化、缩放、关闭、主界面 `Cmd+0`） | macOS 惯例；没有编辑菜单时输入框里的 `Cmd+C` / `Cmd+V` 不可用 |
 | 应用菜单（Windows） | 不显示菜单栏，快捷键在 `before-input-event` 里处理 | 无边框窗口，与 7.5 一致 |
 | 主窗口被页面 `window.close()` 销毁 | 点 Dock 图标（`activate`）时重新创建 | macOS 惯例，避免应用变成没有窗口的状态 |

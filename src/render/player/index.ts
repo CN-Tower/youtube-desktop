@@ -1,6 +1,6 @@
 import type { PlayerPageState } from '../../shared/ipc'
 import { isYouTubeHost } from '../../shared/urls'
-import { htmlClass, isEditable, onReady, whenRoot } from '../shared/dom'
+import { htmlClass, isEditable, onReady } from '../shared/dom'
 import { jsb, logToMain } from '../shared/jsb'
 import { installNavHook, randomToken } from '../shared/main-world-hook'
 import { SEL } from '../shared/selectors'
@@ -21,23 +21,6 @@ export function startPlayerPage() {
   const platform = jsb.platform
   const token = randomToken()
   installNavHook(token, 'player')
-
-  // 播放页主题：设置里可以固定浅色 / 深色，或跟随主窗口。收到主题后强制 html[dark]，
-  // YouTube 在页内跳转时重新设置也再改回来（docs 8.10）
-  let forcedTheme: 'dark' | 'light' | null = platform.playerTheme
-  const applyForcedTheme = () => {
-    if (!forcedTheme || !document.documentElement) return
-    document.documentElement.toggleAttribute('dark', forcedTheme === 'dark')
-  }
-  jsb.on('player:theme', (theme) => {
-    forcedTheme = theme
-    applyForcedTheme()
-  })
-  whenRoot(() => {
-    applyForcedTheme()
-    new MutationObserver(applyForcedTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['dark'] })
-  })
-  document.addEventListener('yt-navigate-finish', applyForcedTheme)
 
   // 顶层 insertCSS：masthead 第一次出现时就已经是 display: none，不会闪（docs 3 第 4 条）
   jsb.insertCSS(playerCss)

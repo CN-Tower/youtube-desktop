@@ -1,6 +1,8 @@
 export type WindowMode = 'multi' | 'single'
 export type CloseMainWindow = 'quit' | 'tray'
 export type ProxyMode = 'system' | 'direct' | 'custom'
+/** 主界面主题（客户端按钮、设置弹窗、窗口底色）：跟随系统 / 浅色 / 深色 */
+export type MainTheme = 'system' | 'light' | 'dark'
 /** 播放页主题：跟随主窗口（默认）、固定浅色 / 深色 */
 export type PlayerTheme = 'follow' | 'light' | 'dark'
 
@@ -10,25 +12,37 @@ export interface ProxySettings {
 }
 
 export interface Settings {
-  version: 1
+  /** 2：macOS 的 closeMainWindow 默认迁移为隐藏到托盘 */
+  version: 2
   windowMode: WindowMode
-  /** 仅 Windows 使用 */
+  /** 关闭主窗口时：隐藏到托盘 / 退出客户端 */
   closeMainWindow: CloseMainWindow
+  /** 主界面主题，默认跟随系统 */
+  mainTheme: MainTheme
   /** 播放页可以单独设置主题，默认跟随主窗口 */
   playerTheme: PlayerTheme
+  /** 登录系统后自动启动 */
+  launchAtLogin: boolean
+  /** 禁用 GPU 硬件加速，重启客户端后生效 */
+  disableGpu: boolean
   proxy: ProxySettings
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  version: 1,
+  version: 2,
   windowMode: 'multi',
   closeMainWindow: 'quit',
+  mainTheme: 'system',
   playerTheme: 'follow',
+  launchAtLogin: false,
+  disableGpu: false,
   proxy: { mode: 'system', url: '' },
 }
 
 /** 设置 modal 可以通过 settings:set 修改的字段。windowMode 只能走 window-mode:set（docs 10）。 */
-export type SettingsPatch = Partial<Pick<Settings, 'closeMainWindow' | 'playerTheme' | 'proxy'>>
+export type SettingsPatch = Partial<
+  Pick<Settings, 'closeMainWindow' | 'mainTheme' | 'playerTheme' | 'launchAtLogin' | 'disableGpu' | 'proxy'>
+>
 
 const PROXY_RE = /^(https?|socks5?):\/\/(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+):(\d{1,5})$/
 
@@ -55,11 +69,25 @@ export function applySettingsPatch(current: Settings, patch: unknown): PatchResu
     if (p.closeMainWindow !== 'quit' && p.closeMainWindow !== 'tray') return { ok: false, error: '关闭主窗口选项不正确' }
     next.closeMainWindow = p.closeMainWindow
   }
+  if ('mainTheme' in p) {
+    if (p.mainTheme !== 'system' && p.mainTheme !== 'light' && p.mainTheme !== 'dark') {
+      return { ok: false, error: '主界面主题选项不正确' }
+    }
+    next.mainTheme = p.mainTheme
+  }
   if ('playerTheme' in p) {
     if (p.playerTheme !== 'follow' && p.playerTheme !== 'light' && p.playerTheme !== 'dark') {
       return { ok: false, error: '播放页主题选项不正确' }
     }
     next.playerTheme = p.playerTheme
+  }
+  if ('launchAtLogin' in p) {
+    if (typeof p.launchAtLogin !== 'boolean') return { ok: false, error: '开机自启选项不正确' }
+    next.launchAtLogin = p.launchAtLogin
+  }
+  if ('disableGpu' in p) {
+    if (typeof p.disableGpu !== 'boolean') return { ok: false, error: 'GPU 选项不正确' }
+    next.disableGpu = p.disableGpu
   }
   if ('proxy' in p) {
     const proxy = p.proxy as Record<string, unknown> | null
@@ -84,8 +112,14 @@ export function normalizeSettings(raw: unknown): { settings: Settings; fixed: st
   else if (r.windowMode !== undefined) fixed.push('windowMode')
   if (r.closeMainWindow === 'quit' || r.closeMainWindow === 'tray') s.closeMainWindow = r.closeMainWindow
   else if (r.closeMainWindow !== undefined) fixed.push('closeMainWindow')
+  if (r.mainTheme === 'system' || r.mainTheme === 'light' || r.mainTheme === 'dark') s.mainTheme = r.mainTheme
+  else if (r.mainTheme !== undefined) fixed.push('mainTheme')
   if (r.playerTheme === 'follow' || r.playerTheme === 'light' || r.playerTheme === 'dark') s.playerTheme = r.playerTheme
   else if (r.playerTheme !== undefined) fixed.push('playerTheme')
+  if (typeof r.launchAtLogin === 'boolean') s.launchAtLogin = r.launchAtLogin
+  else if (r.launchAtLogin !== undefined) fixed.push('launchAtLogin')
+  if (typeof r.disableGpu === 'boolean') s.disableGpu = r.disableGpu
+  else if (r.disableGpu !== undefined) fixed.push('disableGpu')
   const proxy = r.proxy as Record<string, unknown> | undefined
   if (proxy && typeof proxy === 'object') {
     const mode = proxy.mode

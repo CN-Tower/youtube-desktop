@@ -1,15 +1,17 @@
-import { app, BrowserWindow, systemPreferences, type WebContents } from 'electron'
-import type { AppInfo } from '../shared/ipc'
+import { app, BrowserWindow, nativeTheme, systemPreferences, type WebContents } from 'electron'
+import type { AppInfo, SettingsTab } from '../shared/ipc'
 import { classify } from '../shared/urls'
 import { appState } from './app-state'
-import { INACTIVE, IS_DEV, IS_MAC, IS_WIN, UI_PLATFORM } from './env'
+import { configureLoginItem } from './autostart'
+import { INACTIVE, IS_DEV, IS_MAC, UI_PLATFORM } from './env'
 import { onInvoke, onSend, push } from './ipc-router'
 import { initLog, log } from './log'
 import { buildMenu } from './menu'
 import { openExternal } from './nav-guard'
+import { syncPlayerSession } from './player-session'
 import { applyProxy, effectiveProxy, setupSession, setupUserAgent, youtubeSession } from './session'
 import { settings } from './settings'
-import { applyThemeCookie, initTheme, setCurrentTheme, themeBackground } from './theme'
+import { applyThemeCookie, initTheme, resolveMainTheme, setCurrentTheme, themeBackground } from './theme'
 import { destroyTray, ensureTray } from './tray'
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
 import { createMainWindow, getMainWindow, type MainWindowHooks, loadInMain, mainContents, reloadMain, showMainWindow } from './windows/main-window'
@@ -34,6 +36,16 @@ if (!app.requestSingleInstanceLock()) {
 
 setupUserAgent()
 
+// 图形选项：禁用 GPU 加速必须在 app ready 之前调用；读取失败时保持默认（启用）
+try {
+  if (settings().get().disableGpu) {
+    app.disableHardwareAcceleration()
+    log.info('[app] hardware acceleration disabled')
+  }
+} catch (e) {
+  log.warn('[app] read disableGpu failed:', (e as Error).message)
+}
+
 let players: PlayerManager
 let mainHooks: MainWindowHooks | null = null
 
@@ -53,16 +65,12 @@ function onMainCloseRequest(): boolean {
   players.current.onMainWindowClose()
   const win = getMainWindow()
   if (!win) return false
-  if (IS_MAC) {
+  if (settings().get().closeMainWindow === 'tray') {
+    ensureTray()
     if (win.isFullScreen()) {
       win.once('leave-full-screen', () => win.hide())
       win.setFullScreen(false)
     } else win.hide()
-    return true
-  }
-  if (settings().get().closeMainWindow === 'tray') {
-    ensureTray()
-    win.hide()
     return true
   }
   app.quit()
@@ -111,6 +119,24 @@ function setThemeBackground(wc: WebContents, host: BrowserWindow | null, theme: 
   if (host && host.webContents === wc) host.setBackgroundColor(themeBackground(theme))
 }
 
+/** 主界面主题：跟随系统、固定浅色 / 深色，控制主窗口页面、客户端 UI、窗口底色和本地页面 */
+let lastMainTheme = 'light' as ReturnType<typeof resolveMainTheme>
+let settingsModalVisible = false
+let reopenSettingsTab: SettingsTab | null = null
+
+async function applyMainTheme() {
+  const next = resolveMainTheme()
+  if (next === lastMainTheme) return
+  lastMainTheme = next
+  setCurrentTheme(next)
+  await applyThemeCookie(youtubeSession(), next)
+  await youtubeSession().clearCache().catch(() => {})
+  getMainWindow()?.setBackgroundColor(themeBackground(next))
+  if (settingsModalVisible) reopenSettingsTab = 'window'
+  reloadMain()
+  if (settings().get().playerTheme === 'follow') void players?.current.reloadForTheme()
+}
+
 function registerIpc() {
   // ---- 窗口 ----
   onSend('window:minimize', (_p, { host }) => host?.minimize())
@@ -128,6 +154,10 @@ function registerIpc() {
   onSend('window:switch', (_p, { role }) => {
     if (role === 'player') players.current.goMain()
     else players.current.openPageFromMain()
+  })
+  onSend('settings:visible', (v) => {
+    settingsModalVisible = !!v
+    if (!v) reopenSettingsTab = null
   })
 
   // ---- 主窗口导航 ----
@@ -173,10 +203,8 @@ function registerIpc() {
   onSend('app:theme', (theme, { wc, host, role }) => {
     if (theme !== 'dark' && theme !== 'light') return
     if (role === 'main') {
-      // 主窗口主题：记录、持久化，并更新窗口底色（播放页固定主题不受影响）
+      // YouTube 主页面主题：只记录、持久化；主界面底色和按钮颜色由 mainTheme 控制
       setCurrentTheme(theme)
-      setThemeBackground(wc, host, theme)
-      if (settings().get().playerTheme === 'follow') players.current.pushPlayerTheme()
     } else {
       // 播放页自己的主题：只更新播放页 / 播放视图的底色，不覆盖主窗口主题
       setThemeBackground(wc, host, theme)
@@ -243,6 +271,10 @@ app.whenReady().then(async () => {
   await setupSession(s.proxy)
   // 窗口创建前恢复上次的主题：底色、本地启动页，并把主题写回 YouTube 的 PREF cookie（11.3）
   if (initTheme()) await applyThemeCookie(youtubeSession())
+  configureLoginItem(s.launchAtLogin)
+  await syncPlayerSession()
+  lastMainTheme = resolveMainTheme()
+  nativeTheme.on('updated', () => void applyMainTheme())
 
   mainHooks = {
     proxyInfo: () => effectiveProxy(settings().get().proxy),
@@ -251,6 +283,12 @@ app.whenReady().then(async () => {
     onFocus: () => players?.current.onMainFocus(),
     playerMainState: () => ({ opened: players?.current.state.opened ?? false }),
     switchToPlayer: () => players?.current.openPageFromMain(),
+    onDomReady: () => {
+      if (!reopenSettingsTab) return
+      const tab = reopenSettingsTab
+      reopenSettingsTab = null
+      push(mainContents(), 'settings:open', { tab })
+    },
   }
   createMainWindow(mainHooks)
 
@@ -259,7 +297,9 @@ app.whenReady().then(async () => {
 
   settings().onChange((next, prev) => {
     push(mainContents(), 'settings:changed', next)
-    if (next.playerTheme !== prev.playerTheme) players.current.pushPlayerTheme()
+    if (next.mainTheme !== prev.mainTheme) void applyMainTheme()
+    if (next.playerTheme !== prev.playerTheme) void players.current.reloadForTheme()
+    if (next.launchAtLogin !== prev.launchAtLogin) configureLoginItem(next.launchAtLogin)
     if (JSON.stringify(next.proxy) !== JSON.stringify(prev.proxy)) {
       // 代理切换后重新加载主窗口和播放页（docs 11.1）
       void applyProxy(next.proxy).then(() => {
@@ -268,7 +308,7 @@ app.whenReady().then(async () => {
         if (pwc && players.current.state.opened) pwc.reload()
       })
     }
-    if (IS_WIN && next.closeMainWindow === 'quit' && prev.closeMainWindow === 'tray') destroyTray()
+    if (next.closeMainWindow === 'quit' && prev.closeMainWindow === 'tray') destroyTray()
   })
 
   registerIpc()

@@ -17,8 +17,6 @@ export interface JsbPlatform {
   trafficLightWidth: number
   /** 窗口创建时的主题（记住的上次主题 / 系统主题），本地页面按它取色 */
   theme: 'dark' | 'light'
-  /** 播放页的初始主题；主页面为 null */
-  playerTheme: 'dark' | 'light' | null
   /** 写入 --ytdc-tl-width 的样式 */
   css: string
 }

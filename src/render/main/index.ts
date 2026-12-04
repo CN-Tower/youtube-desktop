@@ -10,7 +10,6 @@ import { initFixedButtons } from './fixed-buttons'
 import { initNav } from './masthead'
 import { initMediaBlock } from './media-block'
 import { createSettingsModal } from '../settings/mount'
-import { toggleYouTubeTheme } from './theme-switch'
 import { initVideoIntercept } from './video-intercept'
 import { initOfflinePage, isOfflinePage } from './offline'
 
@@ -43,7 +42,10 @@ export function startMainPage() {
   // 键盘拦截要在页面脚本之前注册，所以 modal 在顶层创建，首次打开时才挂载
   let returnTo: HTMLElement | null = null
   const modal = createSettingsModal({
-    onOpenChange: (open) => nav.setSettingsPressed(open),
+    onOpenChange: (open) => {
+      nav.setSettingsPressed(open)
+      jsb.send('settings:visible', open)
+    },
     returnFocus: () => returnTo ?? nav.settingsButton(),
     onSwitchWindow: () => jsb.send('window:switch'),
   })
@@ -54,8 +56,9 @@ export function startMainPage() {
       modal.toggle()
     },
     onTheme: () => {
-      // 走 YouTube 自己的"外观"菜单，让它同时更新设置、cookie 和所有组件（docs 7.5）
-      void toggleYouTubeTheme()
+      // 切换主界面主题（固定浅色 / 深色）；系统跟随在设置里选
+      const next = currentTheme() === 'dark' ? 'light' : 'dark'
+      void jsb.invoke('settings:set', { mainTheme: next })
     },
   })
   // 右下角"打开播放页"、"回到顶部"悬浮按钮（docs 7.10）
@@ -82,10 +85,10 @@ export function startMainPage() {
   )
 
   whenRoot(() => {
-    // 本地页面（启动页、网络错误提示页）使用记住的主题，首帧、窗口底色一致（docs 11.3）
+    // 本地页面（启动页、网络错误提示页）使用主界面主题，首帧、窗口底色一致（docs 11.3）
     if (onLocalPage) document.documentElement.toggleAttribute('dark', platform.theme === 'dark')
     if (platform.hasWindowControls) document.documentElement.append(buildWindowControls('fixed'))
-    // 主题按钮的图标跟随当前主题（包括 YouTube 自己改主题）
+    // 主题按钮的图标跟随当前主题
     watchTheme((t) => nav.setTheme(t))
     nav.setTheme(currentTheme())
   })

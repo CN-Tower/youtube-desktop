@@ -8,7 +8,7 @@ import type { Settings, SettingsPatch, WindowMode } from './settings'
 export type Role = 'main' | 'player'
 export type Platform = 'darwin' | 'win32' | 'linux'
 /** 设置 modal 的分组 */
-export type SettingsTab = 'window' | 'network' | 'about'
+export type SettingsTab = 'general' | 'window' | 'network' | 'about'
 
 export interface WindowState {
   maximized: boolean
@@ -78,6 +78,8 @@ export interface SendChannels {
   'window:titlebar-dblclick': void
   /** B / Ctrl+Tab：主窗口切到播放页，播放页切回主窗口 */
   'window:switch': void
+  /** 设置 modal 打开 / 关闭：主界面主题变化导致页面重新加载时，重新打开 modal */
+  'settings:visible': boolean
   'nav:back': void
   'nav:forward': void
   'nav:reload': void
@@ -122,8 +124,6 @@ export interface PushChannels {
   'nav:state': NavState
   'main:covered': boolean
   'player:state': PlayerPageState
-  /** 播放页主题（设置里的浅色 / 深色 / 跟随主窗口解析后的结果） */
-  'player:theme': 'dark' | 'light'
   'player:main-state': PlayerMainState
   'player:hover': HoverState
   'settings:changed': Settings
@@ -148,6 +148,7 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   'window:close': BOTH,
   'window:titlebar-dblclick': BOTH,
   'window:switch': BOTH,
+  'settings:visible': MAIN,
   'nav:back': MAIN,
   'nav:forward': MAIN,
   'nav:reload': MAIN,
@@ -186,5 +187,3 @@ export const ARG_PLATFORM = '--ytdc-platform='
 export const ARG_TL_WIDTH = '--ytdc-tl-width='
 /** 窗口创建时的主题，本地页面（启动页、网络错误提示页）按它取色 */
 export const ARG_THEME = '--ytdc-theme='
-/** 播放页的初始主题（浅色 / 深色） */
-export const ARG_PLAYER_THEME = '--ytdc-player-theme='

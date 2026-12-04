@@ -1,5 +1,6 @@
 import { applySettingsPatch, normalizeSettings, type Settings, type WindowMode } from '../shared/settings'
 import type { SettingsSetResult } from '../shared/ipc'
+import { IS_MAC } from './env'
 import { getStore } from './store'
 import { log } from './log'
 
@@ -10,8 +11,14 @@ class SettingsService {
   private listeners = new Set<Listener>()
 
   constructor() {
-    const { settings, fixed } = normalizeSettings(getStore().get('settings'))
+    const raw = getStore().get('settings') as Record<string, unknown> | undefined
+    const { settings, fixed } = normalizeSettings(raw)
     if (fixed.length) log.warn('[settings] invalid values reset to default:', fixed.join(', '))
+    // v1 → v2：macOS 上"关闭主窗口时"以前只支持隐藏，配置里的 quit 都是默认值，迁移为隐藏到托盘
+    if (IS_MAC && (!raw || raw.version !== 2) && settings.closeMainWindow === 'quit') {
+      settings.closeMainWindow = 'tray'
+      log.info('[settings] migrated macOS closeMainWindow to tray')
+    }
     this.current = settings
     getStore().set('settings', settings)
   }
