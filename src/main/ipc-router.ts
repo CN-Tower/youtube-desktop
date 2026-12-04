@@ -4,6 +4,7 @@ import {
   SEND_ROLES,
   type InvokeChannel,
   type InvokeChannels,
+  type NavState,
   type PushChannel,
   type PushChannels,
   type Role,
@@ -102,6 +103,16 @@ export function onInvoke<C extends InvokeChannel>(
 export function push<C extends PushChannel>(wc: WebContents | null | undefined, channel: C, payload: PushChannels[C]) {
   if (!wc || wc.isDestroyed()) return
   wc.send(channel, payload)
+}
+
+/** 页面加载 / 导航状态：主窗口和播放页共用（docs 7.5、8.3） */
+export function pushNavState(wc: WebContents) {
+  const state: NavState = {
+    canGoBack: wc.navigationHistory.canGoBack(),
+    canGoForward: wc.navigationHistory.canGoForward(),
+    loading: wc.isLoading(),
+  }
+  push(wc, 'nav:state', state)
 }
 
 /** 宿主窗口为 win 的所有页面（单窗口模式下主窗口同时承载主页面和播放视图） */

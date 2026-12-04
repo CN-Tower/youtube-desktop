@@ -1,6 +1,7 @@
 import { classify, YOUTUBE_HOME } from '../../shared/urls'
 import youtubeLogo from '../assets/img/youtube.png?inline'
 import { onReady, whenRoot } from '../shared/dom'
+import { t } from '../shared/i18n'
 import type { SettingsTab } from '../settings/api'
 
 export function isOfflinePage() {
@@ -17,7 +18,7 @@ function showLoading() {
   const overlay = document.createElement('div')
   overlay.id = 'ytdc-loading'
   overlay.setAttribute('role', 'status')
-  overlay.setAttribute('aria-label', '正在加载 YouTube')
+  overlay.setAttribute('aria-label', t('loadingYouTube'))
   overlay.append(img)
   whenRoot(() => (document.body ?? document.documentElement).append(overlay))
 }

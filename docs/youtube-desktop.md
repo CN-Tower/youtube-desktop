@@ -931,6 +931,7 @@ html:not(.ytdc-html-fullscreen) ytd-page-manager#page-manager {
 html.ytdc-html-fullscreen #ytdc-player-header { display: none !important; }
 ```
 
+- 播放页加载图不在播放页 DOM 里：`src/main/windows/loading-view.ts` 用独立的 `WebContentsView`（BrowserView 的替代）加载 `resources/loading.html`（图片 `resources/youtube.png`，按 `min(120px, 30vmin)` 缩放），覆盖在播放窗口 / 播放视图上方。打开、刷新、切换窗口模式后显示；播放页 `dom-ready` 后等两帧移除。背景跟随播放页主题（浅色 `#fff`、深色 `#0f0f0f`），加载页可拖动窗口。
 - 播放器全屏走 HTML Fullscreen API，Electron 会让窗口一起进入全屏。preload 监听 `fullscreenchange`，切换 `ytdc-html-fullscreen`。
 - 窗口全屏（macOS 绿色按钮）不隐藏 header，只去掉交通灯留白，类名为 `ytdc-fullscreen`，与主窗口一致。
 - masthead 隐藏后，YouTube 页面里的搜索、返回入口一并消失。播放页只做播放，返回由"回到主界面"承担。
@@ -940,15 +941,15 @@ html.ytdc-html-fullscreen #ytdc-player-header { display: none !important; }
 ```text
 macOS
 ┌────────────────────────────────────────────────────────────────────┐
-│ ● ● ●  [⌂ 回到主界面]  ✕          视频标题……               📌  ⧉  ⚙ │ 48px
+│ ● ● ●  [⌂ 打开主界面]  ←  →  ⟳     视频标题……            📌  ⧉  ⚙ │ 48px
 ├────────────────────────────────────────────────────────────────────┤
 │                  YouTube 播放页（masthead 已隐藏）                   │
 
 Windows
 ┌────────────────────────────────────────────────────────────────────┐
-│ [⌂ 回到主界面]  ✕            视频标题……            📌  ⧉  ⚙ │ ─  □  ✕ │
+│ [⌂ 打开主界面]  ←  →  ⟳       视频标题……            📌  ⧉  ⚙ │ ─  □  ✕ │
 └────────────────────────────────────────────────────────────────────┘
-  ✕（关闭当前页）只在单窗口模式显示
+  ✕（关闭当前页）只在单窗口模式显示，位于“打开主界面”右边；后退 / 前进 / 刷新在它右边
 ```
 
 尺寸照搬参考项目 `PlayerHeader.vue`：
@@ -957,10 +958,11 @@ Windows
 | --- | --- |
 | header | 高 48px，左右内边距 12px，`position: fixed; top: 0`，可拖拽 |
 | macOS 左侧留白 | 65px，对应交通灯 `{ x: 12, y: 16 }` |
-| 回到主界面 | 高 32px，左右内边距 12px，圆角 4px，图标 20px + 文字，有底色 |
-| 关闭当前页 | 32×32 图标按钮，位于"回到主界面"右侧，只在单窗口模式显示 |
+| 打开主界面 | 高 32px，左右内边距 12px，圆角 4px，图标 20px + 文字，有底色 |
+| 后退 / 前进 / 刷新 | 32×32 图标按钮，左间距 10px；位于“打开主界面”右边（单窗口模式在“关闭当前页”右边），后退 / 前进无历史时禁用，刷新时图标旋转 |
+| 关闭当前页 | 32×32 图标按钮，位于"打开主界面"右侧，只在单窗口模式显示 |
 | 标题 | 居中，单行省略，左右各留 80px |
-| 固定、小窗、设置 | 32×32，圆角 4px，左间距 10px；已固定时图标旋转 -45°。设置在小窗右边，点击切到主窗口并打开设置 modal 的"窗口"分组 |
+| 固定、小窗、设置 | 32×32，圆角 4px，左间距 10px；默认针尖朝左下，固定后针尖朝下。设置在小窗右边，点击切到主窗口并打开设置 modal 的"窗口"分组 |
 | Windows 三键 | 前面 1×16px 分隔线（左间距 20px），按钮宽 46px、高 48px，与主窗口三键同一实现 |
 
 颜色按 `html[dark]` 切换：
@@ -978,6 +980,8 @@ Windows
 | --- | --- | --- | --- |
 | 回到主界面 | 见 8.4 | 播放页缩为悬浮窗，露出主界面（9.4） | A / B / Ctrl+Tab |
 | 关闭当前页 | 不显示 | 关闭播放页并回到主界面（9.6） | - |
+| 后退 / 前进 | 播放页历史前进 / 后退，无历史时禁用 | 同左 | - |
+| 刷新 | 重新加载播放页 | 同左 | - |
 | 固定 | 播放窗口置顶 / 取消置顶（8.5） | 作用于主窗口 | - |
 | 小窗 | 进入小窗（8.6） | 主窗口整体缩为小窗（9.5） | S |
 | 设置 | 切到主窗口并打开设置 modal 的"窗口"分组（7.7、7.11） | 同左 | - |
@@ -989,7 +993,7 @@ Windows
 - header 挂在 `document.body` 下，节点用 DOM API 创建（7.5 的 `icon()` 工具）。
 - `z-index` 2147483000，高于页面内所有元素；播放器全屏时 YouTube 的全屏元素在 top layer，不会被 header 遮挡。
 - 按钮、标题设为 `no-drag`；双击 header 空白处与主窗口相同（7.6）。
-- 是否显示"关闭当前页"、是否已固定、是否小窗，都来自主进程推送的 `player:state`，页面不自行判断窗口模式。
+- 是否显示"关闭当前页"、是否已固定、是否小窗，都来自主进程推送的 `player:state`，页面不自行判断窗口模式；后退 / 前进是否可用来自 `nav:state`，由播放页 webContents 的历史和加载状态推送。
 - 标题：监听 `<title>` 的变化（`MutationObserver`），去掉前缀的未读数 `(3) ` 和后缀 ` - YouTube`。YouTube 页内切换视频时标题随之更新。
 
 ### 8.4 回到主界面（多窗口）
@@ -1335,8 +1339,8 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `window:switch` | 页面 → 主进程 | - | main、player | B / Ctrl+Tab：main 切到播放页（多窗口聚焦、单窗口恢复铺满），player 回到主界面（7.11） |
 | `window:state` | 主进程 → 页面 | `{ maximized, fullscreen, focused }` | - | 变化时推送，页面加载完成后推送一次 |
 | `settings:visible` | 页面 → 主进程 | `boolean` | main | 设置 modal 打开 / 关闭；主界面主题切换重新加载后用它决定是否重新打开 modal（7.12） |
-| `nav:back` / `nav:forward` / `nav:reload` | 页面 → 主进程 | - | main | 主窗口 webContents |
-| `nav:state` | 主进程 → 页面 | `{ canGoBack, canGoForward, loading }` | - | 主窗口 |
+| `nav:back` / `nav:forward` / `nav:reload` | 页面 → 主进程 | - | main、player | 调用方所在 webContents；播放页刷新只重载自己，不触发主窗口刷新 |
+| `nav:state` | 主进程 → 页面 | `{ canGoBack, canGoForward, loading }` | - | 主窗口、播放页 |
 | `video:open` | 页面 → 主进程 | `{ url }` | main | 校验 URL 后 `playerHost.open` |
 | `main:open-url` | 页面 → 主进程 | `{ url }` | player | 主窗口加载该地址并显示 |
 | `main:covered` | 主进程 → 页面 | `boolean` | - | 单窗口模式，发给主页面 |
@@ -1541,7 +1545,7 @@ electron-vite 三个构建目标：
 - vue：显式 alias 到 `vue/dist/vue.runtime.esm-bundler.js`，并定义 `process.env.NODE_ENV`、`__VUE_OPTIONS_API__` 等编译开关。
 - electron-vite 用 SSR 模式构建 preload（`build.ssr = true`），`@vitejs/plugin-vue` 因此会把 SFC 模板编译成 `ssrRender`，挂载时没有 `render` 函数。配置里用 `vueForPreload()` 包一层，把 plugin-vue 的 `load` / `transform` 强制按客户端编译。plugin-vue 升级后如果 hook 结构变了，构建会直接报错提示。
 - 没有 renderer：所有页面都是远程 YouTube 页面，构建时 electron-vite 会提示 `renderer config is missing`，可以忽略。
-- 网络错误提示页 `resources/offline.html` 是静态文件，打包时随 `resources/**` 一起放进 asar（17.4）。
+- 网络错误提示页 `resources/offline.html` 是静态文件，打包时随 `resources/**` 一起放进 asar（17.4）；播放页加载页 `resources/loading.html` 和 `resources/youtube.png` 同样随 `resources/**` 打包。
 
 ### 13.3 打包与签名
 
@@ -1674,7 +1678,9 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 15. 重启按钮：默认不显示；修改禁用 GPU 加速后底部出现“重启客户端”且提示变为 GPU 重启说明，改回原值后隐藏。点击后应用退出并自动重新启动，新设置生效。
 16. You 页面：滚动时频道头像 / 频道名 / 按钮不透过 header；浅色和深色下 masthead 背景与页面底色一致。
 17. Shorts：从首页 / 搜索点击 Shorts 留在主窗口播放；右上角显示“在播放页中打开”，点击后用播放页打开当前 Short，主窗口 Short 暂停；离开 Shorts 后按钮隐藏、主窗口恢复静音。
-18. 设置 → 快捷键：侧栏网络下面有“快捷键”，客户端和播放器分组显示快捷键；macOS 显示 ⌘ 组合，Windows 显示 Alt / Ctrl 组合。
+18. 设置 → 快捷键：侧栏网络下面有“快捷键”，主界面和播放页分组显示快捷键；macOS 显示 ⌘ 组合，Windows 显示 Alt / Ctrl 组合。
+19. 播放页 header：打开主界面旁边显示后退 / 前进 / 刷新；单窗口模式在关闭当前页右边；后退 / 前进按历史启用，刷新重新加载当前视频。
+20. 播放页加载：打开、刷新或切换窗口模式后，播放窗口出现独立的 loading WebContentsView（不在播放页 DOM 中），显示 youtube.png；播放页开始渲染后移除。
 11. 前贴片广告播放期间，小窗、标题、宽高比的表现。
 12. 主窗口 + 播放窗口同时打开时的常驻内存。
 

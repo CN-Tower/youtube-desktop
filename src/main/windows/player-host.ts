@@ -4,7 +4,7 @@ import type { WindowMode } from '../../shared/settings'
 import { classify, withStartTime } from '../../shared/urls'
 import { appState } from '../app-state'
 import { IS_MAC, UI_MAC, presentWindow } from '../env'
-import { push, pushWindowState, registerContents } from '../ipc-router'
+import { push, pushNavState, pushWindowState, registerContents } from '../ipc-router'
 import { log } from '../log'
 import { attachNavGuard } from '../nav-guard'
 import { syncPlayerSession } from '../player-session'
@@ -24,6 +24,7 @@ import {
 } from './window-state'
 import { webPreferences } from './web-preferences'
 import { openLoginWindow } from './login-window'
+import { LoadingView } from './loading-view'
 
 export interface OpenOptions {
   reason: string
@@ -118,6 +119,48 @@ export abstract class PlayerHost {
   /** 窗口模式切换：彻底销毁 */
   abstract destroy(): Promise<void>
   restore(): void {}
+
+  // ---- 加载图（独立 WebContentsView，docs 8.2）----
+  protected abstract showLoading(): void
+  protected abstract hideLoading(): void
+  protected abstract layoutLoading(): void
+  protected abstract raiseLoading(): void
+  private loadingSeq = 0
+
+  protected beginLoading() {
+    this.loadingSeq++
+    this.showLoading()
+  }
+
+  protected endLoading() {
+    this.loadingSeq++
+    this.hideLoading()
+  }
+
+  /** DOM 就绪后等两帧（首帧渲染）再移除，期间来了新的导航则不隐藏 */
+  protected endLoadingSoon() {
+    const seq = this.loadingSeq
+    const wc = this.contents()
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      if (seq === this.loadingSeq) this.hideLoading()
+    }
+    const timer = setTimeout(finish, 1000)
+    if (!wc) {
+      clearTimeout(timer)
+      finish()
+      return
+    }
+    void wc
+      .executeJavaScript('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))', true)
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(timer)
+        finish()
+      })
+  }
   floatDrag(_phase: FloatDragPhase): void {}
   onMainFocus(): void {}
   /** 主界面"打开播放页"按钮：多窗口把播放窗口显示到前面，单窗口把悬浮窗恢复铺满 */
@@ -182,7 +225,17 @@ export abstract class PlayerHost {
         this.goMain()
       }
     })
+    wc.on('did-start-navigation', (details) => {
+      if (!details.isMainFrame || details.isSameDocument || details.url === 'about:blank') return
+      if (this.state.opened) this.beginLoading()
+    })
+    wc.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
+      if (!isMainFrame || code === -3) return
+      this.endLoading()
+    })
     wc.on('dom-ready', () => {
+      pushNavState(wc)
+      if (wc.getURL() !== 'about:blank') this.endLoadingSoon()
       if (wc.getURL() === 'about:blank') return
       this.pushState()
       const host = this.hostWindow()
@@ -190,9 +243,13 @@ export abstract class PlayerHost {
       // startPaused 只对窗口模式切换后的第一次加载有效
       this.state.startPaused = false
     })
+    for (const evt of ['did-navigate', 'did-start-loading', 'did-stop-loading'] as const) {
+      wc.on(evt as 'did-start-loading', () => pushNavState(wc))
+    }
     // 兜底（docs 8.7）：播放页跳到了非视频页面，交给主窗口，播放页回退
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (!isMainFrame) return
+      pushNavState(wc)
       const c = classify(url)
       if (c.kind === 'site') {
         log.warn('[nav] fallback did-navigate-in-page hit (player → site)')
@@ -326,6 +383,7 @@ export abstract class PlayerHost {
     this.stopCursorWatch()
     Object.assign(this.state, { opened: false, shown: false, pinned: false, mini: false, float: false, startPaused: false })
     this.preMini = null
+    this.endLoading()
     this.syncMainState()
   }
 
@@ -359,6 +417,26 @@ export abstract class PlayerHost {
 export class MultiWindowHost extends PlayerHost {
   readonly mode = 'multi' as const
   private win: BrowserWindow | null = null
+  private loading = new LoadingView()
+
+  protected showLoading() {
+    const win = this.hostWindow()
+    if (!win) return
+    const { width, height } = win.getContentBounds()
+    this.loading.show(win, { x: 0, y: 0, width, height })
+  }
+  protected hideLoading() {
+    this.loading.hide()
+  }
+  protected layoutLoading() {
+    const win = this.hostWindow()
+    if (!win) return
+    const { width, height } = win.getContentBounds()
+    this.loading.setBounds({ x: 0, y: 0, width, height })
+  }
+  protected raiseLoading() {
+    this.loading.raise()
+  }
 
   hostWindow() {
     return this.win && !this.win.isDestroyed() ? this.win : null
@@ -396,6 +474,9 @@ export class MultiWindowHost extends PlayerHost {
     for (const evt of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'focus', 'blur'] as const) {
       win.on(evt as 'focus', () => pushWindowState(win))
     }
+    for (const evt of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore'] as const) {
+      win.on(evt as 'resize', () => this.layoutLoading())
+    }
     // 关闭 = 隐藏并换成 about:blank，复用窗口（docs 8.8）；退出应用时放开
     win.on('close', (e) => {
       if (appState.quitting) return
@@ -403,6 +484,7 @@ export class MultiWindowHost extends PlayerHost {
       void this.closePage()
     })
     win.on('closed', () => {
+      this.loading.destroy()
       this.win = null
       this.resetState()
     })
@@ -416,7 +498,10 @@ export class MultiWindowHost extends PlayerHost {
     const already = this.state.opened && sameVideo(wc.getURL(), url)
     // 播放页独立分区：加载前同步主分区 Cookie，PREF 用播放页主题（8.10）
     if (!already) await syncPlayerSession()
-    if (!already) void wc.loadURL(url)
+    if (!already) {
+      this.beginLoading()
+      void wc.loadURL(url)
+    }
     const wasHidden = !win.isVisible()
     this.state.opened = true
     this.state.shown = true
@@ -444,6 +529,7 @@ export class MultiWindowHost extends PlayerHost {
   /** 播放页主题变化：多窗口更新播放窗口底色 */
   setTheme(theme: 'dark' | 'light') {
     this.hostWindow()?.setBackgroundColor(themeBackground(theme))
+    this.loading.setTheme()
   }
 
   async closePage() {
@@ -461,6 +547,7 @@ export class MultiWindowHost extends PlayerHost {
     win.hide()
     if (wasMini) this.exitMini()
     if (this.state.pinned) this.setPinned(false, true)
+    this.endLoading()
     void win.webContents.loadURL('about:blank') // 停止播放、释放页面内存
     this.state.opened = false
     this.state.shown = false
@@ -482,6 +569,7 @@ export class MultiWindowHost extends PlayerHost {
     if (this.state.mini) this.exitMini()
     if (this.state.pinned) this.setPinned(false, true)
     playerWindowState.unmanage()
+    this.loading.destroy()
     win.destroy()
     this.win = null
     this.resetState()
@@ -495,6 +583,7 @@ export class MultiWindowHost extends PlayerHost {
 export class SingleWindowHost extends PlayerHost {
   readonly mode = 'single' as const
   private view: WebContentsView | null = null
+  private loading = new LoadingView()
   /** 悬浮窗位置按到内容区右、下边缘的距离记录，只保存在内存；默认在按钮左侧（docs 9.4） */
   private floatPos = { right: FLOAT.margin + FLOAT_BUTTON.width + FLOAT_BUTTON.gap, bottom: FLOAT.margin }
   private drag: { cursor: Electron.Point; bounds: Rectangle } | null = null
@@ -526,6 +615,34 @@ export class SingleWindowHost extends PlayerHost {
     const wc = this.view?.webContents
     return wc && !wc.isDestroyed() ? wc : null
   }
+
+  private loadingBounds() {
+    const main = getMainWindow()
+    if (!main) return { x: 0, y: 0, width: 0, height: 0 }
+    if (this.state.float) {
+      const b = this.floatBounds()
+      if (b) return b
+    }
+    const { width, height } = main.getContentBounds()
+    return { x: 0, y: 0, width, height }
+  }
+  protected showLoading() {
+    const main = getMainWindow()
+    if (!main) return
+    this.loading.show(main, this.loadingBounds())
+    this.loading.setBorderRadius(this.state.float ? 8 : 0)
+  }
+  protected hideLoading() {
+    this.loading.hide()
+  }
+  protected layoutLoading() {
+    this.loading.setBounds(this.loadingBounds())
+    this.loading.setBorderRadius(this.state.float ? 8 : 0)
+  }
+  protected raiseLoading() {
+    this.loading.raise()
+  }
+
   protected normalState() {
     return mainWindowState
   }
@@ -560,7 +677,10 @@ export class SingleWindowHost extends PlayerHost {
     const already = this.state.opened && sameVideo(wc.getURL(), url)
     // 播放页独立分区：加载前同步主分区 Cookie，PREF 用播放页主题（8.10）
     if (!already) await syncPlayerSession()
-    if (!already) void wc.loadURL(url)
+    if (!already) {
+      this.beginLoading()
+      void wc.loadURL(url)
+    }
     this.state.opened = true
     showMainWindow()
     this.show()
@@ -587,6 +707,7 @@ export class SingleWindowHost extends PlayerHost {
     view.setBorderRadius(0)
     this.state.shown = true
     this.layout()
+    this.raiseLoading()
     setTrafficLight(main, PLAYER_TRAFFIC_LIGHT)
     this.pushState()
     view.webContents.focus()
@@ -666,6 +787,7 @@ export class SingleWindowHost extends PlayerHost {
   setTheme(theme: 'dark' | 'light') {
     if (this.floatExitPending) return
     this.view?.setBackgroundColor(themeBackground(theme))
+    this.loading.setTheme()
   }
 
   restore() {
@@ -706,6 +828,7 @@ export class SingleWindowHost extends PlayerHost {
         this.layout()
         view.setBorderRadius(8)
         main.contentView.addChildView(view)
+        this.raiseLoading()
       }, 50)
     } else {
       this.layout()
@@ -721,6 +844,7 @@ export class SingleWindowHost extends PlayerHost {
     if (this.state.mini) this.exitMini()
     if (this.state.pinned) this.setPinned(false, true)
     main.contentView.removeChildView(view)
+    this.endLoading()
     void view.webContents.loadURL('about:blank') // 保留 webContents，下次打开更快
     Object.assign(this.state, { opened: false, shown: false, float: false })
     this.coverMain(false)
@@ -771,6 +895,7 @@ export class SingleWindowHost extends PlayerHost {
       const { width, height } = main.getContentBounds()
       view.setBounds({ x: 0, y: 0, width, height })
     }
+    this.layoutLoading()
   }
 
   /** 悬浮窗拖动：页面只报告阶段，位置由主进程按鼠标屏幕坐标计算（docs 9.4） */
@@ -790,6 +915,7 @@ export class SingleWindowHost extends PlayerHost {
     const y = Math.max(FLOAT.minTop, Math.min(height - b.height, b.y + p.y - this.drag.cursor.y))
     this.floatPos = { right: width - b.width - x, bottom: height - b.height - y }
     view.setBounds({ x: Math.round(x), y: Math.round(y), width: b.width, height: b.height })
+    this.layoutLoading()
     if (phase === 'end') this.drag = null
   }
 
@@ -804,6 +930,7 @@ export class SingleWindowHost extends PlayerHost {
       setTrafficLight(main, MAIN_TRAFFIC_LIGHT)
     }
     this.coverMain(false)
+    this.loading.destroy()
     view?.webContents.close()
     this.view = null
     this.detach?.()

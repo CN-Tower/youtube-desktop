@@ -180,7 +180,10 @@ function registerIpc() {
   // ---- 主窗口导航 ----
   onSend('nav:back', (_p, { wc }) => wc.navigationHistory.canGoBack() && wc.navigationHistory.goBack())
   onSend('nav:forward', (_p, { wc }) => wc.navigationHistory.canGoForward() && wc.navigationHistory.goForward())
-  onSend('nav:reload', () => reloadMain())
+  onSend('nav:reload', (_p, { wc, role }) => {
+    if (role === 'player') wc.reload()
+    else reloadMain()
+  })
 
   // ---- 视频与跳转：带 URL 的通道在主进程再分类一次（docs 6.3）----
   onSend('video:open', (p) => {

@@ -146,5 +146,6 @@
   "disclaimerLicense": "The license applies only to this project, not to its artifacts.",
   "disclaimerCopyright": "YouTube and its related content are copyright Google LLC.",
   "disclaimerRisk": "The maintainers are not responsible for any additional issues arising from using this project, such as account suspension or compromise. Use at your own risk.",
-  "disclaimerContact": "If anything is inappropriate, please contact me at"
+  "disclaimerContact": "If anything is inappropriate, please contact me at",
+  "loadingYouTube": "Loading YouTube"
 }

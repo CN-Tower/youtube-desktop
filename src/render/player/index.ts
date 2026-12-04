@@ -28,6 +28,7 @@ export function startPlayerPage() {
   if (platform.hasWindowControls) jsb.insertCSS(controlsCss)
   htmlClass(platform.isMacUi ? 'ytdc-mac' : 'ytdc-win', true)
 
+
   let state: PlayerPageState = { embedded: false, pinned: false, mini: false, float: false, startPaused: false }
   let header: ReturnType<typeof initPlayerHeader> | null = null
   let bar: ReturnType<typeof initBar> | null = null
