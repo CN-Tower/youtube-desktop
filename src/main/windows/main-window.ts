@@ -7,7 +7,7 @@ import { INACTIVE, IS_MAC, IS_WIN, UI_MAC, presentWindow } from '../env'
 import { allowLocalPage, pushWindowState, registerContents, push } from '../ipc-router'
 import { log } from '../log'
 import { attachNavGuard } from '../nav-guard'
-import { themeBackground } from '../theme'
+import { resolveMainTheme, themeBackground } from '../theme'
 import { initTrafficLight, MAIN_TRAFFIC_LIGHT, setTrafficLightVisible } from './traffic-light'
 import { MAIN_WINDOW, mainWindowState } from './window-state'
 import { webPreferences } from './web-preferences'
@@ -39,6 +39,8 @@ export interface MainWindowHooks {
   playerMainState(): PlayerMainState
   /** Ctrl+Tab：切到播放页（docs 7.11） */
   switchToPlayer(): void
+  /** 主页面 dom-ready：主界面主题切换后可能需要重新打开设置 modal（7.12） */
+  onDomReady(): void
 }
 
 let mainWindow: BrowserWindow | null = null
@@ -102,7 +104,7 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
     title: 'Tube Desktop',
     titleBarStyle: 'hidden', // mac 保留交通灯；Windows 去掉标题栏，保留缩放边框
     ...(IS_MAC ? { trafficLightPosition: MAIN_TRAFFIC_LIGHT } : {}),
-    backgroundColor: themeBackground(),
+    backgroundColor: themeBackground(resolveMainTheme()),
     webPreferences: webPreferences('main'),
   })
   mainWindow = win
@@ -208,6 +210,7 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
     pushNavState(wc)
     pushWindowState(win)
     push(wc, 'player:main-state', hooks.playerMainState())
+    hooks.onDomReady()
   })
 
   // Ctrl+Tab：Chromium 把它当作浏览器级快捷键，页面收不到，在主进程处理（docs 7.11）

@@ -7,6 +7,7 @@ import { IS_MAC, UI_MAC, presentWindow } from '../env'
 import { push, pushWindowState, registerContents } from '../ipc-router'
 import { log } from '../log'
 import { attachNavGuard } from '../nav-guard'
+import { syncPlayerSession } from '../player-session'
 import { getStore } from '../store'
 import { effectivePlayerTheme, themeBackground } from '../theme'
 import { getMainWindow, loadInMain, mainContents, showMainWindow } from './main-window'
@@ -126,11 +127,23 @@ export abstract class PlayerHost {
   /** 主题变化：单窗口更新播放视图底色，避免浅色主题下页面加载前是黑屏 */
   setTheme(_theme: 'dark' | 'light'): void {}
 
-  /** 推送播放页当前应有的主题（打开、设置变化、跟随主窗口变化） */
-  pushPlayerTheme() {
-    const theme = effectivePlayerTheme()
-    push(this.contents(), 'player:theme', theme)
-    this.setTheme(theme)
+  /**
+   * 播放页主题变化（设置切换、跟随模式下主窗口变化）：同步播放页分区的 PREF 后按当前进度重新加载。
+   * 播放页主题由它自己的 PREF 决定，不能只改 html[dark]，否则 YouTube 的组件样式会不一致。
+   */
+  async reloadForTheme() {
+    await syncPlayerSession()
+    if (!this.state.opened) return
+    this.setTheme(effectivePlayerTheme())
+    const wc = this.contents()
+    if (!wc) return
+    const resume = await this.readResume()
+    if (resume) {
+      this.state.startPaused = resume.paused
+      void wc.loadURL(withStartTime(resume.url, resume.t))
+    } else {
+      wc.reload()
+    }
   }
 
   pageState(): PlayerPageState {
@@ -172,7 +185,6 @@ export abstract class PlayerHost {
     wc.on('dom-ready', () => {
       if (wc.getURL() === 'about:blank') return
       this.pushState()
-      this.pushPlayerTheme()
       const host = this.hostWindow()
       if (host) pushWindowState(host)
       // startPaused 只对窗口模式切换后的第一次加载有效
@@ -402,6 +414,8 @@ export class MultiWindowHost extends PlayerHost {
     const wc = win.webContents
     this.state.startPaused = !!opts.startPaused
     const already = this.state.opened && sameVideo(wc.getURL(), url)
+    // 播放页独立分区：加载前同步主分区 Cookie，PREF 用播放页主题（8.10）
+    if (!already) await syncPlayerSession()
     if (!already) void wc.loadURL(url)
     const wasHidden = !win.isVisible()
     this.state.opened = true
@@ -544,6 +558,8 @@ export class SingleWindowHost extends PlayerHost {
     const wc = view.webContents
     this.state.startPaused = !!opts.startPaused
     const already = this.state.opened && sameVideo(wc.getURL(), url)
+    // 播放页独立分区：加载前同步主分区 Cookie，PREF 用播放页主题（8.10）
+    if (!already) await syncPlayerSession()
     if (!already) void wc.loadURL(url)
     this.state.opened = true
     showMainWindow()
@@ -835,10 +851,6 @@ export class PlayerManager {
 
   setTheme(theme: 'dark' | 'light') {
     this.host.setTheme(theme)
-  }
-
-  pushPlayerTheme() {
-    this.host.pushPlayerTheme()
   }
 
   onSwitching(fn: (switching: boolean) => void) {
