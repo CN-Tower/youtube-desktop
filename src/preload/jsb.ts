@@ -1,8 +1,10 @@
 import { contextBridge, ipcRenderer, webFrame } from 'electron'
+import { isLanguage, DEFAULT_LANGUAGE } from '../shared/i18n'
 import {
   ARG_PLATFORM,
   ARG_THEME,
   ARG_TL_WIDTH,
+  LANGUAGE_CHANNEL,
   type InvokeChannel,
   type InvokeChannels,
   type Platform,
@@ -24,12 +26,20 @@ function readPlatform(): JsbPlatform {
   const themeArg = process.argv.find((a) => a.startsWith(ARG_THEME))?.slice(ARG_THEME.length)
   const prefersDark = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
   const theme = themeArg === 'dark' || themeArg === 'light' ? themeArg : prefersDark ? 'dark' : 'light'
+  let language = DEFAULT_LANGUAGE
+  try {
+    const value = ipcRenderer.sendSync(LANGUAGE_CHANNEL)
+    if (isLanguage(value)) language = value
+  } catch {
+    // 主进程尚未注册时回退默认语言
+  }
   return {
     name,
     isMacUi: name === 'darwin',
     hasWindowControls: name !== 'darwin',
     trafficLightWidth,
     theme,
+    language,
     css: `html.ytdc-mac { --ytdc-tl-width: ${trafficLightWidth}px; }`,
   }
 }

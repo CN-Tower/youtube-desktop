@@ -1,5 +1,6 @@
 import type { PlayerMainState } from '../../shared/ipc'
 import { h, icon, whenRoot } from '../shared/dom'
+import { t } from '../shared/i18n'
 import { ICONS } from '../shared/icons'
 import { jsb } from '../shared/jsb'
 
@@ -24,12 +25,12 @@ export function initFixedButtons() {
   )
   const playerBtn = h(
     'button',
-    { class: 'ytdc-fixed-btn ytdc-fixed-player', type: 'button', title: '打开播放页 (B)', 'aria-label': '打开播放页', hidden: true },
+    { class: 'ytdc-fixed-btn ytdc-fixed-player', type: 'button', title: t('openPlayerPageShortcut'), 'aria-label': t('openPlayerPage'), hidden: true },
     equalizer,
   )
   const toTopBtn = h(
     'button',
-    { class: 'ytdc-fixed-btn ytdc-fixed-to-top', type: 'button', title: '回到顶部', 'aria-label': '回到顶部', hidden: true },
+    { class: 'ytdc-fixed-btn ytdc-fixed-to-top', type: 'button', title: t('backToTop'), 'aria-label': t('backToTop'), hidden: true },
     icon(ICONS.arrowUp, 20),
   )
   const box = h('div', { id: 'ytdc-fixed-buttons' }, playerBtn, toTopBtn)

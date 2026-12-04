@@ -1,4 +1,4 @@
-import { classify } from '../../shared/urls'
+import { classify, isShortsUrl } from '../../shared/urls'
 import { absUrl, onHookMessage } from '../shared/main-world-hook'
 import { jsb } from '../shared/jsb'
 
@@ -12,7 +12,7 @@ export function initVideoIntercept(token: string) {
   onHookMessage(token, (msg) => {
     if (!msg.isVideo) return
     const url = absUrl(msg.url)
-    if (url) jsb.send('video:open', { url })
+    if (url && !isShortsUrl(url)) jsb.send('video:open', { url })
   })
 
   window.addEventListener('click', (e) => {
@@ -21,7 +21,7 @@ export function initVideoIntercept(token: string) {
     const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
     if (!a) return
     const c = classify(a.href)
-    if (c.kind !== 'video') return
+    if (c.kind !== 'video' || isShortsUrl(c.url)) return
     e.preventDefault()
     e.stopPropagation()
     jsb.send('video:open', { url: c.url })

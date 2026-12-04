@@ -1,5 +1,6 @@
 import type { NavState } from '../../shared/ipc'
 import { h, icon, iconButton, onReady, whenRoot } from '../shared/dom'
+import { t, type MessageKey } from '../shared/i18n'
 import { ICONS } from '../shared/icons'
 import { jsb, logToMain } from '../shared/jsb'
 import { SEL } from '../shared/selectors'
@@ -7,12 +8,12 @@ import type { Theme } from '../shared/theme'
 
 type NavAction = 'back' | 'forward' | 'reload' | 'settings' | 'theme'
 
-const NAV_BUTTONS: { id: NavAction; title: string; path: string }[] = [
-  { id: 'back', title: '后退', path: ICONS.back },
-  { id: 'forward', title: '前进', path: ICONS.forward },
-  { id: 'reload', title: '刷新', path: ICONS.reload },
-  { id: 'settings', title: '客户端设置', path: ICONS.settings },
-  { id: 'theme', title: '切换到深色主题', path: ICONS.moon },
+const NAV_BUTTONS: { id: NavAction; title: MessageKey; path: string }[] = [
+  { id: 'back', title: 'back', path: ICONS.back },
+  { id: 'forward', title: 'forward', path: ICONS.forward },
+  { id: 'reload', title: 'reload', path: ICONS.reload },
+  { id: 'settings', title: 'clientSettings', path: ICONS.settings },
+  { id: 'theme', title: 'switchToDarkTheme', path: ICONS.moon },
 ]
 
 export interface NavBar {
@@ -32,9 +33,9 @@ export interface NavBar {
  */
 export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boolean }): NavBar {
   const buttons = new Map<NavAction, HTMLButtonElement>()
-  const nav = h('div', { id: 'ytdc-nav', role: 'toolbar', 'aria-label': '客户端导航' })
+  const nav = h('div', { id: 'ytdc-nav', role: 'toolbar', 'aria-label': t('clientNavigation') })
   for (const def of NAV_BUTTONS) {
-    const btn = iconButton({ cls: 'ytdc-nav-btn', title: def.title, path: def.path, action: def.id })
+    const btn = iconButton({ cls: 'ytdc-nav-btn', title: t(def.title), path: def.path, action: def.id })
     btn.addEventListener('click', (e) => {
       e.stopPropagation() // 不让 YouTube 的 masthead 处理这次点击
       e.preventDefault()
@@ -124,7 +125,7 @@ export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boole
       const btn = buttons.get('theme')!
       const toLight = theme === 'dark'
       btn.replaceChildren(icon(toLight ? ICONS.sun : ICONS.moon))
-      const title = toLight ? '切换到浅色主题' : '切换到深色主题'
+      const title = t(toLight ? 'switchToLightTheme' : 'switchToDarkTheme')
       btn.title = title
       btn.setAttribute('aria-label', title)
     },

@@ -8,6 +8,8 @@ import { SEL } from '../shared/selectors'
  */
 export function initMediaBlock() {
   const pause = (e: Event) => {
+    // Shorts 默认在主窗口里播放（7.14），不要暂停；离开 Shorts 后恢复禁止播放
+    if (location.pathname.startsWith('/shorts/')) return
     const v = e.target
     if (v instanceof HTMLMediaElement && !v.paused) v.pause()
   }

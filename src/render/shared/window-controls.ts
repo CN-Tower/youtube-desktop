@@ -1,4 +1,5 @@
 import { h, icon } from './dom'
+import { t } from './i18n'
 import { ICONS } from './icons'
 import { jsb } from './jsb'
 
@@ -24,9 +25,9 @@ export function buildWindowControls(variant: 'fixed' | 'inline') {
     btn.replaceChildren(useFont ? document.createTextNode(GLYPH[key]) : icon(svgPath, 16))
   }
   const mk = (cls: string, title: string) => h('button', { class: `ytdc-wc-btn ${cls}`, type: 'button', title, 'aria-label': title, tabindex: -1 })
-  const min = mk('ytdc-wc-min', '最小化')
-  const max = mk('ytdc-wc-max', '最大化')
-  const close = mk('ytdc-wc-close', '关闭')
+  const min = mk('ytdc-wc-min', t('minimize'))
+  const max = mk('ytdc-wc-max', t('maximize'))
+  const close = mk('ytdc-wc-close', t('close'))
   glyph('minimize', ICONS.winMinimize, min)
   glyph('maximize', ICONS.winMaximize, max)
   glyph('close', ICONS.winClose, close)
@@ -45,7 +46,7 @@ export function buildWindowControls(variant: 'fixed' | 'inline') {
   })
 
   jsb.on('window:state', (s) => {
-    const title = s.maximized ? '还原' : '最大化'
+    const title = t(s.maximized ? 'restoreWindow' : 'maximize')
     max.title = title
     max.setAttribute('aria-label', title)
     if (s.maximized) glyph('restore', ICONS.winRestore, max)

@@ -12,6 +12,7 @@ import { initMediaBlock } from './media-block'
 import { createSettingsModal } from '../settings/mount'
 import { initVideoIntercept } from './video-intercept'
 import { initOfflinePage, isOfflinePage } from './offline'
+import { initShortsOpen } from './shorts-open'
 
 /**
  * 主窗口页面（docs 7.2）。由 src/preload/main.ts 在 jsb 安装后调用。
@@ -63,6 +64,8 @@ export function startMainPage() {
   })
   // 右下角"打开播放页"、"回到顶部"悬浮按钮（docs 7.10）
   initFixedButtons()
+  // Shorts 右上角"在播放页中打开"（docs 7.14）
+  if (onYouTube) initShortsOpen()
   jsb.on('settings:open', (p) => {
     returnTo = null
     modal.open(p?.tab)

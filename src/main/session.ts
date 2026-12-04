@@ -1,5 +1,7 @@
 import { app, session, type Session } from 'electron'
+import { languageDef, prefValueWithLanguage, type Language } from '../shared/i18n'
 import type { ProxySettings } from '../shared/settings'
+import { setSessionCookie } from './cookies'
 import { IS_DEV } from './env'
 import { log } from './log'
 
@@ -39,11 +41,35 @@ function setupPermissions(ses: Session) {
   ses.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission))
 }
 
-export async function setupSession(proxy: ProxySettings) {
+export async function setupSession(proxy: ProxySettings, language: Language) {
   log.info('[session] user agent:', app.userAgentFallback)
+  applySessionLanguage(language)
   setupPermissions(youtubeSession())
   setupPermissions(playerSession())
   await applyProxy(proxy)
+}
+
+/** 运行时切换语言：更新两个分区的 Accept-Language，下次加载生效 */
+export function applySessionLanguage(language: Language) {
+  const accept = languageDef(language).accept
+  for (const ses of [youtubeSession(), playerSession()]) ses.setUserAgent(app.userAgentFallback, accept)
+}
+
+/** 把界面语言写进 PREF 的 hl 字段（Accept-Language 在 setupSession 里设置） */
+export async function applyLanguageCookie(ses: Session, language: Language) {
+  try {
+    const cookies = await ses.cookies.get({ name: 'PREF' })
+    let changed = false
+    for (const c of cookies) {
+      const value = prefValueWithLanguage(c.value, language)
+      if (value === c.value) continue
+      await setSessionCookie(ses, c, value)
+      changed = true
+    }
+    if (changed) log.info('[session] language:', language)
+  } catch (e) {
+    log.warn('[session] failed to update language cookie:', (e as Error).message)
+  }
 }
 
 /** 实际生效的代理设置（开发时 YTDC_PROXY 覆盖用户设置），网络错误提示页用来给出对应的提示 */

@@ -42,11 +42,11 @@
 - Windows：
   - 不显示交通灯，菜单按钮和 logo 保持 YouTube 默认位置，logo 右侧同样显示五个按钮；
   - header 右侧内容（通知、头像等）整体左移，最右侧放最小化、最大化 / 还原、关闭三键。
-- 主窗口不播放任何视频。点击视频后在播放窗口打开。
+- 主窗口默认不播放普通视频；Shorts 例外，默认在主窗口内浏览和播放（7.14）。点击普通视频后在播放窗口打开。
 
 ### 2.2 播放窗口
 
-- 加载 YouTube 播放页（`/watch`、`/shorts`、`/live`），隐藏 YouTube 默认 header。
+- 加载 YouTube 播放页（`/watch`、`/live`；Shorts 通过主窗口右上角的“在播放页中打开”入口打开，7.14），隐藏 YouTube 默认 header。
 - 顶部是客户端 header，交互参考 B 站客户端播放页：
   - 左侧：回到主界面；
   - 中间：视频标题；
@@ -238,10 +238,15 @@ youtube-desktop/
 │  │     ├─ icons.ts              # 图标 path 数据
 │  │     ├─ selectors.ts          # YouTube 选择器集中定义
 │  │     ├─ theme.ts              # YouTube 页面 html[dark] 监听
+│  │     ├─ i18n.ts               # t()：按 MessageKey 取客户端 UI 文案
 │  │     ├─ window-controls.ts    # Windows 三键
 │  │     └─ css/                  # 以 ?inline 导入的样式
 │  └─ shared/
 │     ├─ ipc.ts                   # 通道、载荷类型、允许的调用方
+│     ├─ i18n/
+│     │  ├─ index.ts              # 语言表、MessageKey、translate()
+│     │  ├─ zh.json               # 中文词表（key 为英文 camelCase）
+│     │  └─ en.json               # 英文词表
 │     ├─ settings.ts              # Settings 类型与默认值
 │     └─ urls.ts                  # YouTube URL 分类（主进程、render 共用）
 └─ tests/
@@ -318,6 +323,7 @@ for (const ses of [main, player]) {
 }
 ```
 
+- 启动时按客户端语言给两个分区设置 `Accept-Language`，并把 PREF 的 `hl` 写成对应语言（7.13）。
 - 主窗口、登录窗口使用 `persist:youtube`；播放页使用 `persist:youtube-player`。播放页打开前 `syncPlayerSession()` 把主分区 Cookie 复制过去（保留登录态），PREF 的 `f6` 改成播放页主题（8.10）。登录态变化在下次打开播放页时同步。
 
 ```ts
@@ -381,7 +387,7 @@ mainWindow.once('ready-to-show', () => mainWindow.show())
 `src/preload/main.ts` 在 preload 顶层创建 jsb，接着同步调用 `src/render/main/index.ts` 的 `startMainPage()`（页面注入流程都在 render 目录）：
 
 1. 安装主世界 hook（7.8）。要在 YouTube 脚本执行前完成，所以放在顶层，不等 `DOMContentLoaded`。
-2. `jsb.insertCSS(mainCss)`（preload 内部是 `webFrame.insertCSS`）：header 让位、拖拽区域、禁止预览等全部样式。顶层调用即可生效（第 3 节第 4 条）。
+2. `jsb.insertCSS(mainCss)`（preload 内部是 `webFrame.insertCSS`）：header 让位、拖拽区域、禁止预览等全部样式。顶层调用即可生效（第 3 节第 4 条）。You 频道页的 YouTube masthead 背景默认透明（用来露出频道 banner），`main.css` 统一铺 `--yt-spec-base-background`（浅色 `#fff` / 深色 `#0f0f0f`），滚动时频道头像、频道名和按钮不会透到 header 上。
 3. 给 `<html>` 加平台类名 `ytdc-mac` / `ytdc-win`。~~`<html>` 在 preload 执行时已经存在。~~ 实测 Electron 45.6.1 的 preload 顶层执行时 `document.documentElement` 为 `null`，直接操作会抛错、整个 preload 失败。`htmlClass()` 先记下类名，用 `MutationObserver` 监听 `document` 的子节点，`<html>` 一出现就补上（回调在微任务里执行，早于首帧）。`insertCSS` 不受影响。
 4. `<html>` 一出现（不等 `DOMContentLoaded`）：
    - 创建五个按钮（含主题切换），先放进浮动 header `#ytdc-header`（`position: fixed`，按钮组的位置与正式 header 里相同：16px + 交通灯让位 + 菜单按钮 40px + logo 129px），页面加载中也能后退、前进、刷新、打开设置；
@@ -642,15 +648,17 @@ html.ytdc-modal-open *:not(#ytdc-window-controls):not(#ytdc-window-controls *) {
 │ (▶) Tube Desktop 设置                              ✕    │
 │     多窗口模式 · 播放页使用独立窗口                       │
 ├──────────┬───────────────────────────────────────────────┤
-│ ▤ 通用   │ 启动                                          │
-│ ▣ 外观   │ 开机自启                              [开关]  │
-│ ◉ 网络   │ 登录系统后自动启动客户端。                    │
-│ ⓘ 关于   │ 关闭主窗口时              [ 隐藏到托盘 ▾ ]      │
-│          │                                               │
+│ ▤ 通用   │ 语言                                          │
+│ ▣ 外观   │ 客户端语言                      [ 中文 ▾ ]      │
+│ ◉ 网络   │ 切换后重启客户端生效。                        │
+│ ⌨ 快捷键 │ 启动                                          │
+│ ⓘ 关于   │ 开机自启                              [开关]  │
+│          │ 登录系统后自动启动客户端。                    │
+│          │ 关闭主窗口时              [ 隐藏到托盘 ▾ ]      │
 │          │                                               │
 │ · 已应用 │                                               │
 ├──────────┴───────────────────────────────────────────────┤
-│ 设置会立即生效                                  [ 完成 ]  │
+│ 部分设置重启后生效              [ 重启客户端 ] [ 完成 ]  │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -663,12 +671,14 @@ html.ytdc-modal-open *:not(#ytdc-window-controls):not(#ytdc-window-controls *) {
 | --- | --- | --- | --- | --- |
 | 通用 | 开机自启 | 开 / 关 | 关 | 立即；通过 `app.setLoginItemSettings` 注册登录项（开发模式跳过） |
 | 通用 | 关闭主窗口时 | 隐藏到托盘 / 退出客户端 | Windows 退出客户端；macOS 隐藏到托盘 | 立即；macOS v1 配置迁移为隐藏到托盘 |
+| 通用 · 语言 | 客户端语言 | 中文 / 英语 | 中文 | 切换后自动重新加载页面（无需重启）；客户端 UI 和 YouTube 界面语言一起切换（7.13） |
 | 通用 · 图形 | 禁用GPU加速 | 开 / 关 | 关 | 重启客户端后生效；启动时在 app ready 之前调用 `app.disableHardwareAcceleration()` |
 | 外观 · 主题 | 主界面主题 | 跟随系统 / 浅色 / 深色 | 跟随系统 | 立即；主窗口页面、客户端 UI、窗口底色和本地页面一起切换，页面重新加载（7.12） |
 | 外观 | 窗口模式 | 多窗口 / 单窗口 | 多窗口 | 立即；播放页打开时先确认"切换后将重新打开当前视频"（第 9 节） |
 | 外观 · 主题 | 播放窗口主题 | 跟随主窗口 / 浅色 / 深色 | 跟随主窗口 | 立即；播放页按当前进度重新加载，只影响播放窗口，主窗口主题不变（8.10） |
 | 网络 | 代理 | 跟随系统 / 不使用代理 / 自定义 | 跟随系统 | 立即，已打开的页面重新加载 |
 | 网络 | 自定义代理地址 | `http://host:port`、`socks5://host:port` | 空 | 同上；格式不合法时不保存并提示 |
+| 快捷键 | 主界面 / 播放页快捷键 | - | - | 只读说明（7.15） |
 | 关于 | 版本号、检查更新、开源许可 | - | - | - |
 
 修改后立即生效，没有"保存 / 取消"按钮。
@@ -704,8 +714,9 @@ export function installNavHook(token: string, role: 'main' | 'player') {
           const url = ep?.commandMetadata?.webCommandMetadata?.url
           if (!url) return
           const isVideo = !!(ep.watchEndpoint || ep.reelWatchEndpoint)
-          // 主窗口拦截视频跳转；播放页拦截非视频跳转（8.7）
-          if (role === 'main' ? !isVideo : isVideo) return
+          // Shorts 默认留在主窗口，不拦截；播放页拦截非视频跳转（7.14 / 8.7）
+          const isShorts = /^\/shorts\//.test(url)
+          if (role === 'main' ? !isVideo || isShorts : isVideo) return
           e.stopImmediatePropagation()
           e.preventDefault()
           window.postMessage({ __ytdc: token, type: 'nav', url, isVideo }, location.origin)
@@ -720,28 +731,34 @@ export function installNavHook(token: string, role: 'main' | 'player') {
 
 隔离世界收到消息（校验 `event.source === window` 和 token）后调用 `video:open`。
 
-按跳转目标的类型判断，比按 URL 判断更可靠：频道的 `/@xxx/live`、播放列表的"全部播放"在跳转前看不出是视频，但 endpoint 已经是 `watchEndpoint`。
+按跳转目标的类型判断，比按 URL 判断更可靠：频道的 `/@xxx/live`、播放列表的"全部播放"在跳转前看不出是视频，但 endpoint 已经是 `watchEndpoint`。Shorts 的 `reelWatchEndpoint` 不拦截，交给主窗口自己的 Shorts 页面。
 
 **第二层：隔离世界的点击捕获**
 
-不经过 YouTube 路由的普通链接（如简介、评论里的视频链接）在 `document` 捕获阶段处理：`closest('a[href]')` 指向视频地址、且没有按修饰键时，`preventDefault()` + `stopPropagation()` 后调用 `video:open`。
+不经过 YouTube 路由的普通链接（如简介、评论里的视频链接）在 `document` 捕获阶段处理：`closest('a[href]')` 指向视频地址、且没有按修饰键时，`preventDefault()` + `stopPropagation()` 后调用 `video:open`；Shorts 地址跳过，留给主窗口导航（7.14）。
 
 **第三层：主进程兜底**
 
 ```ts
 const wc = mainWindow.webContents
 wc.on('will-navigate', (e, url) => {
-  if (classify(url).kind === 'video') { e.preventDefault(); playerHost.open(url, 'fallback-will-navigate') }
+  if (classify(url).kind === 'video' && !isShortsUrl(url)) {
+    e.preventDefault(); playerHost.open(url, 'fallback-will-navigate')
+  }
 })
 wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
-  if (isMainFrame && classify(url).kind === 'video') {
-    playerHost.open(url, 'fallback-in-page')
+  const c = classify(url)
+  if (isMainFrame && c.kind === 'video' && !isShortsUrl(c.url)) {
+    playerHost.open(c.url, 'fallback-in-page')
     wc.navigationHistory.goBack()
   }
 })
 wc.on('did-navigate', (_e, url) => {
   // 页面刷新时正停在视频页、或启动参数直接是视频地址
-  if (classify(url).kind === 'video') { playerHost.open(url, 'fallback-load'); wc.loadURL('https://www.youtube.com/') }
+  const c = classify(url)
+  if (c.kind === 'video' && !isShortsUrl(c.url)) {
+    playerHost.open(c.url, 'fallback-load'); wc.loadURL('https://www.youtube.com/')
+  }
 })
 ```
 
@@ -753,7 +770,8 @@ wc.on('did-navigate', (_e, url) => {
 
 | 地址 | 在主窗口中 | 在播放页中 |
 | --- | --- | --- |
-| `/watch?v=…`、`/shorts/<id>`、`/live/<id>`、`youtu.be/<id>` | 交给播放页 | 在当前播放页播放 |
+| `/watch?v=…`、`/live/<id>`、`youtu.be/<id>` | 交给播放页 | 在当前播放页播放 |
+| `/shorts/<id>` | 默认留在主窗口浏览 / 播放 | 通过主窗口右上角“在播放页中打开”按钮打开（7.14） |
 | `/embed/<id>` | 转为 `/watch?v=<id>` 交给播放页 | 同左 |
 | `/playlist?list=…` | 主窗口浏览 | 交给主窗口 |
 | 频道、搜索、订阅、历史、`/hashtag/…` 等其它站内页面 | 主窗口浏览 | 交给主窗口 |
@@ -767,7 +785,7 @@ wc.on('did-navigate', (_e, url) => {
 
 - CSS 隐藏预览层：`ytd-video-preview, #video-preview { display: none !important; }`。
 - 在 `document` 捕获阶段监听 `play` 事件（媒体事件不冒泡，但捕获阶段能收到），任何 `<video>` 开始播放就 `pause()`。
-- 主窗口 webContents 调用 `setAudioMuted(true)`。主窗口永远不需要声音，作为最后一道保险。单窗口模式的播放视图是另一个 webContents，不受影响。
+- 主窗口 webContents 调用 `setAudioMuted(true)`。普通页面永远不需要声音，作为最后一道保险。Shorts 例外：Shorts 页面取消静音并允许播放（7.14），离开后恢复静音；`INACTIVE` 后台测试实例始终静音。单窗口模式的播放视图是另一个 webContents，不受影响。
 - 频道预告片：点击画面时取它的视频地址交给播放页。
 
 ### 7.10 右下角悬浮按钮
@@ -813,6 +831,49 @@ wc.on('did-navigate', (_e, url) => {
 - header 的主题按钮也是修改这个设置（固定浅色 / 深色之间切换）；系统跟在设置里选。
 - 播放页主题为"跟随主窗口"时会同步切换播放页（8.10）。
 - 三个卡片是纯 CSS 效果示意（跟随系统为左右分半，浅色 / 深色为对应底色）。
+
+### 7.13 语言
+
+设置 modal 的"通用"分组里有"语言"，位于该页最上方：
+
+```ts
+// src/shared/i18n/index.ts
+export const LANGUAGES = [
+  { id: 'zh', labelKey: 'languageChinese', accept: 'zh-CN,zh;q=0.9,en;q=0.8', hl: 'zh-CN' },
+  { id: 'en', labelKey: 'languageEnglish', accept: 'en-US,en;q=0.9', hl: 'en' },
+]
+export type MessageKey = keyof typeof zh // 以 zh.json 的 key 为准
+```
+
+```json
+// src/shared/i18n/en.json
+{ "settingsTitle": "Settings", "clientLanguage": "Client language" }
+```
+
+- 文案 key 全部是英文 camelCase 且扁平命名（如 `settingsTitle`、`backToMain`），JSON 的 key 就是 `MessageKey`。
+- 新增语言：在 `src/shared/i18n/` 下加 `xx.json`，在 `MESSAGES` 里注册，并在 `LANGUAGES` 里加一项（`labelKey` 指向该语言显示名的 key）；设置弹窗的下拉从这张表生成。
+- 占位符用 `{version}` / `{error}` 形式，由 `translate(lang, key, params)` 替换。
+- 语言保存在 `Settings.language`；修改后**不需要重启客户端**：主进程更新两个分区的 `Accept-Language` 和 PREF 的 `hl`，重建应用菜单 / 托盘，重新加载主窗口和播放页（设置弹窗自动重新打开）。设置底部的"重启客户端"按钮（`app:restart`）只用于禁用 GPU 加速等必须在启动前生效的设置。
+- YouTube 界面：启动时给主分区和播放页分区的 session 设置 `Accept-Language`，并把 PREF 的 `hl` 改成对应语言（播放页分区由 Cookie 同步复制）；主窗口和播放页的 YouTube 界面都会切换。
+- 客户端 UI：preload 在页面加载时通过同步 IPC `app:language` 读取当前语言（刷新页面即生效），页面通过 `src/render/shared/i18n.ts` 的 `t(key, params?)` 取文案（key 为英文 camelCase，词表在 `src/shared/i18n/zh.json` / `en.json`；缺失 key 回退 `zh.json`）。已经覆盖设置弹窗、masthead 按钮、右下角悬浮按钮、播放页 header / 悬浮条、Windows 三键、托盘、macOS 应用菜单、登录被拒弹框和更新提示。
+- 本地启动页 / 网络错误提示页的静态 HTML 还没有接入翻译，目前保持中文。
+
+### 7.14 Shorts
+
+Shorts 默认在主窗口内浏览和播放：
+
+- 主世界 hook 不拦截 `/shorts/<id>` 的 `yt-navigate`；第二层点击捕获和主进程 `will-navigate` / `did-navigate*` 兜底也放行，Shorts 停留主窗口（7.8）。
+- 主窗口在 Shorts 页面取消静音（`wc.setAudioMuted(false)`），离开后恢复静音；`media-block` 在 Shorts 页面不暂停视频（7.9）。
+- 右上角 header 下方显示“在播放页中打开”按钮（`#ytdc-shorts-open`，仅 `/shorts/<id>` 页面），点击先暂停主窗口里的 Short，再发 `video:open`，用播放页打开当前 Short。
+- 从 Shorts 打开新窗口（修饰键点击、`target=_blank`）和启动参数里的 Shorts 地址都回主窗口；播放页仍支持 Shorts（8.x 的居中规则）。
+
+### 7.15 快捷键
+
+设置 modal → 快捷键，只读展示主界面和播放页的快捷键；按键提示按平台显示（macOS 用 `⌘`，Windows 用 `Alt` / `Ctrl`）：
+
+- 主界面：B / Ctrl+Tab 切换主窗口与播放页；后退 / 前进（macOS `⌘[` / `⌘]`，Windows `Alt+←` / `Alt+→`）；刷新（macOS `⌘R`，Windows `Ctrl+R` / `F5`）；macOS 另有 `⌘,` 打开设置、`⌘0` 回到主界面。
+- 播放页：A / B / Ctrl+Tab 回到主界面；S 小窗播放 / 恢复；Esc 退出小窗（播放器全屏时交给 YouTube）。
+- 输入框、搜索框内不响应单字母快捷键；Ctrl+Tab 由主进程处理，输入时也生效（7.11、8.9）。
 
 ## 8. 播放窗口
 
@@ -1293,13 +1354,17 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `settings:get` | 页面 → 主进程 | - | main | 返回完整设置 |
 | `settings:set` | 页面 → 主进程 | `Partial<Settings>` | main | 按 schema 校验，未知字段丢弃；不能修改 `windowMode` |
 | `settings:changed` | 主进程 → 页面 | `Settings` | - | 广播给主页面 |
-| `settings:open` | 主进程 → 页面 | `{ tab?: 'general' \| 'window' \| 'network' \| 'about' }` | - | 打开设置 modal；应用菜单传 `general`，播放页设置按钮传 `window`（界面标签为“外观”） |
+| `settings:open` | 主进程 → 页面 | `{ tab?: 'general' \| 'window' \| 'network' \| 'shortcuts' \| 'about' }` | - | 打开设置 modal；应用菜单传 `general`，播放页设置按钮传 `window`（界面标签为“外观”） |
 | `window-mode:set` | 页面 → 主进程 | `'multi' \| 'single'` | main | 9.1，返回 `{ ok, reason? }` |
 | `window-mode:switching` | 主进程 → 页面 | `boolean` | - | 发给主页面 |
 | `app:theme` | 页面 → 主进程 | `'dark' \| 'light'` | main、player | 记录当前主题，更新窗口和单窗口播放视图的背景色 |
 | `app:check-update` | 页面 → 主进程 | - | main | 设置 modal 的"检查更新" |
+| `app:install-update` | 页面 → 主进程 | - | main | 下载完成后重启并安装更新 |
+| `app:restart` | 页面 → 主进程 | - | main | 设置底部"重启客户端"：`app.relaunch()` + `app.exit(0)` |
 
 单窗口模式下，播放视图的 webContents 登记为 `player` 角色，宿主窗口为主窗口。窗口类通道用"登记的宿主窗口"而不是 `BrowserWindow.fromWebContents` 查找作用对象：视图被移除（关闭播放页）后后者会返回 null。
+
+`app:language` 是同步 IPC（`ipcRenderer.sendSync`），不在 `InvokeChannels` 里：preload 在每次页面加载时读取当前语言，所以切换语言后刷新页面就能拿到新文案，不需要重建 webContents。
 
 ## 11. 配置与存储
 
@@ -1315,6 +1380,7 @@ export interface Settings {
   playerTheme: 'follow' | 'light' | 'dark'   // 播放页单独主题，默认跟随主窗口
   launchAtLogin: boolean                     // 开机自启
   disableGpu: boolean                        // 禁用 GPU 加速，重启后生效
+  language: 'zh' | 'en'                      // 客户端语言，切换后重新加载页面
   proxy: { mode: 'system' | 'direct' | 'custom'; url: string }
 }
 
@@ -1326,6 +1392,7 @@ export const DEFAULT_SETTINGS: Settings = {
   playerTheme: 'follow',
   launchAtLogin: false,
   disableGpu: false,
+  language: 'zh',
   proxy: { mode: 'system', url: '' },
 }
 ```
@@ -1601,7 +1668,12 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 10. 登录后首页的悬停预览、频道预告片是否全部被阻止。
 11. 主题设置："播放窗口主题"选深色、主窗口浅色（及反向）时，播放页推荐栏、页面背景、文字等样式一致，不会出现深浅混杂；主窗口主题不受影响；切换后播放页按原进度继续；播放页仍保持登录态。
 12. 图形：开启“禁用GPU加速”后重启客户端，GPU 进程不再用于页面渲染（可通过 `app.isHardwareAccelerationEnabled()` 确认为 false）；主窗口和播放页仍能正常显示。
-13. 主界面主题：三种卡片可切换；切换后主页面、客户端 header、设置 modal、窗口底色和本地页面一起变化，页面重新加载，设置 modal 自动重新打开；系统切换浅色 / 深色时“跟随系统”实时更新；播放页主题选“跟随主窗口”时跟着切换。
+13. 客户端语言：选择英语后主窗口和播放页自动重新加载（不重启客户端），设置弹窗自动重新打开，设置弹窗、masthead 按钮、播放页 header、托盘和菜单文案为英文，YouTube 主页面和播放页界面也是英文；切回中文恢复。
+14. 主界面主题：三种卡片可切换；切换后主页面、客户端 header、设置 modal、窗口底色和本地页面一起变化，页面重新加载，设置 modal 自动重新打开；系统切换浅色 / 深色时“跟随系统”实时更新；播放页主题选“跟随主窗口”时跟着切换。
+15. 重启按钮：设置底部点击“重启客户端”后应用退出并自动重新启动；禁用 GPU 加速在重启后生效。
+16. You 页面：滚动时频道头像 / 频道名 / 按钮不透过 header；浅色和深色下 masthead 背景与页面底色一致。
+17. Shorts：从首页 / 搜索点击 Shorts 留在主窗口播放；右上角显示“在播放页中打开”，点击后用播放页打开当前 Short，主窗口 Short 暂停；离开 Shorts 后按钮隐藏、主窗口恢复静音。
+18. 设置 → 快捷键：侧栏网络下面有“快捷键”，客户端和播放器分组显示快捷键；macOS 显示 ⌘ 组合，Windows 显示 Alt / Ctrl 组合。
 11. 前贴片广告播放期间，小窗、标题、宽高比的表现。
 12. 主窗口 + 播放窗口同时打开时的常驻内存。
 

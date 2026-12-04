@@ -13,6 +13,18 @@ ytd-masthead {
   padding-top: var(--ytdc-masthead-pad) !important;
   -webkit-app-region: drag; /* 下移后的顶部空隙也可以拖动窗口 */
 }
+/*
+ * You 页面的 masthead 背景是透明的（YouTube 让频道头像 / banner 露出来），
+ * 滚动后头像、频道名和按钮会透到 header 上。统一铺页面底色，保证 header 盖住下面滚过的内容。
+ */
+ytd-masthead,
+ytd-masthead.shell {
+  background-color: var(--yt-spec-base-background, #fff) !important;
+}
+html[dark] ytd-masthead,
+html[dark] ytd-masthead.shell {
+  background-color: var(--yt-spec-base-background, #0f0f0f) !important;
+}
 /* 交通灯让位：交通灯宽度 + 16px（macOS 15 及以前 52 + 16 = 68px，与 docs 一致；macOS 26 起 60 + 16 = 76px） */
 html.ytdc-mac { --ytdc-tl-space: calc(var(--ytdc-tl-width, 52px) + 16px); }
 
@@ -183,7 +195,6 @@ html[dark] .ytdc-nav-btn { color: #f1f1f1; }
 .ytdc-nav-btn.ytdc-pressed { background: rgba(0, 0, 0, 0.1); }
 html[dark] .ytdc-nav-btn:hover:not(:disabled),
 html[dark] .ytdc-nav-btn.ytdc-pressed { background: rgba(255, 255, 255, 0.1); }
-.ytdc-nav-btn:focus-visible { box-shadow: 0 0 0 2px #065fd4; }
 .ytdc-nav-btn:disabled { opacity: 0.3; cursor: default; }
 .ytdc-nav-btn svg { width: 24px; height: 24px; pointer-events: none; }
 .ytdc-nav-btn.ytdc-loading svg { animation: ytdc-spin 0.9s linear infinite; }
@@ -264,7 +275,7 @@ html[dark] .ytdc-fixed-btn { background: #272727; color: #f1f1f1; }
 .ytdc-fixed-btn:hover { background: #f2f2f2; }
 html[dark] .ytdc-fixed-btn:hover { background: #3f3f3f; }
 .ytdc-fixed-btn:active { transform: scale(0.97); }
-.ytdc-fixed-btn:focus-visible { outline: 2px solid #065fd4; outline-offset: 2px; }
+.ytdc-fixed-btn:focus-visible { outline: none; }
 .ytdc-fixed-btn svg { width: 20px; height: 20px; flex: none; pointer-events: none; }
 /* 播放页按钮固定在回到顶部按钮上方（44px + 10px 间距），回到顶部隐藏时也不下移 */
 .ytdc-fixed-player { bottom: 54px; }
@@ -299,3 +310,40 @@ html[dark] .ytdc-fixed-btn:hover { background: #3f3f3f; }
 @media (prefers-reduced-motion: reduce) {
   .ytdc-playing i { animation: none; transform: scaleY(0.7); }
 }
+
+
+/* ===== Shorts：右上角"在播放页中打开"（7.14） ===== */
+#ytdc-shorts-open {
+  position: fixed;
+  top: calc(56px + var(--ytdc-masthead-pad) + 10px);
+  right: 24px;
+  z-index: 2147482000;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 18px;
+  background: #fff;
+  color: #0f0f0f;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  -webkit-app-region: no-drag;
+  outline: none;
+}
+#ytdc-shorts-open[hidden] { display: none; }
+#ytdc-shorts-open:hover { background: #f2f2f2; }
+#ytdc-shorts-open:active { transform: scale(0.98); }
+#ytdc-shorts-open svg { width: 16px; height: 16px; flex: none; }
+html[dark] #ytdc-shorts-open {
+  background: #272727;
+  color: #f1f1f1;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+html[dark] #ytdc-shorts-open:hover { background: #3f3f3f; }

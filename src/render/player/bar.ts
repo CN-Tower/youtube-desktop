@@ -1,5 +1,6 @@
 import type { HoverState, PlayerPageState } from '../../shared/ipc'
 import { h, iconButton } from '../shared/dom'
+import { t } from '../shared/i18n'
 import { ICONS } from '../shared/icons'
 import { jsb } from '../shared/jsb'
 import { SEL } from '../shared/selectors'
@@ -11,13 +12,13 @@ import { SEL } from '../shared/selectors'
  * 显示条件：鼠标在窗口内，并且 YouTube 控制栏可见（播放器没有 ytp-autohide）或鼠标在条上。
  */
 export function initBar() {
-  const home = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: '回到主界面 (A / B)', path: ICONS.home, size: 20 })
+  const home = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: t('backToMainShortcut'), path: ICONS.home, size: 20 })
   const title = h('div', { class: 'ytdc-mb-title' })
-  const pin = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: '固定', path: ICONS.pin, size: 20 })
-  const exit = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: '退出小窗 (S)', path: ICONS.expand, size: 20 })
-  const restore = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-float-only', title: '恢复', path: ICONS.expand, size: 20 })
-  const closeFloat = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-float-only', title: '关闭', path: ICONS.close, size: 20 })
-  const closeWin = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-win-only', title: '关闭', path: ICONS.close, size: 20 })
+  const pin = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: t('pin'), path: ICONS.pin, size: 20 })
+  const exit = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: t('exitMiniPlayerShortcut'), path: ICONS.expand, size: 20 })
+  const restore = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-float-only', title: t('restore'), path: ICONS.expand, size: 20 })
+  const closeFloat = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-float-only', title: t('close'), path: ICONS.close, size: 20 })
+  const closeWin = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-win-only', title: t('close'), path: ICONS.close, size: 20 })
   const bar = h('div', { id: 'ytdc-mini-bar' }, home, title, pin, exit, restore, closeFloat, closeWin)
 
   const bind = (el: HTMLElement, fn: () => void) => {
@@ -114,9 +115,9 @@ export function initBar() {
   document.body.append(bar)
 
   return {
-    setTitle(t: string) {
-      title.textContent = t
-      title.title = t
+    setTitle(text: string) {
+      title.textContent = text
+      title.title = text
     },
     setHover(h: HoverState) {
       if (mode !== 'mini') return
@@ -132,7 +133,7 @@ export function initBar() {
         observePlayer(document.querySelector('.ytdc-fill-player') ?? document.querySelector(SEL.player) ?? document.querySelector(SEL.shortsPlayer))
       }
       pin.classList.toggle('ytdc-pinned', s.pinned)
-      pin.title = s.pinned ? '取消固定' : '固定'
+      pin.title = t(s.pinned ? 'unpin' : 'pin')
       update()
     },
   }

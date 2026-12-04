@@ -2,8 +2,10 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
 import electronUpdater from 'electron-updater'
+import { translate } from '../shared/i18n'
 import type { UpdateStatus } from '../shared/ipc'
 import { log } from './log'
+import { settings } from './settings'
 
 const { autoUpdater } = electronUpdater
 
@@ -27,7 +29,10 @@ function updaterConfigured() {
 export function startUpdater(onStatus: (s: UpdateStatus) => void) {
   notify = onStatus
   if (!updaterConfigured()) {
-    status = { state: 'disabled', message: app.isPackaged ? '未配置更新源' : '开发模式不检查更新' }
+    status = {
+      state: 'disabled',
+      message: translate(settings().get().language, app.isPackaged ? 'updateNoSource' : 'updateDisabledDev'),
+    }
     return
   }
   autoUpdater.logger = log

@@ -8,7 +8,7 @@ import type { Settings, SettingsPatch, WindowMode } from './settings'
 export type Role = 'main' | 'player'
 export type Platform = 'darwin' | 'win32' | 'linux'
 /** 设置 modal 的分组 */
-export type SettingsTab = 'general' | 'window' | 'network' | 'about'
+export type SettingsTab = 'general' | 'window' | 'network' | 'shortcuts' | 'about'
 
 export interface WindowState {
   maximized: boolean
@@ -114,6 +114,7 @@ export interface InvokeChannels {
   'window-mode:set': { args: WindowMode; result: ModeSwitchResult }
   'app:check-update': { args: void; result: UpdateStatus }
   'app:install-update': { args: void; result: void }
+  'app:restart': { args: void; result: void }
   'app:info': { args: void; result: AppInfo }
   'app:open-external': { args: { url: string }; result: void }
 }
@@ -177,6 +178,7 @@ export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
   'window-mode:set': MAIN,
   'app:check-update': MAIN,
   'app:install-update': MAIN,
+  'app:restart': MAIN,
   'app:info': MAIN,
   'app:open-external': MAIN,
 }
@@ -187,3 +189,5 @@ export const ARG_PLATFORM = '--ytdc-platform='
 export const ARG_TL_WIDTH = '--ytdc-tl-width='
 /** 窗口创建时的主题，本地页面（启动页、网络错误提示页）按它取色 */
 export const ARG_THEME = '--ytdc-theme='
+/** preload 在页面加载时同步读取当前客户端语言（刷新即可切换语言） */
+export const LANGUAGE_CHANNEL = 'app:language'

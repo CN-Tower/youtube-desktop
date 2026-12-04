@@ -20,6 +20,7 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
     "jsx": "preserve",
     "noEmit": true,
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.web.tsbuildinfo"

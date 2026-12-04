@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { classify, withStartTime } from '../../src/shared/urls'
+import { classify, isShortsUrl, withStartTime } from '../../src/shared/urls'
 
 test.describe('classify (docs 7.8 URL 分类)', () => {
   const cases: [string, string, string?][] = [
@@ -25,6 +25,25 @@ test.describe('classify (docs 7.8 URL 分类)', () => {
       const r = classify(input)
       expect(r.kind).toBe(kind)
       if (url) expect(r.url).toBe(url)
+    })
+  }
+})
+
+test.describe('isShortsUrl (docs 7.14)', () => {
+  const cases: [string, boolean][] = [
+    ['https://www.youtube.com/shorts/abcdefghijk', true],
+    ['https://www.youtube.com/shorts/abcdefghijk/', true],
+    ['https://m.youtube.com/shorts/abcdefghijk?feature=share', true],
+    ['https://www.youtube.com/watch?v=jNQXAC9IVRw', false],
+    ['https://youtu.be/jNQXAC9IVRw', false],
+    ['https://www.youtube.com/shorts/', false],
+    ['https://www.youtube.com/shorts/abc', false],
+    ['https://www.youtube.com/results?search_query=shorts', false],
+    ['not a url', false],
+  ]
+  for (const [input, expected] of cases) {
+    test(`${expected ? 'shorts' : 'not shorts'}: ${input}`, () => {
+      expect(isShortsUrl(input)).toBe(expected)
     })
   }
 })
