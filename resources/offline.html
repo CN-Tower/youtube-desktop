@@ -36,15 +36,6 @@
         font-size: 14px;
         line-height: 22px;
       }
-      /* 无边框窗口：顶部 56px 作为拖拽区域，与 YouTube header 等高 */
-      .titlebar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 56px;
-        -webkit-app-region: drag;
-      }
       main {
         box-sizing: border-box;
         min-height: 100%;
@@ -117,8 +108,8 @@
     </style>
   </head>
   <body>
-    <div class="titlebar"></div>
-    <main>
+    <!-- 顶部 56px 的 header（拖拽区域、四个按钮、Windows 三键）由主窗口 preload 挂上。启动页（state=loading）只有 header -->
+    <main id="ytdc-card" hidden>
       <div class="card">
         <h1>无法连接到 YouTube</h1>
         <p id="ytdc-reason">网络连接失败。</p>
