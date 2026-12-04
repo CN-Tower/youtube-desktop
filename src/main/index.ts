@@ -7,8 +7,9 @@ import { onInvoke, onSend, push } from './ipc-router'
 import { initLog, log } from './log'
 import { buildMenu } from './menu'
 import { openExternal } from './nav-guard'
-import { applyProxy, effectiveProxy, setupSession, setupUserAgent } from './session'
+import { applyProxy, effectiveProxy, setupSession, setupUserAgent, youtubeSession } from './session'
 import { settings } from './settings'
+import { applyThemeCookie, initTheme, setCurrentTheme, themeBackground } from './theme'
 import { destroyTray, ensureTray } from './tray'
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
 import { createMainWindow, getMainWindow, type MainWindowHooks, loadInMain, mainContents, reloadMain, showMainWindow } from './windows/main-window'
@@ -107,8 +108,7 @@ function titlebarDoubleClick(win: BrowserWindow | null) {
 }
 
 function setThemeBackground(wc: WebContents, host: BrowserWindow | null, theme: 'dark' | 'light') {
-  const color = theme === 'dark' ? '#0f0f0f' : '#ffffff'
-  if (host && host.webContents === wc) host.setBackgroundColor(color)
+  if (host && host.webContents === wc) host.setBackgroundColor(themeBackground(theme))
 }
 
 function registerIpc() {
@@ -124,6 +124,11 @@ function registerIpc() {
     else closeMainWindowByUser()
   })
   onSend('window:titlebar-dblclick', (_p, { host }) => titlebarDoubleClick(host))
+  // B / Ctrl+Tab：两边页面都发同一个通道，按调用方角色决定切换到哪边
+  onSend('window:switch', (_p, { role }) => {
+    if (role === 'player') players.current.goMain()
+    else players.current.openPageFromMain()
+  })
 
   // ---- 主窗口导航 ----
   onSend('nav:back', (_p, { wc }) => wc.navigationHistory.canGoBack() && wc.navigationHistory.goBack())
@@ -151,7 +156,13 @@ function registerIpc() {
   onSend('player:exit-mini', () => players.current.exitMini())
   onSend('player:toggle-mini', () => players.current.toggleMini())
   onSend('player:close', () => void players.current.closePage())
+  onSend('player:open-page', () => players.current.openPageFromMain())
   onSend('player:restore', () => players.current.restore())
+  onSend('player:open-settings', () => {
+    players.current.goMain()
+    push(mainContents(), 'settings:open', { tab: 'window' })
+  })
+  onSend('player:float-exit-ready', () => players.current.floatExitReady())
   onSend('player:video-ratio', (ratio) => players.current.setVideoRatio(Number(ratio)))
   onSend('player:float-drag', (p) => {
     if (p && (p.phase === 'start' || p.phase === 'move' || p.phase === 'end')) players.current.floatDrag(p.phase)
@@ -159,8 +170,18 @@ function registerIpc() {
   onSend('player:bar-visible', (v) => players.current.setBarVisible(!!v))
 
   // ---- 其它 ----
-  onSend('app:theme', (theme, { wc, host }) => {
-    if (theme === 'dark' || theme === 'light') setThemeBackground(wc, host, theme)
+  onSend('app:theme', (theme, { wc, host, role }) => {
+    if (theme !== 'dark' && theme !== 'light') return
+    if (role === 'main') {
+      // 主窗口主题：记录、持久化，并更新窗口底色（播放页固定主题不受影响）
+      setCurrentTheme(theme)
+      setThemeBackground(wc, host, theme)
+      if (settings().get().playerTheme === 'follow') players.current.pushPlayerTheme()
+    } else {
+      // 播放页自己的主题：只更新播放页 / 播放视图的底色，不覆盖主窗口主题
+      setThemeBackground(wc, host, theme)
+      players.current.setTheme(theme)
+    }
   })
   onSend('app:log', (p, { role }) => {
     if (!p || typeof p.message !== 'string') return
@@ -220,12 +241,16 @@ app.on('web-contents-created', (_e, wc) => {
 app.whenReady().then(async () => {
   const s = settings().get()
   await setupSession(s.proxy)
+  // 窗口创建前恢复上次的主题：底色、本地启动页，并把主题写回 YouTube 的 PREF cookie（11.3）
+  if (initTheme()) await applyThemeCookie(youtubeSession())
 
   mainHooks = {
     proxyInfo: () => effectiveProxy(settings().get().proxy),
     openVideo: (url, reason) => void players.current.open(url, { reason }),
     onCloseRequest: onMainCloseRequest,
     onFocus: () => players?.current.onMainFocus(),
+    playerMainState: () => ({ opened: players?.current.state.opened ?? false }),
+    switchToPlayer: () => players?.current.openPageFromMain(),
   }
   createMainWindow(mainHooks)
 
@@ -234,6 +259,7 @@ app.whenReady().then(async () => {
 
   settings().onChange((next, prev) => {
     push(mainContents(), 'settings:changed', next)
+    if (next.playerTheme !== prev.playerTheme) players.current.pushPlayerTheme()
     if (JSON.stringify(next.proxy) !== JSON.stringify(prev.proxy)) {
       // 代理切换后重新加载主窗口和播放页（docs 11.1）
       void applyProxy(next.proxy).then(() => {

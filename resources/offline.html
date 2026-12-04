@@ -5,8 +5,10 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:" />
     <title>无法连接到 YouTube</title>
     <style>
+      /* 颜色跟随 html[dark]：preload 按记住的主题（electron-store）在首帧之前设置，
+         不再使用 prefers-color-scheme，避免应用主题与系统主题不一致时页面和窗口底色不同 */
       :root {
-        color-scheme: light dark;
+        color-scheme: light;
         --bg: #ffffff;
         --fg: #0f0f0f;
         --fg2: #606060;
@@ -15,16 +17,15 @@
         --accent-fg: #ffffff;
         --code-bg: rgba(0, 0, 0, 0.05);
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #0f0f0f;
-          --fg: #f1f1f1;
-          --fg2: #aaaaaa;
-          --line: rgba(255, 255, 255, 0.12);
-          --accent: #3ea6ff;
-          --accent-fg: #0f0f0f;
-          --code-bg: rgba(255, 255, 255, 0.08);
-        }
+      html[dark] {
+        color-scheme: dark;
+        --bg: #0f0f0f;
+        --fg: #f1f1f1;
+        --fg2: #aaaaaa;
+        --line: rgba(255, 255, 255, 0.12);
+        --accent: #3ea6ff;
+        --accent-fg: #0f0f0f;
+        --code-bg: rgba(255, 255, 255, 0.08);
       }
       html,
       body {

@@ -1,10 +1,8 @@
-import { webFrame } from 'electron'
 import type { PlayerPageState } from '../../shared/ipc'
 import { isYouTubeHost } from '../../shared/urls'
-import { htmlClass, isEditable, onReady } from '../shared/dom'
-import { logToMain, on, send } from '../shared/ipc'
+import { htmlClass, isEditable, onReady, whenRoot } from '../shared/dom'
+import { jsb, logToMain } from '../shared/jsb'
 import { installNavHook, randomToken } from '../shared/main-world-hook'
-import { HAS_WINDOW_CONTROLS, IS_MAC_UI, PLATFORM_CSS } from '../shared/platform'
 import { SEL } from '../shared/selectors'
 import { watchTheme } from '../shared/theme'
 import controlsCss from '../shared/css/controls.css?inline'
@@ -15,17 +13,37 @@ import { initNavSplit } from './nav-split'
 import { watchTitle } from './title'
 
 /**
- * 播放页 preload（docs 8）。about:blank（关闭后的播放页）和非 YouTube 页面不注入。
+ * 播放页（docs 8）。由 src/preload/player.ts 在 jsb 安装后调用。
+ * about:blank（关闭后的播放页）和非 YouTube 页面不注入。
  */
-if (isYouTubeHost(location.hostname)) {
+export function startPlayerPage() {
+  if (!isYouTubeHost(location.hostname)) return
+  const platform = jsb.platform
   const token = randomToken()
   installNavHook(token, 'player')
 
+  // 播放页主题：设置里可以固定浅色 / 深色，或跟随主窗口。收到主题后强制 html[dark]，
+  // YouTube 在页内跳转时重新设置也再改回来（docs 8.10）
+  let forcedTheme: 'dark' | 'light' | null = platform.playerTheme
+  const applyForcedTheme = () => {
+    if (!forcedTheme || !document.documentElement) return
+    document.documentElement.toggleAttribute('dark', forcedTheme === 'dark')
+  }
+  jsb.on('player:theme', (theme) => {
+    forcedTheme = theme
+    applyForcedTheme()
+  })
+  whenRoot(() => {
+    applyForcedTheme()
+    new MutationObserver(applyForcedTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['dark'] })
+  })
+  document.addEventListener('yt-navigate-finish', applyForcedTheme)
+
   // 顶层 insertCSS：masthead 第一次出现时就已经是 display: none，不会闪（docs 3 第 4 条）
-  webFrame.insertCSS(playerCss)
-  webFrame.insertCSS(PLATFORM_CSS)
-  if (HAS_WINDOW_CONTROLS) webFrame.insertCSS(controlsCss)
-  htmlClass(IS_MAC_UI ? 'ytdc-mac' : 'ytdc-win', true)
+  jsb.insertCSS(playerCss)
+  jsb.insertCSS(platform.css)
+  if (platform.hasWindowControls) jsb.insertCSS(controlsCss)
+  htmlClass(platform.isMacUi ? 'ytdc-mac' : 'ytdc-win', true)
 
   let state: PlayerPageState = { embedded: false, pinned: false, mini: false, float: false, startPaused: false }
   let header: ReturnType<typeof initPlayerHeader> | null = null
@@ -54,15 +72,34 @@ if (isYouTubeHost(location.hostname)) {
     if (player) player.classList.add('ytdc-fill-player')
     filled = player
     window.dispatchEvent(new Event('resize'))
+    // 小窗 / 悬浮窗里 YouTube 的布局可能有残留滚动（Shorts 容器更宽），会把铺满的播放器顶偏
+    if (fill) {
+      const reset = () => {
+        window.scrollTo(0, 0)
+        const scroller = document.querySelector<HTMLElement>('#shorts-container')
+        if (scroller) scroller.scrollLeft = 0
+      }
+      reset()
+      requestAnimationFrame(reset)
+    }
   }
 
   const applyState = (next: PlayerPageState) => {
+    const floatExited = state.float && !next.float
     const layoutChanged = next.mini !== state.mini || next.float !== state.float
     state = next
     htmlClass('ytdc-embedded', state.embedded)
     header?.setState(state)
     bar?.setState(state)
     if (layoutChanged) applyLayout()
+    if (floatExited) {
+      // 悬浮窗恢复铺满：主进程先隐藏页面内容再放大视图。等完整布局渲染两帧（再加一点余量）后
+      // 通知主进程显示，避免放大后在左上角闪出悬浮窗的旧画面（docs 9.7 第 4 条）
+      const ready = () => jsb.send('player:float-exit-ready')
+      if (document.visibilityState === 'visible') {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ready, 120)))
+      } else ready()
+    }
     if (state.startPaused && !startPausedConsumed) {
       startPausedConsumed = true
       armStartPaused()
@@ -96,9 +133,9 @@ if (isYouTubeHost(location.hostname)) {
     if (v && !v.paused) v.pause()
   }
 
-  on('player:state', applyState)
-  on('player:hover', (h) => bar?.setHover(h))
-  on('window:state', (s) => htmlClass('ytdc-fullscreen', s.fullscreen))
+  jsb.on('player:state', applyState)
+  jsb.on('player:hover', (h) => bar?.setHover(h))
+  jsb.on('window:state', (s) => htmlClass('ytdc-fullscreen', s.fullscreen))
 
   // 播放器全屏走 HTML Fullscreen API：隐藏客户端 header
   document.addEventListener('fullscreenchange', () => htmlClass('ytdc-html-fullscreen', !!document.fullscreenElement))
@@ -109,21 +146,22 @@ if (isYouTubeHost(location.hostname)) {
     (e) => {
       const v = e.target
       if (!(v instanceof HTMLVideoElement) || v !== mainVideo()) return
-      if (v.videoWidth > 0 && v.videoHeight > 0) send('player:video-ratio', v.videoWidth / v.videoHeight)
+      if (v.videoWidth > 0 && v.videoHeight > 0) jsb.send('player:video-ratio', v.videoWidth / v.videoHeight)
     },
     true,
   )
 
-  // 快捷键（docs 8.9）：A 回到主界面，S 小窗，Esc 退出小窗，i 拦截（YouTube 页内小窗与客户端小窗冲突）
+  // 快捷键（docs 8.9、7.11）：A / B 回到主界面，S 小窗，Esc 退出小窗，
+  // i 拦截（YouTube 页内小窗与客户端小窗冲突）；Ctrl+Tab 由主进程的 before-input-event 处理
   window.addEventListener(
     'keydown',
     (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isEditable(e.target)) return
       const k = e.key
       let handled = true
-      if (k === 'a' || k === 'A') send('player:go-main')
-      else if (k === 's' || k === 'S') send('player:toggle-mini')
-      else if (k === 'Escape' && state.mini && !document.fullscreenElement) send('player:exit-mini')
+      if (k === 'a' || k === 'A' || k === 'b' || k === 'B') jsb.send('player:go-main')
+      else if (k === 's' || k === 'S') jsb.send('player:toggle-mini')
+      else if (k === 'Escape' && state.mini && !document.fullscreenElement) jsb.send('player:exit-mini')
       else if (k === 'i' || k === 'I') {
         /* 拦截 */
       } else handled = false

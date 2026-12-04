@@ -1,7 +1,7 @@
 import { createApp, ref, type App as VueApp } from 'vue'
-import { htmlClass } from '../../shared/dom'
-import { PLATFORM } from '../../shared/platform'
-import { currentTheme, watchTheme } from '../../shared/theme'
+import { htmlClass } from '../shared/dom'
+import { jsb } from '../shared/jsb'
+import { currentTheme, watchTheme } from '../shared/theme'
 import css from './settings.css?inline'
 import App from './App.vue'
 import { MODAL_API, type SettingsTab } from './api'
@@ -19,7 +19,12 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([di
  * 设置 modal（docs 7.7）：document.body 下的挂载点 + closed Shadow DOM，页面脚本拿不到内部节点。
  * 样式以 ?inline 导入后放进 adoptedStyleSheets。首次打开时才挂载 Vue 应用。
  */
-export function createSettingsModal(opts: { onOpenChange(open: boolean): void; returnFocus(): HTMLElement | null }): SettingsModal {
+export function createSettingsModal(opts: {
+  onOpenChange(open: boolean): void
+  returnFocus(): HTMLElement | null
+  /** B：切到播放页（docs 7.11）；modal 打开时由它处理后，主页面不再收到按键 */
+  onSwitchWindow(): void
+}): SettingsModal {
   let host: HTMLDivElement | null = null
   let root: ShadowRoot | null = null
   let app: VueApp | null = null
@@ -45,12 +50,35 @@ export function createSettingsModal(opts: { onOpenChange(open: boolean): void; r
 
   const focusables = () => (root ? Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)) : [])
 
-  // 打开期间拦截键盘事件：不让 YouTube 快捷键（/ 聚焦搜索、k 暂停等）响应；Esc 关闭；Tab 限制在 modal 内
+  /** 焦点是否在文本输入位置（closed shadow root 里要用 root.activeElement 判断） */
+  const NON_TEXT_INPUTS = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'])
+  const isTextEditing = () => {
+    const el = root?.activeElement as HTMLElement | null
+    if (!el) return false
+    if (el.isContentEditable) return true
+    if (el.tagName === 'TEXTAREA') return true
+    if (el instanceof HTMLInputElement) return !NON_TEXT_INPUTS.has(el.type)
+    return false
+  }
+
+  // 打开期间拦截键盘事件：不让 YouTube 快捷键（/ 聚焦搜索、k 暂停等）响应；Esc 关闭；Tab 限制在 modal 内；
+  // B 在非文本输入位置仍然切换窗口
   const onKey = (e: KeyboardEvent) => {
     if (!opened) return
     if (e.type === 'keydown' && e.key === 'Escape') {
       e.preventDefault()
       close()
+    } else if (
+      e.type === 'keydown' &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !e.shiftKey &&
+      (e.key === 'b' || e.key === 'B') &&
+      !isTextEditing()
+    ) {
+      e.preventDefault()
+      opts.onSwitchWindow()
     } else if (e.type === 'keydown' && e.key === 'Tab') {
       const list = focusables()
       if (list.length) {
@@ -75,7 +103,7 @@ export function createSettingsModal(opts: { onOpenChange(open: boolean): void; r
       mountPoint.className = 'ytdc-root'
       root.append(mountPoint)
       app = createApp(App)
-      app.provide(MODAL_API, { close, platform: PLATFORM, requestedTab })
+      app.provide(MODAL_API, { close, platform: jsb.platform.name, requestedTab })
       app.mount(mountPoint)
     }
     host!.setAttribute('data-theme', currentTheme())

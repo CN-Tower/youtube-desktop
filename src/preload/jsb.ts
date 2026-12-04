@@ -1,0 +1,85 @@
+import { contextBridge, ipcRenderer, webFrame } from 'electron'
+import {
+  ARG_PLATFORM,
+  ARG_PLAYER_THEME,
+  ARG_THEME,
+  ARG_TL_WIDTH,
+  type InvokeChannel,
+  type InvokeChannels,
+  type Platform,
+  type PushChannel,
+  type PushChannels,
+  type Role,
+  type SendChannel,
+  type SendChannels,
+} from '../shared/ipc'
+import type { Jsb, JsbPlatform, MainWorldScript } from '../render/shared/jsb'
+
+/** 平台参数由主进程通过 additionalArguments 传入（开发时可在 mac 上预览 Windows 布局） */
+function readPlatform(): JsbPlatform {
+  const arg = process.argv.find((a) => a.startsWith(ARG_PLATFORM))
+  const v = arg?.slice(ARG_PLATFORM.length)
+  const name: Platform = v === 'darwin' || v === 'win32' || v === 'linux' ? v : process.platform === 'darwin' ? 'darwin' : process.platform === 'win32' ? 'win32' : 'linux'
+  const tl = Number(process.argv.find((a) => a.startsWith(ARG_TL_WIDTH))?.slice(ARG_TL_WIDTH.length))
+  const trafficLightWidth = Number.isFinite(tl) && tl > 0 && tl < 200 ? tl : 52
+  const themeArg = process.argv.find((a) => a.startsWith(ARG_THEME))?.slice(ARG_THEME.length)
+  const prefersDark = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
+  const theme = themeArg === 'dark' || themeArg === 'light' ? themeArg : prefersDark ? 'dark' : 'light'
+  const playerThemeArg = process.argv.find((a) => a.startsWith(ARG_PLAYER_THEME))?.slice(ARG_PLAYER_THEME.length)
+  const playerTheme = playerThemeArg === 'dark' || playerThemeArg === 'light' ? playerThemeArg : null
+  return {
+    name,
+    isMacUi: name === 'darwin',
+    hasWindowControls: name !== 'darwin',
+    trafficLightWidth,
+    theme,
+    playerTheme,
+    css: `html.ytdc-mac { --ytdc-tl-width: ${trafficLightWidth}px; }`,
+  }
+}
+
+/**
+ * preload 的全部职责：创建 IPC jsb 对象，交给 src/render 的页面代码使用。
+ * 页面上的改动、YouTube 适配和设置 UI 都在 render 目录，不放在 preload。
+ */
+export function createJsb(role: Role): Jsb {
+  function send<C extends SendChannel>(channel: C, ...payload: SendChannels[C] extends void ? [] : [SendChannels[C]]) {
+    ipcRenderer.send(channel, ...payload)
+  }
+
+  function invoke<C extends InvokeChannel>(
+    channel: C,
+    ...args: InvokeChannels[C]['args'] extends void ? [] : [InvokeChannels[C]['args']]
+  ): Promise<InvokeChannels[C]['result']> {
+    return ipcRenderer.invoke(channel, ...args)
+  }
+
+  function on<C extends PushChannel>(channel: C, fn: (payload: PushChannels[C]) => void) {
+    const listener = (_e: unknown, payload: PushChannels[C]) => {
+      try {
+        fn(payload)
+      } catch (e) {
+        ipcRenderer.send('app:log', { level: 'error', message: `${channel} handler failed: ${(e as Error)?.message}` })
+      }
+    }
+    ipcRenderer.on(channel, listener)
+    return () => ipcRenderer.off(channel, listener)
+  }
+
+  return {
+    role,
+    platform: readPlatform(),
+    send,
+    invoke,
+    on,
+    log(level, message) {
+      ipcRenderer.send('app:log', { level, message })
+    },
+    insertCSS(css) {
+      webFrame.insertCSS(css)
+    },
+    executeInMainWorld(script: MainWorldScript) {
+      return contextBridge.executeInMainWorld(script)
+    },
+  }
+}

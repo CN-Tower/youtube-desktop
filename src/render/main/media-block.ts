@@ -1,5 +1,5 @@
 import { classify } from '../../shared/urls'
-import { send } from '../shared/ipc'
+import { jsb } from '../shared/jsb'
 import { SEL } from '../shared/selectors'
 
 /**
@@ -27,7 +27,7 @@ export function initMediaBlock() {
       if (!c || c.kind !== 'video') return
       e.preventDefault()
       e.stopPropagation()
-      send('video:open', { url: c.url })
+      jsb.send('video:open', { url: c.url })
     },
     true,
   )

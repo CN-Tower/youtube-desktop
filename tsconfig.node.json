@@ -28,5 +28,6 @@
     "scripts/**/*.ts",
     "tests/**/*.ts",
     "playwright.config.ts"
-  ]
+  ],
+  "exclude": ["src/preload/**"]
 }

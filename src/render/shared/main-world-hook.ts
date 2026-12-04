@@ -1,5 +1,5 @@
-import { contextBridge } from 'electron'
 import type { Role } from '../../shared/ipc'
+import { jsb } from './jsb'
 
 export interface HookMessage {
   __ytdc: string
@@ -14,7 +14,7 @@ export interface HookMessage {
  * 必须在 YouTube 脚本执行前安装，所以在 preload 顶层调用。
  */
 export function installNavHook(token: string, role: Role) {
-  contextBridge.executeInMainWorld({
+  jsb.executeInMainWorld({
     // func 会被序列化后在主世界执行，不能引用外部变量，参数通过 args 传入
     func: (token: string, role: string) => {
       document.addEventListener(

@@ -1,8 +1,18 @@
 /* ===== 隐藏 YouTube header（docs 8.2）===== */
 #masthead-container,
 ytd-miniplayer,
-.ytp-miniplayer-button {
+.ytp-miniplayer-button,
+/* Shorts 页左侧的迷你导航栏，播放页只做播放，不显示 */
+ytd-mini-guide-renderer {
   display: none !important;
+}
+
+/*
+ * Shorts 加载骨架（#player.skeleton.shorts）给左侧导航留了 120px 内边距，骨架里的播放器因此偏右。
+ * 播放页不显示左侧导航，去掉内边距，让加载中的播放器在窗口内居中。
+ */
+#player.skeleton.shorts {
+  padding-left: 0 !important;
 }
 
 /* 给客户端 header 让出 48px。变量设在 ytd-watch-flexy 自身，必须写在这个元素上 */
@@ -16,9 +26,10 @@ html:not(.ytdc-html-fullscreen) ytd-page-manager#page-manager {
 
 /* ===== 播放页 header（docs 8.3）===== */
 #ytdc-player-header {
-  --ytdc-bg: #ffffff;
+  /* 比页面底色略深一点，和播放内容区分开 */
+  --ytdc-bg: #f8f8f8;
   --ytdc-fg: #0f0f0f;
-  --ytdc-line: rgba(0, 0, 0, 0.1);
+  --ytdc-line: rgba(0, 0, 0, 0.06);
   --ytdc-hover: rgba(0, 0, 0, 0.05);
   --ytdc-wc-height: 48px;
   position: fixed;
@@ -40,9 +51,9 @@ html:not(.ytdc-html-fullscreen) ytd-page-manager#page-manager {
   -webkit-app-region: drag;
 }
 html[dark] #ytdc-player-header {
-  --ytdc-bg: #0f0f0f;
+  --ytdc-bg: #1a1a1a;
   --ytdc-fg: #f1f1f1;
-  --ytdc-line: rgba(255, 255, 255, 0.1);
+  --ytdc-line: rgba(255, 255, 255, 0.06);
   --ytdc-hover: rgba(255, 255, 255, 0.1);
 }
 /* 交通灯 x: 12 + 交通灯宽度 + 8px 间距（macOS 15 及以前 72px，macOS 26 起 80px） */
@@ -139,6 +150,30 @@ html.ytdc-mini ytd-app,
 html.ytdc-float ytd-app {
   visibility: hidden !important; /* 不用 display: none，避免播放器被卸载 */
 }
+/*
+ * Shorts 页在小窗 / 悬浮窗里：header 已隐藏，但布局仍带 48px 上边距；短片容器固定 315px 宽，
+ * 在更窄的小窗里会产生横向滚动，铺满的播放器跟着偏移、不居中。把容器拉满视口。
+ */
+html.ytdc-mini ytd-page-manager#page-manager,
+html.ytdc-float ytd-page-manager#page-manager {
+  margin-top: 0 !important;
+}
+html.ytdc-mini ytd-shorts,
+html.ytdc-float ytd-shorts {
+  width: 100vw !important;
+  min-width: 0 !important;
+  margin-top: 0 !important;
+}
+/* 短片卡片默认 315px 宽，比小窗更宽，容器会出现横向滚动，铺满的播放器跟着偏移 */
+html.ytdc-mini #shorts-container,
+html.ytdc-float #shorts-container {
+  overflow: clip !important; /* 不建立滚动容器，scrollLeft 无法偏移内容 */
+}
+/* Shorts 的每屏卡片带 contain: size layout，会让铺满的播放器以卡片为定位基准而偏移 */
+html.ytdc-mini .reel-video-in-sequence-new,
+html.ytdc-float .reel-video-in-sequence-new {
+  contain: none !important;
+}
 html.ytdc-mini #ytdc-player-header,
 html.ytdc-float #ytdc-player-header {
   display: none !important;
@@ -160,6 +195,14 @@ html.ytdc-mini .ytdc-fill-player video,
 html.ytdc-float .ytdc-fill-player video {
   visibility: visible !important;
 }
+
+/* 悬浮窗恢复铺满的过渡（docs 9.7 第 4 条）：隐藏全部内容、背景透明。
+   视图放大后、页面按新尺寸渲染出第一帧之前，窗口显示的是透明画面，不会在左上角闪出悬浮窗的旧画面 */
+html.ytdc-float-exiting,
+html.ytdc-float-exiting body {
+  background: transparent !important;
+}
+html.ytdc-float-exiting body { opacity: 0 !important; }
 
 /* 悬浮条（小窗、悬浮窗） */
 #ytdc-mini-bar {

@@ -8,6 +8,7 @@ import { push, pushWindowState, registerContents } from '../ipc-router'
 import { log } from '../log'
 import { attachNavGuard } from '../nav-guard'
 import { getStore } from '../store'
+import { effectivePlayerTheme, themeBackground } from '../theme'
 import { getMainWindow, loadInMain, mainContents, showMainWindow } from './main-window'
 import { initTrafficLight, MAIN_TRAFFIC_LIGHT, PLAYER_TRAFFIC_LIGHT, setTrafficLight, setTrafficLightVisible } from './traffic-light'
 import {
@@ -43,6 +44,8 @@ export interface HostCallbacks {
 }
 
 const FLOAT = { width: 368, height: 207, margin: 24, minTop: 64 }
+/** 主界面右下角悬浮按钮的宽度和间距：悬浮窗默认位置让出这一块，不盖住按钮（docs 9.4） */
+const FLOAT_BUTTON = { width: 44, gap: 12 }
 const BAR_HEIGHT = 48
 
 function sameVideo(a: string, b: string) {
@@ -68,6 +71,14 @@ function waitEvent(win: BrowserWindow, evt: 'leave-full-screen', timeout = 1500)
   })
 }
 
+/** 在页面主世界执行脚本，带超时（页面不可见等情况下 rAF 不会执行） */
+function runScript(wc: WebContents, script: string, timeout: number) {
+  return Promise.race([
+    wc.executeJavaScript(script, true).catch(() => undefined),
+    new Promise<void>((resolve) => setTimeout(resolve, timeout)),
+  ]).then(() => undefined)
+}
+
 /**
  * 播放页承载（docs 5.1 PlayerHost）：对外提供 open、goMain、togglePin、enterMini、exitMini、close，
  * 多窗口用独立播放窗口，单窗口用主窗口上的 WebContentsView。
@@ -86,6 +97,8 @@ export abstract class PlayerHost {
   private preMini: { maximized: boolean; pinned: boolean } | null = null
   private cursorTimer: NodeJS.Timeout | null = null
   private lastHover = ''
+  /** 上一次发给主页面的悬浮按钮状态，避免重复推送 */
+  private lastMainState = ''
 
   constructor(protected readonly cb: HostCallbacks) {}
 
@@ -106,6 +119,19 @@ export abstract class PlayerHost {
   restore(): void {}
   floatDrag(_phase: FloatDragPhase): void {}
   onMainFocus(): void {}
+  /** 主界面"打开播放页"按钮：多窗口把播放窗口显示到前面，单窗口把悬浮窗恢复铺满 */
+  openPageFromMain(): void {}
+  /** 单窗口悬浮窗恢复铺满：页面已完成完整布局的渲染（docs 9.7 第 4 条） */
+  floatExitReady(): void {}
+  /** 主题变化：单窗口更新播放视图底色，避免浅色主题下页面加载前是黑屏 */
+  setTheme(_theme: 'dark' | 'light'): void {}
+
+  /** 推送播放页当前应有的主题（打开、设置变化、跟随主窗口变化） */
+  pushPlayerTheme() {
+    const theme = effectivePlayerTheme()
+    push(this.contents(), 'player:theme', theme)
+    this.setTheme(theme)
+  }
 
   pageState(): PlayerPageState {
     const s = this.state
@@ -114,6 +140,18 @@ export abstract class PlayerHost {
 
   pushState() {
     push(this.contents(), 'player:state', this.pageState())
+    this.syncMainState()
+  }
+
+  /**
+   * 主界面的悬浮按钮（docs 7.10）：播放页打开 / 关闭时推送。
+   * 主页面重新加载后由 main-window.ts 在 dom-ready 时补发一次。
+   */
+  protected syncMainState() {
+    const key = String(this.state.opened)
+    if (key === this.lastMainState) return
+    this.lastMainState = key
+    push(mainContents(), 'player:main-state', { opened: this.state.opened })
   }
 
   /** 播放页 webContents 的公共初始化：角色登记、导航守卫、状态推送、兜底分流 */
@@ -124,9 +162,17 @@ export abstract class PlayerHost {
       openInMain: (url) => loadInMain(url),
       openLogin: (url) => openLoginWindow(url),
     })
+    // Ctrl+Tab：Chromium 把它当作浏览器级快捷键，页面收不到，在主进程处理（docs 7.11）
+    wc.on('before-input-event', (e, input) => {
+      if (input.type === 'keyDown' && input.key === 'Tab' && input.control && !input.alt && !input.meta && !input.shift) {
+        e.preventDefault()
+        this.goMain()
+      }
+    })
     wc.on('dom-ready', () => {
       if (wc.getURL() === 'about:blank') return
       this.pushState()
+      this.pushPlayerTheme()
       const host = this.hostWindow()
       if (host) pushWindowState(host)
       // startPaused 只对窗口模式切换后的第一次加载有效
@@ -268,6 +314,7 @@ export abstract class PlayerHost {
     this.stopCursorWatch()
     Object.assign(this.state, { opened: false, shown: false, pinned: false, mini: false, float: false, startPaused: false })
     this.preMini = null
+    this.syncMainState()
   }
 
   /** 窗口模式切换第 3 步：读取恢复信息（在播放页主世界执行，超时 1s，失败时只恢复地址） */
@@ -324,7 +371,7 @@ export class MultiWindowHost extends PlayerHost {
       show: false,
       titleBarStyle: 'hidden',
       ...(IS_MAC ? { trafficLightPosition: PLAYER_TRAFFIC_LIGHT } : {}),
-      backgroundColor: '#0f0f0f',
+      backgroundColor: themeBackground(effectivePlayerTheme()),
       webPreferences: webPreferences('player'),
     })
     this.win = win
@@ -375,6 +422,16 @@ export class MultiWindowHost extends PlayerHost {
     showMainWindow()
   }
 
+  openPageFromMain() {
+    const win = this.hostWindow()
+    if (win && this.state.opened) presentWindow(win)
+  }
+
+  /** 播放页主题变化：多窗口更新播放窗口底色 */
+  setTheme(theme: 'dark' | 'light') {
+    this.hostWindow()?.setBackgroundColor(themeBackground(theme))
+  }
+
   async closePage() {
     const win = this.hostWindow()
     if (!win || !this.state.opened) {
@@ -393,6 +450,7 @@ export class MultiWindowHost extends PlayerHost {
     void win.webContents.loadURL('about:blank') // 停止播放、释放页面内存
     this.state.opened = false
     this.state.shown = false
+    this.syncMainState()
     log.info('[player] closed (multi)')
   }
 
@@ -423,10 +481,15 @@ export class MultiWindowHost extends PlayerHost {
 export class SingleWindowHost extends PlayerHost {
   readonly mode = 'single' as const
   private view: WebContentsView | null = null
-  /** 悬浮窗位置按到内容区右、下边缘的距离记录，只保存在内存（docs 9.4） */
-  private floatPos = { right: FLOAT.margin, bottom: FLOAT.margin }
+  /** 悬浮窗位置按到内容区右、下边缘的距离记录，只保存在内存；默认在按钮左侧（docs 9.4） */
+  private floatPos = { right: FLOAT.margin + FLOAT_BUTTON.width + FLOAT_BUTTON.gap, bottom: FLOAT.margin }
   private drag: { cursor: Electron.Point; bounds: Rectangle } | null = null
   private detach: (() => void) | null = null
+  /** 悬浮窗恢复铺满的过渡序号：状态变化时递增，作废进行中的过渡 */
+  private floatExitSeq = 0
+  private floatExitWaiter: (() => void) | null = null
+  /** 过渡期间视图背景是透明的，主题变化不能覆盖 */
+  private floatExitPending = false
 
   constructor(cb: HostCallbacks) {
     super(cb)
@@ -462,7 +525,7 @@ export class SingleWindowHost extends PlayerHost {
   private ensureView(): WebContentsView {
     if (this.view && !this.view.webContents.isDestroyed()) return this.view
     const view = new WebContentsView({ webPreferences: webPreferences('player') })
-    view.setBackgroundColor('#0f0f0f')
+    view.setBackgroundColor(themeBackground(effectivePlayerTheme()))
     this.view = view
     this.setupContents(view.webContents)
     return view
@@ -499,8 +562,12 @@ export class SingleWindowHost extends PlayerHost {
       return
     }
     this.coverMain(true) // 先通知主页面清掉拖拽区域，再挂载视图
-    if (this.state.float) this.state.float = false
-    else main.contentView.addChildView(view)
+    if (this.state.float) {
+      // 悬浮窗恢复铺满需要先隐藏内容再放大，异步完成（docs 9.7 第 4 条）
+      void this.showFromFloat(main, view)
+      return
+    }
+    main.contentView.addChildView(view)
     view.setBorderRadius(0)
     this.state.shown = true
     this.layout()
@@ -509,13 +576,96 @@ export class SingleWindowHost extends PlayerHost {
     view.webContents.focus()
   }
 
+  /**
+   * 悬浮窗 → 铺满（docs 9.7 第 4 条）：视图放大后、页面按新尺寸出第一帧之前，显示的仍是悬浮窗的旧画面，
+   * 放大后会闪在左上角。先把页面内容隐藏为透明（视图背景也设为透明），等悬浮窗尺寸的画面变空白后再放大；
+   * 页面按完整布局渲染后发 `player:float-exit-ready`，再恢复显示。
+   */
+  private async showFromFloat(main: BrowserWindow, view: WebContentsView) {
+    const seq = ++this.floatExitSeq
+    const wc = view.webContents
+    this.floatExitPending = true
+    try {
+      view.setBackgroundColor('#00000000')
+      await runScript(
+        wc,
+        `(async () => {
+          document.documentElement.classList.add('ytdc-float-exiting')
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          return true
+        })()`,
+        300,
+      )
+      if (seq !== this.floatExitSeq || !this.state.float || wc.isDestroyed()) return
+      this.state.float = false
+      this.state.shown = true
+      view.setBorderRadius(0)
+      this.layout()
+      setTrafficLight(main, PLAYER_TRAFFIC_LIGHT)
+      this.pushState()
+      await this.waitFloatExitReady(500)
+      if (seq !== this.floatExitSeq || wc.isDestroyed()) return
+      view.setBackgroundColor(themeBackground(effectivePlayerTheme()))
+      await runScript(wc, `document.documentElement.classList.remove('ytdc-float-exiting')`, 300)
+      if (!wc.isDestroyed()) wc.focus()
+    } finally {
+      if (seq === this.floatExitSeq) this.floatExitPending = false
+    }
+  }
+
+  /** 页面完成完整布局渲染的通知（docs 9.7 第 4 条） */
+  floatExitReady() {
+    const waiter = this.floatExitWaiter
+    this.floatExitWaiter = null
+    waiter?.()
+  }
+
+  /** 等待页面的完整布局渲染通知，超时兜底 */
+  private waitFloatExitReady(timeout: number) {
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        this.floatExitWaiter = null
+        resolve()
+      }, timeout)
+      this.floatExitWaiter = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+    })
+  }
+
+  /** 打断悬浮窗恢复铺满的过渡（回到悬浮窗、关闭、销毁） */
+  private cancelFloatExit() {
+    this.floatExitSeq++
+    this.floatExitPending = false
+    const waiter = this.floatExitWaiter
+    this.floatExitWaiter = null
+    waiter?.()
+    const wc = this.contents()
+    if (wc) void wc.executeJavaScript(`document.documentElement.classList.remove('ytdc-float-exiting')`).catch(() => {})
+    this.view?.setBackgroundColor(themeBackground(effectivePlayerTheme()))
+  }
+
+  /** 主题变化：更新播放视图底色（过渡中保持透明） */
+  setTheme(theme: 'dark' | 'light') {
+    if (this.floatExitPending) return
+    this.view?.setBackgroundColor(themeBackground(theme))
+  }
+
   restore() {
     if (this.state.float) this.show()
+  }
+
+  openPageFromMain() {
+    if (!this.state.opened) return
+    if (this.state.float) this.show()
+    else this.view?.webContents.focus()
   }
 
   goMain() {
     const main = getMainWindow()
     if (!main || !this.state.shown) return
+    this.cancelFloatExit()
     log.info('[player] go main (single → float)')
     if (this.state.mini) this.exitMini() // 单窗口下小窗是主窗口本身，先恢复
     if (this.state.pinned) this.setPinned(false, true)
@@ -551,6 +701,7 @@ export class SingleWindowHost extends PlayerHost {
     const main = getMainWindow()
     const view = this.view
     if (!main || !view || !this.state.opened) return
+    this.cancelFloatExit()
     if (this.state.mini) this.exitMini()
     if (this.state.pinned) this.setPinned(false, true)
     main.contentView.removeChildView(view)
@@ -559,6 +710,7 @@ export class SingleWindowHost extends PlayerHost {
     this.coverMain(false)
     setTrafficLight(main, MAIN_TRAFFIC_LIGHT)
     main.webContents.focus()
+    this.syncMainState()
     log.info('[player] closed (single)')
   }
 
@@ -628,6 +780,7 @@ export class SingleWindowHost extends PlayerHost {
   async destroy() {
     const main = getMainWindow()
     const view = this.view
+    this.cancelFloatExit()
     if (this.state.mini) this.exitMini()
     if (this.state.pinned) this.setPinned(false, true)
     if (main && view) {
@@ -670,6 +823,22 @@ export class PlayerManager {
 
   get isSwitching() {
     return this.switching
+  }
+
+  openPageFromMain() {
+    this.host.openPageFromMain()
+  }
+
+  floatExitReady() {
+    this.host.floatExitReady()
+  }
+
+  setTheme(theme: 'dark' | 'light') {
+    this.host.setTheme(theme)
+  }
+
+  pushPlayerTheme() {
+    this.host.pushPlayerTheme()
   }
 
   onSwitching(fn: (switching: boolean) => void) {
