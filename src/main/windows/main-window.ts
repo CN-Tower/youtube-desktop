@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { BrowserWindow, type WebContents } from 'electron'
 import type { NavState, PlayerMainState } from '../../shared/ipc'
-import { classify, isYouTubePageUrl as isYouTubeUrl, YOUTUBE_HOME } from '../../shared/urls'
+import { classify, isShortsUrl, isYouTubePageUrl as isYouTubeUrl, YOUTUBE_HOME } from '../../shared/urls'
 import { INACTIVE, IS_MAC, IS_WIN, UI_MAC, presentWindow } from '../env'
 import { allowLocalPage, pushWindowState, registerContents, push } from '../ipc-router'
 import { log } from '../log'
@@ -128,7 +128,8 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
   wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
     if (!isMainFrame) return
     const c = classify(url)
-    if (c.kind === 'video') {
+    wc.setAudioMuted(INACTIVE || !isShortsUrl(c.url))
+    if (c.kind === 'video' && !isShortsUrl(c.url)) {
       log.warn('[nav] fallback did-navigate-in-page hit (main → video)')
       hooks.openVideo(c.url, 'fallback-in-page')
       if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
@@ -137,12 +138,13 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
   })
   wc.on('did-navigate', (_e, url) => {
     const c = classify(url)
+    wc.setAudioMuted(INACTIVE || !isShortsUrl(c.url))
     if (c.kind === 'login') {
       // 前面的拦截都漏掉时，主窗口不能停在没有 header 的登录页
       log.warn('[nav] main window landed on login page, moving to login window')
       openLoginWindow(c.url)
       void wc.loadURL(YOUTUBE_HOME)
-    } else if (c.kind === 'video') {
+    } else if (c.kind === 'video' && !isShortsUrl(c.url)) {
       log.warn('[nav] fallback did-navigate hit (main → video)')
       hooks.openVideo(c.url, 'fallback-load')
       void wc.loadURL(YOUTUBE_HOME)
@@ -159,7 +161,8 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
   }
   const showOffline = (url: string, code: number | string, desc: string) => {
     clearCommitTimer()
-    targetUrl = classify(url).kind === 'site' ? classify(url).url : YOUTUBE_HOME
+    const c = classify(url)
+    targetUrl = c.kind === 'site' || (c.kind === 'video' && isShortsUrl(c.url)) ? c.url : YOUTUBE_HOME
     localShown = true
     const proxy = hooks.proxyInfo()
     log.warn(`[net] main frame load failed (${code} ${desc}), proxy=${proxy.mode}; showing offline page`)

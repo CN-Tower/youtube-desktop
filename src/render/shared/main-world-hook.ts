@@ -26,7 +26,9 @@ export function installNavHook(token: string, role: Role) {
           // 跳转目标是视频，并且地址也是播放页地址时才算视频；两者不一致时不拦截，交给第三层兜底，
           // 避免拦下来之后主进程按地址判断不是视频而丢掉这次点击
           const isVideo = !!(ep.watchEndpoint || ep.reelWatchEndpoint) && /^\/(watch\b|shorts\/|live\/)/.test(url)
-          if (role === 'main' ? !isVideo : isVideo || !url.startsWith('/')) return
+          // Shorts 默认留在主窗口（7.14）：不要拦，让 YouTube 自己路由
+          const isShorts = /^\/shorts\//.test(url)
+          if (role === 'main' ? !isVideo || isShorts : isVideo || !url.startsWith('/')) return
           e.stopImmediatePropagation()
           e.preventDefault()
           window.postMessage({ __ytdc: token, type: 'nav', url, isVideo }, location.origin)

@@ -1,9 +1,11 @@
 import { BrowserWindow, dialog } from 'electron'
+import { translate, type MessageKey } from '../../shared/i18n'
 import { classify, isYouTubeHost, YOUTUBE_HOME } from '../../shared/urls'
 import { INACTIVE, presentWindow } from '../env'
 import { log } from '../log'
 import { openExternal } from '../nav-guard'
 import { PARTITION } from '../session'
+import { settings } from '../settings'
 import { getMainWindow, showMainWindow } from './main-window'
 
 let loginWindow: BrowserWindow | null = null
@@ -24,15 +26,15 @@ function isRejectedPage(url: string) {
  */
 async function explainRejected(win: BrowserWindow) {
   const parent = getMainWindow()
+  const lang = settings().get().language
+  const t = (text: MessageKey) => translate(lang, text)
   win.hide()
   const opts = {
     type: 'info' as const,
-    title: '无法在应用内登录',
-    message: 'Google 拒绝在本应用内登录',
-    detail:
-      'Google 不允许在内嵌浏览器中登录账号（提示“此浏览器或应用可能不安全”）。\n\n' +
-      '你可以继续在未登录状态下浏览和播放视频；订阅、历史记录、会员等需要账号的功能请在浏览器中使用。',
-    buttons: ['继续未登录使用', '在浏览器中打开 YouTube'],
+    title: t('loginRejectedTitle'),
+    message: t('loginRejectedMessage'),
+    detail: t('loginRejectedDetail'),
+    buttons: [t('continueWithoutSignin'), t('openYouTubeInBrowser')],
     defaultId: 0,
     cancelId: 0,
   }
@@ -61,7 +63,7 @@ export function openLoginWindow(url: string) {
     height: 720,
     minWidth: 400,
     minHeight: 560,
-    title: '登录',
+    title: translate(settings().get().language, 'loginTitle'),
     show: false,
     autoHideMenuBar: true,
     ...(parent ? { x: Math.round(parent.getBounds().x + (parent.getBounds().width - 520) / 2), y: parent.getBounds().y + 40 } : {}),

@@ -1,6 +1,6 @@
 import { shell, type WebContents } from 'electron'
 import type { Role } from '../shared/ipc'
-import { classify } from '../shared/urls'
+import { classify, isShortsUrl } from '../shared/urls'
 import { log } from './log'
 
 export interface NavTargets {
@@ -41,6 +41,8 @@ export function attachNavGuard(wc: WebContents, role: Role, targets: NavTargets)
     switch (kind) {
       case 'video':
         if (role === 'main') {
+          // Shorts 默认留在主窗口，不交给播放页（7.14）
+          if (isShortsUrl(url)) return
           e.preventDefault()
           log.warn('[nav] fallback will-navigate hit (main → video)')
           targets.openVideo(url, 'fallback-will-navigate')
@@ -79,8 +81,13 @@ export function attachNavGuard(wc: WebContents, role: Role, targets: NavTargets)
 
   wc.setWindowOpenHandler(({ url: raw }) => {
     const { kind, url } = classify(raw)
-    if (kind === 'video') targets.openVideo(url, 'window-open')
-    else if (kind === 'login') targets.openLogin(url)
+    if (kind === 'video') {
+      if (isShortsUrl(url)) {
+        // Shorts 默认在主窗口打开；播放页里打开的 Shorts 新窗口也回主窗口
+        if (role === 'main') void wc.loadURL(url)
+        else targets.openInMain(url)
+      } else targets.openVideo(url, 'window-open')
+    } else if (kind === 'login') targets.openLogin(url)
     else if (kind === 'site') {
       if (role === 'main') {
         // 主窗口：在主窗口内打开（相当于普通点击）

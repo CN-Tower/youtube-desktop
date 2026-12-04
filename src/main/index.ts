@@ -1,6 +1,7 @@
-import { app, BrowserWindow, nativeTheme, systemPreferences, type WebContents } from 'electron'
-import type { AppInfo, SettingsTab } from '../shared/ipc'
-import { classify } from '../shared/urls'
+import { app, BrowserWindow, ipcMain, nativeTheme, systemPreferences, type WebContents } from 'electron'
+import { LANGUAGE_CHANNEL, type AppInfo, type SettingsTab } from '../shared/ipc'
+import type { Language } from '../shared/i18n'
+import { classify, isShortsUrl } from '../shared/urls'
 import { appState } from './app-state'
 import { configureLoginItem } from './autostart'
 import { INACTIVE, IS_DEV, IS_MAC, UI_PLATFORM } from './env'
@@ -9,10 +10,10 @@ import { initLog, log } from './log'
 import { buildMenu } from './menu'
 import { openExternal } from './nav-guard'
 import { syncPlayerSession } from './player-session'
-import { applyProxy, effectiveProxy, setupSession, setupUserAgent, youtubeSession } from './session'
+import { applyLanguageCookie, applyProxy, applySessionLanguage, effectiveProxy, playerSession, setupSession, setupUserAgent, youtubeSession } from './session'
 import { settings } from './settings'
 import { applyThemeCookie, initTheme, resolveMainTheme, setCurrentTheme, themeBackground } from './theme'
-import { destroyTray, ensureTray } from './tray'
+import { destroyTray, ensureTray, refreshTray } from './tray'
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
 import { createMainWindow, getMainWindow, type MainWindowHooks, loadInMain, mainContents, reloadMain, showMainWindow } from './windows/main-window'
 import { PlayerManager } from './windows/player-host'
@@ -54,8 +55,8 @@ function handleArgv(argv: string[]) {
   for (const arg of argv) {
     if (!/^https?:\/\//i.test(arg)) continue
     const c = classify(arg)
-    if (c.kind === 'video') void players.current.open(c.url, { reason: 'argv' })
-    else if (c.kind === 'site') loadInMain(c.url)
+    if (c.kind === 'video' && !isShortsUrl(c.url)) void players.current.open(c.url, { reason: 'argv' })
+    else if (c.kind === 'site' || (c.kind === 'video' && isShortsUrl(c.url))) loadInMain(c.url)
   }
 }
 
@@ -135,6 +136,20 @@ async function applyMainTheme() {
   if (settingsModalVisible) reopenSettingsTab = 'window'
   reloadMain()
   if (settings().get().playerTheme === 'follow') void players?.current.reloadForTheme()
+}
+
+/** 语言切换：更新两个分区的 Accept-Language / PREF hl，然后刷新页面（不需要重启客户端） */
+async function applyLanguage(language: Language) {
+  applySessionLanguage(language)
+  await applyLanguageCookie(youtubeSession(), language)
+  await youtubeSession().clearCache().catch(() => {})
+  await syncPlayerSession()
+  await playerSession().clearCache().catch(() => {})
+  buildMenu()
+  refreshTray()
+  if (settingsModalVisible) reopenSettingsTab = 'general'
+  reloadMain()
+  if (players.current.state.opened) void players.current.reloadForTheme()
 }
 
 function registerIpc() {
@@ -225,6 +240,11 @@ function registerIpc() {
   onInvoke('window-mode:set', (mode) => players.switchMode(mode))
   onInvoke('app:check-update', () => checkForUpdates())
   onInvoke('app:install-update', () => installUpdate())
+  onInvoke('app:restart', () => {
+    log.info('[app] restart requested')
+    app.relaunch()
+    app.exit(0)
+  })
   onInvoke('app:info', (): AppInfo => ({
     name: app.name,
     version: app.getVersion(),
@@ -268,9 +288,10 @@ app.on('web-contents-created', (_e, wc) => {
 
 app.whenReady().then(async () => {
   const s = settings().get()
-  await setupSession(s.proxy)
+  await setupSession(s.proxy, s.language)
   // 窗口创建前恢复上次的主题：底色、本地启动页，并把主题写回 YouTube 的 PREF cookie（11.3）
   if (initTheme()) await applyThemeCookie(youtubeSession())
+  await applyLanguageCookie(youtubeSession(), s.language)
   configureLoginItem(s.launchAtLogin)
   await syncPlayerSession()
   lastMainTheme = resolveMainTheme()
@@ -290,6 +311,9 @@ app.whenReady().then(async () => {
       push(mainContents(), 'settings:open', { tab })
     },
   }
+  ipcMain.on(LANGUAGE_CHANNEL, (event) => {
+    event.returnValue = settings().get().language
+  })
   createMainWindow(mainHooks)
 
   players = new PlayerManager(s.windowMode, { closeMainWindow: closeMainWindowByUser }, (mode) => settings().setWindowMode(mode))
@@ -300,6 +324,7 @@ app.whenReady().then(async () => {
     if (next.mainTheme !== prev.mainTheme) void applyMainTheme()
     if (next.playerTheme !== prev.playerTheme) void players.current.reloadForTheme()
     if (next.launchAtLogin !== prev.launchAtLogin) configureLoginItem(next.launchAtLogin)
+    if (next.language !== prev.language) void applyLanguage(next.language)
     if (JSON.stringify(next.proxy) !== JSON.stringify(prev.proxy)) {
       // 代理切换后重新加载主窗口和播放页（docs 11.1）
       void applyProxy(next.proxy).then(() => {

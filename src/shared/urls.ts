@@ -28,6 +28,18 @@ const VIDEO_ID_RE = /^[\w-]{6,20}$/
 /** 视频页需要保留的查询参数 */
 const KEEP_PARAMS = ['list', 'index', 't', 'start', 'pp']
 
+/** Shorts 播放地址（/shorts/<id>）。Shorts 默认留在主窗口，不自动交给播放页（7.14）。 */
+export function isShortsUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw)
+    if (!YT_HOSTS.has(u.hostname.toLowerCase())) return false
+    const seg = u.pathname.split('/').filter(Boolean)
+    return seg[0] === 'shorts' && !!seg[1] && VIDEO_ID_RE.test(seg[1])
+  } catch {
+    return false
+  }
+}
+
 export function isYouTubeHost(host: string): boolean {
   return YT_HOSTS.has(host.toLowerCase())
 }

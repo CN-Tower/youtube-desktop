@@ -1,3 +1,4 @@
+import type { Language } from '../../shared/i18n'
 import type {
   InvokeChannel,
   InvokeChannels,
@@ -17,6 +18,8 @@ export interface JsbPlatform {
   trafficLightWidth: number
   /** 窗口创建时的主题（记住的上次主题 / 系统主题），本地页面按它取色 */
   theme: 'dark' | 'light'
+  /** 客户端语言（启动时确定，切换后需要重启） */
+  language: Language
   /** 写入 --ytdc-tl-width 的样式 */
   css: string
 }

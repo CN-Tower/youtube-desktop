@@ -1,5 +1,6 @@
 import type { PlayerPageState } from '../../shared/ipc'
 import { h, icon, iconButton } from '../shared/dom'
+import { t } from '../shared/i18n'
 import { ICONS } from '../shared/icons'
 import { jsb } from '../shared/jsb'
 import { buildWindowControls } from '../shared/window-controls'
@@ -10,11 +11,11 @@ const TITLE_GAP = 80
  * 播放页 48px header（docs 8.3）：左侧回到主界面（单窗口模式多一个"关闭当前页"），中间标题，右侧固定、小窗，Windows 再加三键。
  */
 export function initPlayerHeader() {
-  const home = h('button', { class: 'ytdc-ph-home', type: 'button', title: '回到主界面 (A / B)', 'aria-label': '回到主界面' }, icon(ICONS.home, 20), '回到主界面')
-  const closePage = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-close-page', title: '关闭当前页', path: ICONS.close, size: 20 })
-  const pin = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-pin', title: '固定', path: ICONS.pin, size: 20 })
-  const mini = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-mini', title: '小窗播放 (S)', path: ICONS.mini, size: 20 })
-  const settings = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-settings', title: '客户端设置', path: ICONS.settings, size: 20 })
+  const home = h('button', { class: 'ytdc-ph-home', type: 'button', title: t('backToMainShortcut'), 'aria-label': t('backToMain') }, icon(ICONS.home, 20), t('backToMain'))
+  const closePage = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-close-page', title: t('closeCurrentPage'), path: ICONS.close, size: 20 })
+  const pin = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-pin', title: t('pin'), path: ICONS.pin, size: 20 })
+  const mini = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-mini', title: t('miniPlayerShortcut'), path: ICONS.mini, size: 20 })
+  const settings = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-settings', title: t('clientSettings'), path: ICONS.settings, size: 20 })
   const title = h('div', { class: 'ytdc-ph-title' })
   const left = h('div', { class: 'ytdc-ph-left' }, home, closePage)
   const right = h('div', { class: 'ytdc-ph-right' }, pin, mini, settings)
@@ -53,14 +54,14 @@ export function initPlayerHeader() {
   layoutTitle()
 
   return {
-    setTitle(t: string) {
-      title.textContent = t
-      title.title = t
+    setTitle(text: string) {
+      title.textContent = text
+      title.title = text
     },
     setState(s: PlayerPageState) {
       pin.classList.toggle('ytdc-pinned', s.pinned)
       pin.classList.toggle('ytdc-active', s.pinned)
-      const pinTitle = s.pinned ? '取消固定' : '固定'
+      const pinTitle = t(s.pinned ? 'unpin' : 'pin')
       pin.title = pinTitle
       pin.setAttribute('aria-label', pinTitle)
       pin.setAttribute('aria-pressed', String(s.pinned))

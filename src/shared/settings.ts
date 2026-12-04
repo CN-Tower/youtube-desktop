@@ -1,3 +1,5 @@
+import { DEFAULT_LANGUAGE, isLanguage, type Language } from './i18n'
+
 export type WindowMode = 'multi' | 'single'
 export type CloseMainWindow = 'quit' | 'tray'
 export type ProxyMode = 'system' | 'direct' | 'custom'
@@ -25,6 +27,8 @@ export interface Settings {
   launchAtLogin: boolean
   /** 禁用 GPU 硬件加速，重启客户端后生效 */
   disableGpu: boolean
+  /** 客户端语言（重启后生效） */
+  language: Language
   proxy: ProxySettings
 }
 
@@ -36,12 +40,13 @@ export const DEFAULT_SETTINGS: Settings = {
   playerTheme: 'follow',
   launchAtLogin: false,
   disableGpu: false,
+  language: DEFAULT_LANGUAGE,
   proxy: { mode: 'system', url: '' },
 }
 
 /** 设置 modal 可以通过 settings:set 修改的字段。windowMode 只能走 window-mode:set（docs 10）。 */
 export type SettingsPatch = Partial<
-  Pick<Settings, 'closeMainWindow' | 'mainTheme' | 'playerTheme' | 'launchAtLogin' | 'disableGpu' | 'proxy'>
+  Pick<Settings, 'closeMainWindow' | 'mainTheme' | 'playerTheme' | 'launchAtLogin' | 'disableGpu' | 'language' | 'proxy'>
 >
 
 const PROXY_RE = /^(https?|socks5?):\/\/(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+):(\d{1,5})$/
@@ -89,6 +94,10 @@ export function applySettingsPatch(current: Settings, patch: unknown): PatchResu
     if (typeof p.disableGpu !== 'boolean') return { ok: false, error: 'GPU 选项不正确' }
     next.disableGpu = p.disableGpu
   }
+  if ('language' in p) {
+    if (!isLanguage(p.language)) return { ok: false, error: '语言选项不正确' }
+    next.language = p.language
+  }
   if ('proxy' in p) {
     const proxy = p.proxy as Record<string, unknown> | null
     if (!proxy || typeof proxy !== 'object') return { ok: false, error: '代理设置格式不正确' }
@@ -120,6 +129,8 @@ export function normalizeSettings(raw: unknown): { settings: Settings; fixed: st
   else if (r.launchAtLogin !== undefined) fixed.push('launchAtLogin')
   if (typeof r.disableGpu === 'boolean') s.disableGpu = r.disableGpu
   else if (r.disableGpu !== undefined) fixed.push('disableGpu')
+  if (isLanguage(r.language)) s.language = r.language
+  else if (r.language !== undefined) fixed.push('language')
   const proxy = r.proxy as Record<string, unknown> | undefined
   if (proxy && typeof proxy === 'object') {
     const mode = proxy.mode
