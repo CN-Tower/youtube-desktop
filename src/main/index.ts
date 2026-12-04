@@ -38,8 +38,10 @@ if (!app.requestSingleInstanceLock()) {
 setupUserAgent()
 
 // 图形选项：禁用 GPU 加速必须在 app ready 之前调用；读取失败时保持默认（启用）
+let disableGpuApplied = false
 try {
-  if (settings().get().disableGpu) {
+  disableGpuApplied = settings().get().disableGpu
+  if (disableGpuApplied) {
     app.disableHardwareAcceleration()
     log.info('[app] hardware acceleration disabled')
   }
@@ -252,6 +254,7 @@ function registerIpc() {
     chrome: process.versions.chrome,
     platform: UI_PLATFORM,
     playerOpened: players.current.state.opened,
+    disableGpuApplied,
   }))
   onInvoke('app:open-external', (p) => openExternal(String(p?.url ?? '')))
 }

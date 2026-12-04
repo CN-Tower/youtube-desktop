@@ -645,7 +645,7 @@ html.ytdc-modal-open *:not(#ytdc-window-controls):not(#ytdc-window-controls *) {
 
 ```text
 ┌──────────────────────────────────────────────────────────┐
-│ (▶) Tube Desktop 设置                              ✕    │
+│ (▶) 客户端设置                                     ✕    │
 │     多窗口模式 · 播放页使用独立窗口                       │
 ├──────────┬───────────────────────────────────────────────┤
 │ ▤ 通用   │ 语言                                          │
@@ -658,11 +658,12 @@ html.ytdc-modal-open *:not(#ytdc-window-controls):not(#ytdc-window-controls *) {
 │          │                                               │
 │ · 已应用 │                                               │
 ├──────────┴───────────────────────────────────────────────┤
-│ 部分设置重启后生效              [ 重启客户端 ] [ 完成 ]  │
+│ 设置会立即生效                                  [ 完成 ]  │
 └──────────────────────────────────────────────────────────┘
 ```
 
 - 样式参考 youtube-desktop2 的设置弹窗：品牌头部、带图标的侧栏、窗口模式卡片、行式设置和固定底部栏；颜色变量按 `data-theme` 切换，主色浅色 `#ff0033`、深色 `#ff4d68`。
+- 修改禁用 GPU 加速后，底部提示变为“禁用 GPU 加速修改后需要重启客户端”，并显示“重启客户端”按钮；改回启动时的值后提示恢复为“设置会立即生效”，按钮隐藏。
 - 窗口模式的切换提示放在卡片上方。
 
 设置项（一期只放必要的）：
@@ -672,14 +673,14 @@ html.ytdc-modal-open *:not(#ytdc-window-controls):not(#ytdc-window-controls *) {
 | 通用 | 开机自启 | 开 / 关 | 关 | 立即；通过 `app.setLoginItemSettings` 注册登录项（开发模式跳过） |
 | 通用 | 关闭主窗口时 | 隐藏到托盘 / 退出客户端 | Windows 退出客户端；macOS 隐藏到托盘 | 立即；macOS v1 配置迁移为隐藏到托盘 |
 | 通用 · 语言 | 客户端语言 | 中文 / 英语 | 中文 | 切换后自动重新加载页面（无需重启）；客户端 UI 和 YouTube 界面语言一起切换（7.13） |
-| 通用 · 图形 | 禁用GPU加速 | 开 / 关 | 关 | 重启客户端后生效；启动时在 app ready 之前调用 `app.disableHardwareAcceleration()` |
+| 通用 · 图形 | 禁用GPU加速 | 开 / 关 | 关 | 重启客户端后生效；启动时在 app ready 之前调用 `app.disableHardwareAcceleration()`；与启动值不同时底部显示重启按钮 |
 | 外观 · 主题 | 主界面主题 | 跟随系统 / 浅色 / 深色 | 跟随系统 | 立即；主窗口页面、客户端 UI、窗口底色和本地页面一起切换，页面重新加载（7.12） |
 | 外观 | 窗口模式 | 多窗口 / 单窗口 | 多窗口 | 立即；播放页打开时先确认"切换后将重新打开当前视频"（第 9 节） |
 | 外观 · 主题 | 播放窗口主题 | 跟随主窗口 / 浅色 / 深色 | 跟随主窗口 | 立即；播放页按当前进度重新加载，只影响播放窗口，主窗口主题不变（8.10） |
 | 网络 | 代理 | 跟随系统 / 不使用代理 / 自定义 | 跟随系统 | 立即，已打开的页面重新加载 |
 | 网络 | 自定义代理地址 | `http://host:port`、`socks5://host:port` | 空 | 同上；格式不合法时不保存并提示 |
 | 快捷键 | 主界面 / 播放页快捷键 | - | - | 只读说明（7.15） |
-| 关于 | 版本号、检查更新、开源许可 | - | - | - |
+| 关于 | 版本号、检查更新、开源许可、免责声明 | - | - | - |
 
 修改后立即生效，没有"保存 / 取消"按钮。
 
@@ -847,13 +848,13 @@ export type MessageKey = keyof typeof zh // 以 zh.json 的 key 为准
 
 ```json
 // src/shared/i18n/en.json
-{ "settingsTitle": "Settings", "clientLanguage": "Client language" }
+{ "settingsTitle": "Client settings", "clientLanguage": "Client language" }
 ```
 
 - 文案 key 全部是英文 camelCase 且扁平命名（如 `settingsTitle`、`backToMain`），JSON 的 key 就是 `MessageKey`。
 - 新增语言：在 `src/shared/i18n/` 下加 `xx.json`，在 `MESSAGES` 里注册，并在 `LANGUAGES` 里加一项（`labelKey` 指向该语言显示名的 key）；设置弹窗的下拉从这张表生成。
 - 占位符用 `{version}` / `{error}` 形式，由 `translate(lang, key, params)` 替换。
-- 语言保存在 `Settings.language`；修改后**不需要重启客户端**：主进程更新两个分区的 `Accept-Language` 和 PREF 的 `hl`，重建应用菜单 / 托盘，重新加载主窗口和播放页（设置弹窗自动重新打开）。设置底部的"重启客户端"按钮（`app:restart`）只用于禁用 GPU 加速等必须在启动前生效的设置。
+- 语言保存在 `Settings.language`；修改后**不需要重启客户端**：主进程更新两个分区的 `Accept-Language` 和 PREF 的 `hl`，重建应用菜单 / 托盘，重新加载主窗口和播放页（设置弹窗自动重新打开）。设置底部的"重启客户端"按钮（`app:restart`）只在禁用 GPU 加速与本次启动实际应用的值不同时显示，改回原值后隐藏。
 - YouTube 界面：启动时给主分区和播放页分区的 session 设置 `Accept-Language`，并把 PREF 的 `hl` 改成对应语言（播放页分区由 Cookie 同步复制）；主窗口和播放页的 YouTube 界面都会切换。
 - 客户端 UI：preload 在页面加载时通过同步 IPC `app:language` 读取当前语言（刷新页面即生效），页面通过 `src/render/shared/i18n.ts` 的 `t(key, params?)` 取文案（key 为英文 camelCase，词表在 `src/shared/i18n/zh.json` / `en.json`；缺失 key 回退 `zh.json`）。已经覆盖设置弹窗、masthead 按钮、右下角悬浮按钮、播放页 header / 悬浮条、Windows 三键、托盘、macOS 应用菜单、登录被拒弹框和更新提示。
 - 本地启动页 / 网络错误提示页的静态 HTML 还没有接入翻译，目前保持中文。
@@ -1401,7 +1402,7 @@ export const DEFAULT_SETTINGS: Settings = {
 - `version` 用于以后迁移。v1 → v2：macOS 上原来这个设置不可用、配置里的 `quit` 都是默认值，迁移为 `tray`（隐藏到托盘）；Windows 保持 `quit`。
 - 代理：`system` 对应 `session.setProxy({ mode: 'system' })`，`direct` 对应 `{ mode: 'direct' }`，`custom` 对应 `{ proxyRules: url, proxyBypassRules: '<local>' }`。切换后重新加载主窗口和播放页。
 - 开机自启：启动时和设置变化时调用 `configureLoginItem()` → `app.setLoginItemSettings({ openAtLogin })`；开发模式（`!app.isPackaged`）跳过，避免把 Electron 二进制写进登录项。
-- 禁用 GPU 加速：主进程在 `app.whenReady()` 之前读取 `disableGpu`，为 true 时调用 `app.disableHardwareAcceleration()`；修改后需要重启客户端。
+- 禁用 GPU 加速：主进程在 `app.whenReady()` 之前读取 `disableGpu`，为 true 时调用 `app.disableHardwareAcceleration()`；修改后需要重启客户端。`app:info` 返回本次启动实际应用的 `disableGpuApplied`，设置弹窗用它判断底部是否显示重启按钮。
 
 ### 11.2 窗口状态
 
@@ -1670,7 +1671,7 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 12. 图形：开启“禁用GPU加速”后重启客户端，GPU 进程不再用于页面渲染（可通过 `app.isHardwareAccelerationEnabled()` 确认为 false）；主窗口和播放页仍能正常显示。
 13. 客户端语言：选择英语后主窗口和播放页自动重新加载（不重启客户端），设置弹窗自动重新打开，设置弹窗、masthead 按钮、播放页 header、托盘和菜单文案为英文，YouTube 主页面和播放页界面也是英文；切回中文恢复。
 14. 主界面主题：三种卡片可切换；切换后主页面、客户端 header、设置 modal、窗口底色和本地页面一起变化，页面重新加载，设置 modal 自动重新打开；系统切换浅色 / 深色时“跟随系统”实时更新；播放页主题选“跟随主窗口”时跟着切换。
-15. 重启按钮：设置底部点击“重启客户端”后应用退出并自动重新启动；禁用 GPU 加速在重启后生效。
+15. 重启按钮：默认不显示；修改禁用 GPU 加速后底部出现“重启客户端”且提示变为 GPU 重启说明，改回原值后隐藏。点击后应用退出并自动重新启动，新设置生效。
 16. You 页面：滚动时频道头像 / 频道名 / 按钮不透过 header；浅色和深色下 masthead 背景与页面底色一致。
 17. Shorts：从首页 / 搜索点击 Shorts 留在主窗口播放；右上角显示“在播放页中打开”，点击后用播放页打开当前 Short，主窗口 Short 暂停；离开 Shorts 后按钮隐藏、主窗口恢复静音。
 18. 设置 → 快捷键：侧栏网络下面有“快捷键”，客户端和播放器分组显示快捷键；macOS 显示 ⌘ 组合，Windows 显示 Alt / Ctrl 组合。
@@ -1700,7 +1701,7 @@ M0 原型和 M1~M3 的主要功能已经实现，本节记录实现时补充的�
 | Windows 三键图标 | 优先用 `Segoe Fluent Icons` / `Segoe MDL2 Assets` 字形，非 Windows（开发预览）回退为 SVG | 7.4 的字形只在 Windows 上有 |
 | 窗口模式切换确认 | 在设置 modal 内联显示"切换后将重新打开当前视频"及取消 / 切换按钮，不弹原生对话框 | 焦点和键盘拦截都留在 modal 内 |
 | 自定义代理 | 选"自定义"后填写地址、点"应用"才保存；格式不合法时不保存并提示 | 7.7 要求"格式不合法时不保存并提示"，边输边存会在输入过程中反复切代理 |
-| 设置 modal 的"关于" | 版本、Electron、Chromium 版本；检查更新；开源许可；"与 YouTube、Google 没有关联"的说明 | 13.4、16.1 |
+| 设置 modal 的"关于" | 版本、Electron、Chromium 版本；检查更新；开源许可；免责声明（许可范围、YouTube 版权、使用风险、联系方式）；"与 YouTube、Google 没有关联"的说明 | 13.4、16.1 |
 | macOS 双击标题栏 | 页面报告双击后，主进程等 250ms：窗口已经开始缩放或最小化，就认为系统已经处理；否则按 `AppleActionOnDoubleClick` 处理 | Electron 45 内置的 Chromium（`native_widget_mac_nswindow.mm`）也会读取这个设置，两边都处理会缩放两次（等于没变）。是否原生处理需要真实指针确认（17.5 第 2 项） |
 | 播放页的后台节流 | 播放页 `backgroundThrottling: false`，主页面保持默认（单窗口覆盖时按 9.3 关闭） | 多窗口"回到主界面"后播放窗口在后面继续播放，小窗、悬浮窗切换不会白屏 |
 | 其它安全细节 | 所有 webContents 禁止附加 `<webview>`；`setPermissionCheckHandler` 与请求处理用同一白名单；`preload-error`、`render-process-gone` 写日志 | 6.1 的补充 |

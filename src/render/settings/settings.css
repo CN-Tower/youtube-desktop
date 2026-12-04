@@ -857,3 +857,20 @@ a:focus-visible {
   line-height: 1;
   white-space: nowrap;
 }
+
+
+/* ===== 关于：许可与免责声明 ===== */
+.license-section { margin-top: 18px; }
+.disclaimer ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.disclaimer li { line-height: 1.55; }
+.disclaimer a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.disclaimer a:hover { text-decoration: underline; }

@@ -56,6 +56,9 @@ const proxyError = ref('')
 const proxySaved = ref(false)
 
 const update = ref<UpdateStatus>({ state: 'idle' })
+const needsRestart = computed(
+  () => !!settings.value && !!info.value && settings.value.disableGpu !== info.value.disableGpuApplied,
+)
 
 const offs: (() => void)[] = []
 
@@ -233,7 +236,7 @@ function openLink(url: string) {
             </svg>
           </span>
           <div class="brand-text">
-            <h2 id="ytdc-st-title">{{ info?.name ?? 'Tube Desktop' }} {{ t('settingsTitle') }}</h2>
+            <h2 id="ytdc-st-title">{{ t('settingsTitle') }}</h2>
             <p>{{ subtitle }}</p>
           </div>
         </div>
@@ -594,7 +597,7 @@ function openLink(url: string) {
             </button>
             <span class="status">{{ updateText }}</span>
           </div>
-          <section class="section">
+          <section class="section license-section">
             <h3>{{ t('licenses') }}</h3>
             <p class="note">
               {{
@@ -604,13 +607,28 @@ function openLink(url: string) {
             </p>
             <p class="fineprint">{{ t('trademark') }}</p>
           </section>
+
+          <section class="section">
+            <h3>{{ t('disclaimer') }}</h3>
+            <div class="note disclaimer">
+              <ul>
+                <li>{{ t('disclaimerLicense') }}</li>
+                <li>{{ t('disclaimerCopyright') }}</li>
+                <li>{{ t('disclaimerRisk') }}</li>
+                <li>
+                  {{ t('disclaimerContact') }}
+                  <a href="#" @click.prevent="openLink('mailto:cntower001@qq.com')">cntower001@qq.com</a>
+                </li>
+              </ul>
+            </div>
+          </section>
         </section>
       </div>
 
       <footer class="footer">
-        <span class="footer-hint">{{ t('settingsRestartHint') }}</span>
+        <span class="footer-hint">{{ t(needsRestart ? 'gpuRestartHint' : 'settingsAutoApplyHint') }}</span>
         <div class="footer-actions">
-          <button type="button" class="btn secondary" :title="t('restartAppTitle')" @click="restartApp()">{{ t('restartApp') }}</button>
+          <button v-if="needsRestart" type="button" class="btn secondary" :title="t('restartAppTitle')" @click="restartApp()">{{ t('restartApp') }}</button>
           <button type="button" class="btn primary" @click="api.close()">{{ t('done') }}</button>
         </div>
       </footer>

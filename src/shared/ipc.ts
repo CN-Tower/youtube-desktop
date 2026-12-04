@@ -60,6 +60,8 @@ export interface AppInfo {
   platform: Platform
   /** 播放页当前是否打开（切换窗口模式前确认用） */
   playerOpened: boolean
+  /** 本次启动实际应用的禁用 GPU 加速值；和设置里的当前值不同时需要重启 */
+  disableGpuApplied: boolean
 }
 
 export type ModeSwitchResult = { ok: true } | { ok: false; reason: 'busy' | 'invalid' | 'error' }
