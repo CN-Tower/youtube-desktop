@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:" />
+    <title>Loading</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-app-region: drag;
+      }
+      img {
+        width: min(120px, 30vmin);
+        height: auto;
+        user-select: none;
+        -webkit-user-drag: none;
+        animation: ytdc-loading-pulse 1.6s ease-in-out infinite;
+        transform-origin: center;
+      }
+      @keyframes ytdc-loading-pulse {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.55;
+          transform: scale(0.9);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        img {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <img src="youtube.png" alt="" draggable="false" />
+  </body>
+</html>

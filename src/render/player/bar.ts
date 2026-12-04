@@ -14,7 +14,7 @@ import { SEL } from '../shared/selectors'
 export function initBar() {
   const home = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: t('backToMainShortcut'), path: ICONS.home, size: 20 })
   const title = h('div', { class: 'ytdc-mb-title' })
-  const pin = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: t('pin'), path: ICONS.pin, size: 20 })
+  const pin = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only ytdc-mb-pin', title: t('pin'), path: ICONS.pin, size: 20 })
   const exit = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: t('exitMiniPlayerShortcut'), path: ICONS.expand, size: 20 })
   const restore = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-float-only', title: t('restore'), path: ICONS.expand, size: 20 })
   const closeFloat = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-float-only', title: t('close'), path: ICONS.close, size: 20 })

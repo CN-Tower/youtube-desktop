@@ -1,10 +1,10 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { BrowserWindow, type WebContents } from 'electron'
-import type { NavState, PlayerMainState } from '../../shared/ipc'
+import type { PlayerMainState } from '../../shared/ipc'
 import { classify, isShortsUrl, isYouTubePageUrl as isYouTubeUrl, YOUTUBE_HOME } from '../../shared/urls'
 import { INACTIVE, IS_MAC, IS_WIN, UI_MAC, presentWindow } from '../env'
-import { allowLocalPage, pushWindowState, registerContents, push } from '../ipc-router'
+import { allowLocalPage, pushNavState, pushWindowState, registerContents, push } from '../ipc-router'
 import { log } from '../log'
 import { attachNavGuard } from '../nav-guard'
 import { resolveMainTheme, themeBackground } from '../theme'
@@ -83,15 +83,6 @@ export function loadInMain(url: string) {
   if (startPending) targetUrl = url
   else void win.webContents.loadURL(url)
   showMainWindow()
-}
-
-function pushNavState(wc: WebContents) {
-  const state: NavState = {
-    canGoBack: wc.navigationHistory.canGoBack(),
-    canGoForward: wc.navigationHistory.canGoForward(),
-    loading: wc.isLoading(),
-  }
-  push(wc, 'nav:state', state)
 }
 
 export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {

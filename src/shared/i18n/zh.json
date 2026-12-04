@@ -68,7 +68,7 @@
   "openPlayerPage": "打开播放页",
   "openPlayerPageShortcut": "打开播放页 (B)",
   "backToTop": "回到顶部",
-  "backToMain": "打开主界面",
+  "backToMain": "打开主页面",
   "backToMainShortcut": "回到主界面 (A / B)",
   "closeCurrentPage": "关闭当前页",
   "pin": "固定",
@@ -146,5 +146,6 @@
   "disclaimerLicense": "License 仅对本项目生效，不针对其产物。",
   "disclaimerCopyright": "YouTube 及相关内容的版权归 Google LLC 所有。",
   "disclaimerRisk": "对于使用本项目产生的额外问题，如账户封禁、被盗等，维护者不对此负责，请谨慎使用。",
-  "disclaimerContact": "如有不当之处，请联系本人，邮箱："
+  "disclaimerContact": "如有不当之处，请联系本人，邮箱：",
+  "loadingYouTube": "正在加载 YouTube"
 }

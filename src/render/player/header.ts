@@ -1,4 +1,4 @@
-import type { PlayerPageState } from '../../shared/ipc'
+import type { NavState, PlayerPageState } from '../../shared/ipc'
 import { h, icon, iconButton } from '../shared/dom'
 import { t } from '../shared/i18n'
 import { ICONS } from '../shared/icons'
@@ -8,16 +8,19 @@ import { buildWindowControls } from '../shared/window-controls'
 const TITLE_GAP = 80
 
 /**
- * 播放页 48px header（docs 8.3）：左侧回到主界面（单窗口模式多一个"关闭当前页"），中间标题，右侧固定、小窗，Windows 再加三键。
+ * 播放页 48px header（docs 8.3）：左侧回到主界面、后退 / 前进 / 刷新（单窗口模式在"关闭当前页"右边），中间标题，右侧固定、小窗，Windows 再加三键。
  */
 export function initPlayerHeader() {
   const home = h('button', { class: 'ytdc-ph-home', type: 'button', title: t('backToMainShortcut'), 'aria-label': t('backToMain') }, icon(ICONS.home, 20), t('backToMain'))
   const closePage = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-close-page', title: t('closeCurrentPage'), path: ICONS.close, size: 20 })
+  const back = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-nav', title: t('back'), path: ICONS.back, size: 20 })
+  const forward = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-nav', title: t('forward'), path: ICONS.forward, size: 20 })
+  const reload = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-nav', title: t('reload'), path: ICONS.reload, size: 20 })
   const pin = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-pin', title: t('pin'), path: ICONS.pin, size: 20 })
   const mini = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-mini', title: t('miniPlayerShortcut'), path: ICONS.mini, size: 20 })
   const settings = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-settings', title: t('clientSettings'), path: ICONS.settings, size: 20 })
   const title = h('div', { class: 'ytdc-ph-title' })
-  const left = h('div', { class: 'ytdc-ph-left' }, home, closePage)
+  const left = h('div', { class: 'ytdc-ph-left' }, home, closePage, back, forward, reload)
   const right = h('div', { class: 'ytdc-ph-right' }, pin, mini, settings)
   if (jsb.platform.hasWindowControls) right.append(h('div', { class: 'ytdc-ph-sep' }), buildWindowControls('inline'))
   const header = h('div', { id: 'ytdc-player-header' }, left, title, right)
@@ -29,6 +32,9 @@ export function initPlayerHeader() {
     })
   bind(home, () => jsb.send('player:go-main'))
   bind(closePage, () => jsb.send('player:close'))
+  bind(back, () => jsb.send('nav:back'))
+  bind(forward, () => jsb.send('nav:forward'))
+  bind(reload, () => jsb.send('nav:reload'))
   bind(pin, () => jsb.send('player:toggle-pin'))
   bind(mini, () => jsb.send('player:enter-mini'))
   bind(settings, () => jsb.send('player:open-settings'))
@@ -52,6 +58,18 @@ export function initPlayerHeader() {
 
   document.body.append(header)
   layoutTitle()
+
+  let navState: NavState = { canGoBack: false, canGoForward: false, loading: true }
+  const applyNavState = () => {
+    back.disabled = !navState.canGoBack
+    forward.disabled = !navState.canGoForward
+    reload.classList.toggle('ytdc-loading', navState.loading)
+  }
+  jsb.on('nav:state', (s) => {
+    navState = s
+    applyNavState()
+  })
+  applyNavState()
 
   return {
     setTitle(text: string) {
