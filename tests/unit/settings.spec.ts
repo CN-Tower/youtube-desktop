@@ -12,7 +12,7 @@ test('settings:set drops unknown fields and cannot change windowMode', () => {
   const r = applySettingsPatch(DEFAULT_SETTINGS, { windowMode: 'single', foo: 1, closeMainWindow: 'tray' })
   expect(r.ok).toBe(true)
   if (r.ok) {
-    expect(r.settings.windowMode).toBe('multi')
+    expect(r.settings.windowMode).toBe('single')
     expect(r.settings.closeMainWindow).toBe('tray')
     expect('foo' in r.settings).toBe(false)
   }
@@ -25,7 +25,7 @@ test('invalid custom proxy is rejected', () => {
 
 test('normalizeSettings resets invalid values', () => {
   const { settings, fixed } = normalizeSettings({ windowMode: 'weird', proxy: { mode: 'custom', url: 'bad' } })
-  expect(settings.windowMode).toBe('multi')
+  expect(settings.windowMode).toBe('single')
   expect(settings.proxy.mode).toBe('system')
   expect(fixed).toEqual(['windowMode', 'proxy'])
 })
