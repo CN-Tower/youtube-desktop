@@ -6,11 +6,13 @@ import { installNavHook, randomToken } from '../shared/main-world-hook'
 import { SEL } from '../shared/selectors'
 import { watchTheme } from '../shared/theme'
 import controlsCss from '../shared/css/controls.css?inline'
+import fixedButtonsCss from '../shared/css/fixed-buttons.css?inline'
 import playerCss from '../shared/css/player.css?inline'
 import { initBar } from './bar'
 import { initPlayerHeader } from './header'
 import { initNavSplit } from './nav-split'
 import { watchTitle } from './title'
+import { initPlayerToTop } from './to-top'
 
 /**
  * 播放页（docs 8）。由 src/preload/player.ts 在 jsb 安装后调用。
@@ -24,9 +26,12 @@ export function startPlayerPage() {
 
   // 顶层 insertCSS：masthead 第一次出现时就已经是 display: none，不会闪（docs 3 第 4 条）
   jsb.insertCSS(playerCss)
+  jsb.insertCSS(fixedButtonsCss)
   jsb.insertCSS(platform.css)
   if (platform.hasWindowControls) jsb.insertCSS(controlsCss)
   htmlClass(platform.isMacUi ? 'ytdc-mac' : 'ytdc-win', true)
+  // 右下角"回到顶部"（docs 8.11）
+  initPlayerToTop()
 
 
   let state: PlayerPageState = { embedded: false, pinned: false, mini: false, float: false, startPaused: false }

@@ -229,7 +229,8 @@ youtube-desktop/
 │  │  │  ├─ header.ts             # 48px 播放页 header
 │  │  │  ├─ bar.ts                # 小窗 / 悬浮窗顶部条
 │  │  │  ├─ nav-split.ts          # 播放页内站内跳转分流
-│  │  │  └─ title.ts              # 标题同步
+│  │  │  ├─ title.ts              # 标题同步
+│  │  │  └─ to-top.ts             # 右下角"回到顶部"
 │  │  ├─ settings/                # Vue 3 设置 modal
 │  │  └─ shared/
 │  │     ├─ jsb.ts                # jsb 类型与渲染进程访问入口
@@ -791,7 +792,7 @@ wc.on('did-navigate', (_e, url) => {
 
 ### 7.10 右下角悬浮按钮
 
-参考项目 `FixedButtons` 的做法，主窗口右下角固定放一组悬浮按钮（`src/render/main/fixed-buttons.ts`，样式在 `main.css`）：
+参考项目 `FixedButtons` 的做法，主窗口右下角固定放一组悬浮按钮（`src/render/main/fixed-buttons.ts`，按钮基础样式在 `fixed-buttons.css`，主界面专用部分在 `main.css`）：
 
 | 按钮 | 显示条件 | 行为 |
 | --- | --- | --- |
@@ -1173,6 +1174,15 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 - 播放窗口 / 播放视图的底色同步使用 `effectivePlayerTheme()`。
 - 播放页上报的 `app:theme` 只更新播放页自己的底色，不覆盖主窗口主题和 electron-store 里的 `theme`。
 
+### 8.11 播放页回到顶部
+
+播放页右下角也有"回到顶部"悬浮按钮（`src/render/player/to-top.ts`），和主界面（7.10）一致：
+
+- 页面下滑超过 100px（`window.scrollY`）时出现，点击平滑滚动到页面顶部。
+- 按钮和容器复用 `fixed-buttons.css` 里的基础样式（44×44 圆形、`html[dark]` 配色），位置在右、下各 24px；按钮隐藏时容器不占位置。
+- 小窗（`html.ytdc-mini`）、悬浮窗（`html.ytdc-float`）、播放器全屏（`html.ytdc-html-fullscreen`）时整组隐藏。
+- 在 `window` 捕获阶段监听 `scroll`，另在 `yt-navigate-finish` 时重算，单页应用切换视频后滚动位置归零也能正确隐藏。
+
 ## 9. 窗口模式
 
 ### 9.1 切换流程
@@ -1288,6 +1298,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 - 页面布局：`player:state.float` 为 true 时加 `ytdc-float`，样式与小窗相同（播放器铺满视口，8.6，含 Shorts 居中处理），再加圆角 8px。
 - 顶部悬浮条：渐变背景，左侧标题，右侧"恢复"（⤢，调用 `show()`）和"关闭"（✕，调用 `closePlayer()`）。悬停显示，与 YouTube 控制栏同步。
 - 恢复铺满的过渡（9.7 第 4 条）：`show()` 先给页面加 `ytdc-float-exiting`（背景透明、`body` 透明度 0）并等两帧，视图背景设为透明后原地放大；页面收到 `player:state.float = false` 后切换为完整布局，渲染两帧、再等 120ms 后发 `player:float-exit-ready`，主进程收到后移除隐藏类、恢复视图背景并聚焦。等待有超时兜底（隐藏 300ms / 完整布局 500ms），过渡期间回到悬浮窗或关闭播放页会作废这次过渡。
+- 恢复铺满通常没有导航，不会触发打开视频时的加载图，所以过渡开始时也先显示加载图（沿悬浮窗位置展开到铺满），页面按完整布局显示出来后隐藏。过渡期间若开始了新的导航，加载图交给导航的 `dom-ready` 隐藏。
 - 拖动：悬浮窗是主窗口里的一个视图，`-webkit-app-region: drag` 会拖动整个主窗口，不能用。改为在悬浮条上监听 `pointerdown`，按下并移动超过 3px 后发送 `player:float-drag { phase: 'start' }`，之后每帧最多发送一次 `move`，松开时发送 `end`。主进程用 `screen.getCursorScreenPoint()` 计算新位置后 `setBounds`，不依赖页面坐标。
 - 画面区域保持 YouTube 的行为（单击暂停 / 播放）。
 - 主窗口最小化、隐藏时悬浮窗随之不可见；主窗口进入小窗不会发生（小窗只能从播放页进入）。
@@ -1622,6 +1633,7 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 8. 关闭播放窗口后不再出声，重新打开视频正常。
 9. 按 `i` 不会出现 YouTube 页内小窗。
 10. header 右侧"客户端设置"按钮：切到主窗口（单窗口为悬浮窗），设置 modal 打开在"外观"分组。
+11. 视频页下滑超过 100px 后右下角出现"回到顶部"，点击平滑回顶；小窗、悬浮窗、播放器全屏时不显示。
 
 **单窗口模式**
 

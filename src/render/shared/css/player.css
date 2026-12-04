@@ -145,6 +145,14 @@ html.ytdc-embedded .ytdc-ph-close-page { display: inline-flex; }
 /* 播放器全屏：隐藏客户端 header，交给 YouTube 自己的全屏布局 */
 html.ytdc-html-fullscreen #ytdc-player-header { display: none !important; }
 
+/* ===== 右下角"回到顶部"（docs 8.11）===== */
+/* 小窗、悬浮窗、播放器全屏时不显示（按钮基础样式在 fixed-buttons.css） */
+html.ytdc-mini #ytdc-fixed-buttons,
+html.ytdc-float #ytdc-fixed-buttons,
+html.ytdc-html-fullscreen #ytdc-fixed-buttons {
+  display: none !important;
+}
+
 /* ===== 小窗、悬浮窗：播放器铺满视口（docs 8.6、9.4）===== */
 html.ytdc-mini,
 html.ytdc-mini body,
