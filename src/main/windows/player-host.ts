@@ -125,11 +125,13 @@ export abstract class PlayerHost {
   protected abstract hideLoading(): void
   protected abstract layoutLoading(): void
   protected abstract raiseLoading(): void
-  private loadingSeq = 0
+  protected loadingSeq = 0
 
+  /** 显示加载图，返回本次的序号：期间有新的导航时序号会被覆盖，用于只隐藏自己触发的那一次 */
   protected beginLoading() {
     this.loadingSeq++
     this.showLoading()
+    return this.loadingSeq
   }
 
   protected endLoading() {
@@ -722,6 +724,9 @@ export class SingleWindowHost extends PlayerHost {
     const seq = ++this.floatExitSeq
     const wc = view.webContents
     this.floatExitPending = true
+    // 悬浮窗恢复铺满通常没有导航（dom-ready 不会再触发），过渡期间也先显示加载图，
+    // 等页面按完整布局显示出来再隐藏（docs 9.4）
+    const loadingToken = this.beginLoading()
     try {
       view.setBackgroundColor('#00000000')
       await runScript(
@@ -747,6 +752,8 @@ export class SingleWindowHost extends PlayerHost {
       if (!wc.isDestroyed()) wc.focus()
     } finally {
       if (seq === this.floatExitSeq) this.floatExitPending = false
+      // 过渡期间开始了新的导航时由导航的 dom-ready 负责隐藏；过渡被打断（回到悬浮窗）也要收起
+      if (this.loadingSeq === loadingToken && !wc.isDestroyed() && !wc.isLoading()) this.endLoading()
     }
   }
 

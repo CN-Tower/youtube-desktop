@@ -1,0 +1,41 @@
+/* ===== 右下角悬浮按钮（docs 7.10、8.11）===== */
+/* 容器只有 0×0 的锚点，按钮绝对定位，按钮都隐藏时不会挡住页面点击 */
+#ytdc-fixed-buttons {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 0;
+  height: 0;
+  z-index: 2147482000; /* 高于 YouTube 的浮层，低于设置 modal 和三键 */
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+.ytdc-fixed-btn {
+  position: absolute;
+  right: 0;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #0f0f0f;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 0.15s;
+  -webkit-app-region: no-drag;
+}
+.ytdc-fixed-btn[hidden] { display: none; }
+html[dark] .ytdc-fixed-btn { background: #272727; color: #f1f1f1; }
+.ytdc-fixed-btn:hover { background: #f2f2f2; }
+html[dark] .ytdc-fixed-btn:hover { background: #3f3f3f; }
+.ytdc-fixed-btn:active { transform: scale(0.97); }
+.ytdc-fixed-btn:focus-visible { outline: none; }
+.ytdc-fixed-btn svg { width: 20px; height: 20px; flex: none; pointer-events: none; }
+.ytdc-fixed-to-top { bottom: 0; }
