@@ -1,0 +1,254 @@
+import { app, BrowserWindow, systemPreferences, type WebContents } from 'electron'
+import type { AppInfo } from '../shared/ipc'
+import { classify } from '../shared/urls'
+import { appState } from './app-state'
+import { INACTIVE, IS_DEV, IS_MAC, IS_WIN, UI_PLATFORM } from './env'
+import { onInvoke, onSend, push } from './ipc-router'
+import { initLog, log } from './log'
+import { buildMenu } from './menu'
+import { openExternal } from './nav-guard'
+import { applyProxy, effectiveProxy, setupSession, setupUserAgent } from './session'
+import { settings } from './settings'
+import { destroyTray, ensureTray } from './tray'
+import { checkForUpdates, installUpdate, startUpdater } from './updater'
+import { createMainWindow, getMainWindow, type MainWindowHooks, loadInMain, mainContents, reloadMain, showMainWindow } from './windows/main-window'
+import { PlayerManager } from './windows/player-host'
+
+// 开发时可以用 YTDC_USER_DATA 指定独立的数据目录（测试、并行调试用）
+if (IS_DEV && process.env.YTDC_USER_DATA) app.setPath('userData', process.env.YTDC_USER_DATA)
+// 开发时可以用 YTDC_DEBUG_PORT 打开 Chromium 远程调试端口（只监听 127.0.0.1），自动化验证用
+if (IS_DEV && process.env.YTDC_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.YTDC_DEBUG_PORT)
+// 后台测试实例的窗口通常被别的窗口挡住，不让 Chromium 因遮挡停止渲染，截图和页面状态才准确
+if (INACTIVE) {
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
+  app.commandLine.appendSwitch('disable-renderer-backgrounding')
+}
+
+initLog()
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+  process.exit(0)
+}
+
+setupUserAgent()
+
+let players: PlayerManager
+let mainHooks: MainWindowHooks | null = null
+
+/** 启动参数、第二个实例的参数里的 YouTube 地址：视频交给播放页，其它在主窗口打开（docs 13.5） */
+function handleArgv(argv: string[]) {
+  for (const arg of argv) {
+    if (!/^https?:\/\//i.test(arg)) continue
+    const c = classify(arg)
+    if (c.kind === 'video') void players.current.open(c.url, { reason: 'argv' })
+    else if (c.kind === 'site') loadInMain(c.url)
+  }
+}
+
+/** 主窗口关闭：macOS 隐藏（应用不退出）；Windows 按"关闭主窗口时"退出或最小化到托盘（docs 9.6、11.1） */
+function onMainCloseRequest(): boolean {
+  if (appState.quitting) return false
+  players.current.onMainWindowClose()
+  const win = getMainWindow()
+  if (!win) return false
+  if (IS_MAC) {
+    if (win.isFullScreen()) {
+      win.once('leave-full-screen', () => win.hide())
+      win.setFullScreen(false)
+    } else win.hide()
+    return true
+  }
+  if (settings().get().closeMainWindow === 'tray') {
+    ensureTray()
+    win.hide()
+    return true
+  }
+  app.quit()
+  return true
+}
+
+function closeMainWindowByUser() {
+  getMainWindow()?.close()
+}
+
+/** 只记录路径，不记录查询参数 */
+function safePath(url: string) {
+  try {
+    return new URL(url).pathname.slice(0, 80)
+  } catch {
+    return 'invalid'
+  }
+}
+
+/**
+ * macOS 双击标题栏：按系统设置"连按窗口标题栏以…"缩放或最小化（docs 7.6）。
+ * Electron 45 内置的 Chromium（native_widget_mac_nswindow.mm）也会读取 AppleActionOnDoubleClick，
+ * 拖拽区域上的双击可能已经由系统处理。为了不处理两次（缩放两次等于没变），页面报告双击后等 250ms：
+ * 这段时间里窗口已经开始缩放或最小化，就认为系统处理了，不再重复。
+ */
+function titlebarDoubleClick(win: BrowserWindow | null) {
+  if (!win || !IS_MAC) return
+  let nativeHandled = false
+  const mark = () => (nativeHandled = true)
+  const events = ['resize', 'maximize', 'unmaximize', 'minimize'] as const
+  for (const evt of events) win.on(evt as 'resize', mark)
+  setTimeout(() => {
+    if (win.isDestroyed()) return
+    for (const evt of events) win.off(evt as 'resize', mark)
+    const action = systemPreferences.getUserDefault('AppleActionOnDoubleClick', 'string')
+    if (nativeHandled) return log.info('[window] titlebar dblclick handled natively')
+    log.info(`[window] titlebar dblclick fallback, action=${action || 'default'}`)
+    if (action === 'None') return
+    if (action === 'Minimize') return win.minimize()
+    if (win.isMaximized()) win.unmaximize()
+    else win.maximize()
+  }, 250)
+}
+
+function setThemeBackground(wc: WebContents, host: BrowserWindow | null, theme: 'dark' | 'light') {
+  const color = theme === 'dark' ? '#0f0f0f' : '#ffffff'
+  if (host && host.webContents === wc) host.setBackgroundColor(color)
+}
+
+function registerIpc() {
+  // ---- 窗口 ----
+  onSend('window:minimize', (_p, { host }) => host?.minimize())
+  onSend('window:toggle-maximize', (_p, { host }) => {
+    if (!host) return
+    if (host.isMaximized()) host.unmaximize()
+    else host.maximize()
+  })
+  onSend('window:close', (_p, { role }) => {
+    if (role === 'player') players.current.handleWindowClose()
+    else closeMainWindowByUser()
+  })
+  onSend('window:titlebar-dblclick', (_p, { host }) => titlebarDoubleClick(host))
+
+  // ---- 主窗口导航 ----
+  onSend('nav:back', (_p, { wc }) => wc.navigationHistory.canGoBack() && wc.navigationHistory.goBack())
+  onSend('nav:forward', (_p, { wc }) => wc.navigationHistory.canGoForward() && wc.navigationHistory.goForward())
+  onSend('nav:reload', () => reloadMain())
+
+  // ---- 视频与跳转：带 URL 的通道在主进程再分类一次（docs 6.3）----
+  onSend('video:open', (p) => {
+    const raw = String(p?.url ?? '')
+    const c = classify(raw)
+    if (c.kind !== 'video') return log.warn(`[ipc] video:open rejected non-video url (path ${safePath(raw)})`)
+    void players.current.open(c.url, { reason: 'intercept' })
+  })
+  onSend('main:open-url', (p) => {
+    const c = classify(String(p?.url ?? ''))
+    if (c.kind === 'site' || c.kind === 'login') loadInMain(c.url)
+    else if (c.kind === 'video') void players.current.open(c.url, { reason: 'player-link' })
+    else if (c.kind === 'external') openExternal(c.url)
+  })
+
+  // ---- 播放页 ----
+  onSend('player:go-main', () => players.current.goMain())
+  onSend('player:toggle-pin', () => players.current.togglePin())
+  onSend('player:enter-mini', () => void players.current.enterMini())
+  onSend('player:exit-mini', () => players.current.exitMini())
+  onSend('player:toggle-mini', () => players.current.toggleMini())
+  onSend('player:close', () => void players.current.closePage())
+  onSend('player:restore', () => players.current.restore())
+  onSend('player:video-ratio', (ratio) => players.current.setVideoRatio(Number(ratio)))
+  onSend('player:float-drag', (p) => {
+    if (p && (p.phase === 'start' || p.phase === 'move' || p.phase === 'end')) players.current.floatDrag(p.phase)
+  })
+  onSend('player:bar-visible', (v) => players.current.setBarVisible(!!v))
+
+  // ---- 其它 ----
+  onSend('app:theme', (theme, { wc, host }) => {
+    if (theme === 'dark' || theme === 'light') setThemeBackground(wc, host, theme)
+  })
+  onSend('app:log', (p, { role }) => {
+    if (!p || typeof p.message !== 'string') return
+    const msg = `[page:${role}] ${p.message.slice(0, 500)}`
+    if (p.level === 'error') log.error(msg)
+    else if (p.level === 'warn') log.warn(msg)
+    else log.info(msg)
+  })
+
+  // ---- 设置 ----
+  onInvoke('settings:get', () => settings().get())
+  onInvoke('settings:set', (patch) => settings().set(patch))
+  onInvoke('window-mode:set', (mode) => players.switchMode(mode))
+  onInvoke('app:check-update', () => checkForUpdates())
+  onInvoke('app:install-update', () => installUpdate())
+  onInvoke('app:info', (): AppInfo => ({
+    name: app.name,
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    platform: UI_PLATFORM,
+    playerOpened: players.current.state.opened,
+  }))
+  onInvoke('app:open-external', (p) => openExternal(String(p?.url ?? '')))
+}
+
+app.on('second-instance', (_e, argv) => {
+  showMainWindow()
+  if (players) handleArgv(argv.slice(1))
+})
+
+app.on('before-quit', () => {
+  appState.quitting = true
+})
+
+app.on('window-all-closed', () => {
+  if (!IS_MAC) app.quit()
+})
+
+app.on('activate', () => {
+  // 点 Dock 图标重新显示主界面（macOS 惯例，docs 9.6）。主窗口被页面 window.close() 等方式销毁时重新创建
+  if (getMainWindow()) showMainWindow()
+  else if (mainHooks && app.isReady()) createMainWindow(mainHooks)
+})
+
+app.on('will-quit', () => destroyTray())
+
+app.on('web-contents-created', (_e, wc) => {
+  // 不允许任何页面创建 <webview>
+  wc.on('will-attach-webview', (e) => e.preventDefault())
+  // 后台测试实例（YTDC_INACTIVE=1）一律静音，不打扰正在用电脑的人
+  if (INACTIVE) wc.setAudioMuted(true)
+  wc.on('preload-error', (_e, path, error) => log.error(`[preload] ${path} failed:`, error))
+  wc.on('render-process-gone', (_e, d) => log.error(`[render] wc#${wc.id} gone: ${d.reason}`))
+})
+
+app.whenReady().then(async () => {
+  const s = settings().get()
+  await setupSession(s.proxy)
+
+  mainHooks = {
+    proxyInfo: () => effectiveProxy(settings().get().proxy),
+    openVideo: (url, reason) => void players.current.open(url, { reason }),
+    onCloseRequest: onMainCloseRequest,
+    onFocus: () => players?.current.onMainFocus(),
+  }
+  createMainWindow(mainHooks)
+
+  players = new PlayerManager(s.windowMode, { closeMainWindow: closeMainWindowByUser }, (mode) => settings().setWindowMode(mode))
+  players.onSwitching((v) => push(mainContents(), 'window-mode:switching', v))
+
+  settings().onChange((next, prev) => {
+    push(mainContents(), 'settings:changed', next)
+    if (JSON.stringify(next.proxy) !== JSON.stringify(prev.proxy)) {
+      // 代理切换后重新加载主窗口和播放页（docs 11.1）
+      void applyProxy(next.proxy).then(() => {
+        reloadMain()
+        const pwc = players.current.contents()
+        if (pwc && players.current.state.opened) pwc.reload()
+      })
+    }
+    if (IS_WIN && next.closeMainWindow === 'quit' && prev.closeMainWindow === 'tray') destroyTray()
+  })
+
+  registerIpc()
+  buildMenu()
+  startUpdater((st) => push(mainContents(), 'update:status', st))
+
+  handleArgv(process.argv.slice(1))
+  log.info(`[app] ready v${app.getVersion()} electron ${process.versions.electron} mode=${s.windowMode}${IS_DEV ? ' (dev)' : ''}`)
+})

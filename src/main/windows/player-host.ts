@@ -1,0 +1,717 @@
+import { BrowserWindow, WebContentsView, screen, type Rectangle, type WebContents } from 'electron'
+import type { FloatDragPhase, ModeSwitchResult, PlayerPageState } from '../../shared/ipc'
+import type { WindowMode } from '../../shared/settings'
+import { classify, withStartTime } from '../../shared/urls'
+import { appState } from '../app-state'
+import { IS_MAC, UI_MAC, presentWindow } from '../env'
+import { push, pushWindowState, registerContents } from '../ipc-router'
+import { log } from '../log'
+import { attachNavGuard } from '../nav-guard'
+import { getStore } from '../store'
+import { getMainWindow, loadInMain, mainContents, showMainWindow } from './main-window'
+import { initTrafficLight, MAIN_TRAFFIC_LIGHT, PLAYER_TRAFFIC_LIGHT, setTrafficLight, setTrafficLightVisible } from './traffic-light'
+import {
+  MAIN_WINDOW,
+  PLAYER_WINDOW,
+  mainWindowState,
+  miniMinSize,
+  miniSize,
+  miniWindowState,
+  playerWindowState,
+  type WindowStateKeeper,
+} from './window-state'
+import { webPreferences } from './web-preferences'
+import { openLoginWindow } from './login-window'
+
+export interface OpenOptions {
+  reason: string
+  /** 窗口模式切换后恢复：原来是暂停的 */
+  startPaused?: boolean
+  /** 窗口模式切换后恢复：不恢复小窗（docs 9.1 第 6 步） */
+  noMini?: boolean
+}
+
+export interface ResumeInfo {
+  url: string
+  t: number
+  paused: boolean
+}
+
+export interface HostCallbacks {
+  /** 单窗口模式下播放页 header 的 ✕（Windows）：关闭播放页后按"关闭主窗口时"处理主窗口 */
+  closeMainWindow(): void
+}
+
+const FLOAT = { width: 368, height: 207, margin: 24, minTop: 64 }
+const BAR_HEIGHT = 48
+
+function sameVideo(a: string, b: string) {
+  const ca = classify(a)
+  const cb = classify(b)
+  if (ca.kind !== 'video' || cb.kind !== 'video') return false
+  const id = (u: string) => {
+    const x = new URL(u)
+    return x.pathname === '/watch' ? x.searchParams.get('v') : x.pathname
+  }
+  return id(ca.url) === id(cb.url)
+}
+
+function waitEvent(win: BrowserWindow, evt: 'leave-full-screen', timeout = 1500) {
+  return new Promise<void>((resolve) => {
+    const t = setTimeout(done, timeout)
+    function done() {
+      clearTimeout(t)
+      win.off(evt, done)
+      resolve()
+    }
+    win.once(evt, done)
+  })
+}
+
+/**
+ * 播放页承载（docs 5.1 PlayerHost）：对外提供 open、goMain、togglePin、enterMini、exitMini、close，
+ * 多窗口用独立播放窗口，单窗口用主窗口上的 WebContentsView。
+ */
+export abstract class PlayerHost {
+  abstract readonly mode: WindowMode
+  readonly state = {
+    opened: false,
+    shown: false,
+    pinned: false,
+    mini: false,
+    float: false,
+    videoRatio: 16 / 9,
+    startPaused: false,
+  }
+  private preMini: { maximized: boolean; pinned: boolean } | null = null
+  private cursorTimer: NodeJS.Timeout | null = null
+  private lastHover = ''
+
+  constructor(protected readonly cb: HostCallbacks) {}
+
+  abstract hostWindow(): BrowserWindow | null
+  abstract contents(): WebContents | null
+  protected abstract normalState(): WindowStateKeeper
+  protected abstract normalMinSize(): [number, number]
+  abstract open(url: string, opts: OpenOptions): Promise<void>
+  abstract goMain(): void
+  /** 单窗口"关闭当前页"、悬浮窗 ✕；多窗口为关闭（隐藏）播放窗口 */
+  abstract closePage(): Promise<void> | void
+  /** 播放页 header 的 ✕（Windows 三键）、window:close */
+  abstract handleWindowClose(): void
+  /** 主窗口 close 事件，返回 true 表示已处理（阻止默认关闭） */
+  abstract onMainWindowClose(): boolean
+  /** 窗口模式切换：彻底销毁 */
+  abstract destroy(): Promise<void>
+  restore(): void {}
+  floatDrag(_phase: FloatDragPhase): void {}
+  onMainFocus(): void {}
+
+  pageState(): PlayerPageState {
+    const s = this.state
+    return { embedded: this.mode === 'single', pinned: s.pinned, mini: s.mini, float: s.float, startPaused: s.startPaused }
+  }
+
+  pushState() {
+    push(this.contents(), 'player:state', this.pageState())
+  }
+
+  /** 播放页 webContents 的公共初始化：角色登记、导航守卫、状态推送、兜底分流 */
+  protected setupContents(wc: WebContents) {
+    registerContents(wc, 'player', () => this.hostWindow())
+    attachNavGuard(wc, 'player', {
+      openVideo: (url) => void wc.loadURL(url),
+      openInMain: (url) => loadInMain(url),
+      openLogin: (url) => openLoginWindow(url),
+    })
+    wc.on('dom-ready', () => {
+      if (wc.getURL() === 'about:blank') return
+      this.pushState()
+      const host = this.hostWindow()
+      if (host) pushWindowState(host)
+      // startPaused 只对窗口模式切换后的第一次加载有效
+      this.state.startPaused = false
+    })
+    // 兜底（docs 8.7）：播放页跳到了非视频页面，交给主窗口，播放页回退
+    wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
+      if (!isMainFrame) return
+      const c = classify(url)
+      if (c.kind === 'site') {
+        log.warn('[nav] fallback did-navigate-in-page hit (player → site)')
+        loadInMain(c.url)
+        if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+      }
+    })
+  }
+
+  // ---- 固定（docs 8.5）----
+
+  setPinned(pinned: boolean, silent = false) {
+    const win = this.hostWindow()
+    if (!win) return
+    win.setAlwaysOnTop(pinned, 'floating')
+    this.state.pinned = pinned
+    if (!silent) this.pushState()
+  }
+
+  togglePin() {
+    if (!this.state.opened) return
+    this.setPinned(!this.state.pinned)
+  }
+
+  // ---- 小窗（docs 8.6、9.5）----
+
+  canEnterMini() {
+    return this.state.opened
+  }
+
+  async enterMini() {
+    const win = this.hostWindow()
+    if (!win || this.state.mini || !this.canEnterMini()) return
+    if (win.isFullScreen()) {
+      win.setFullScreen(false)
+      await waitEvent(win, 'leave-full-screen')
+    }
+    this.preMini = { maximized: win.isMaximized(), pinned: this.state.pinned }
+    this.normalState().unmanage() // 正常尺寸不被小窗覆盖
+    if (this.preMini.maximized) win.unmaximize()
+    win.setMaximizable(false)
+    win.setFullScreenable(false)
+    const ratio = this.state.videoRatio
+    const [mw, mh] = miniMinSize(ratio)
+    win.setMinimumSize(mw, mh)
+    win.setBounds(miniWindowState.boundsFor(ratio, win), IS_MAC && win.isVisible())
+    win.setAspectRatio(ratio)
+    miniWindowState.manage(win)
+    this.setPinned(true, true)
+    setTrafficLightVisible(win, false)
+    this.state.mini = true
+    this.pushState()
+    this.startCursorWatch(win)
+    log.info(`[player] enter mini (${this.mode})`)
+  }
+
+  exitMini() {
+    const win = this.hostWindow()
+    if (!win || !this.state.mini) return // 幂等，多个入口都会调用
+    this.stopCursorWatch()
+    miniWindowState.unmanage()
+    win.setAspectRatio(0)
+    win.setMaximizable(true)
+    win.setFullScreenable(true)
+    const [mw, mh] = this.normalMinSize()
+    win.setMinimumSize(mw, mh)
+    win.setBounds(this.normalState().bounds(), IS_MAC && win.isVisible())
+    this.normalState().manage(win)
+    if (this.preMini?.maximized) win.maximize()
+    this.state.mini = false
+    this.setPinned(this.preMini?.pinned ?? false, true)
+    setTrafficLightVisible(win, true)
+    this.preMini = null
+    this.pushState()
+    log.info(`[player] exit mini (${this.mode})`)
+  }
+
+  toggleMini() {
+    if (this.state.mini) this.exitMini()
+    else void this.enterMini()
+  }
+
+  /**
+   * 页面在 loadedmetadata 时上报视频宽高比。小窗中换了比例不同的视频：docs 8.6 原为保持宽度重算高度，
+   * 横屏 480 宽切到竖屏会变成 480×853，所以改为保持长边、右下角不动（docs 17.1）。
+   */
+  setVideoRatio(ratio: number) {
+    if (!Number.isFinite(ratio) || ratio < 0.2 || ratio > 5) return
+    if (Math.abs(ratio - this.state.videoRatio) < 0.01) return
+    this.state.videoRatio = ratio
+    const win = this.hostWindow()
+    if (!win || !this.state.mini) return
+    const b = win.getBounds()
+    const size = miniSize(ratio, Math.max(b.width, b.height))
+    const [mw, mh] = miniMinSize(ratio)
+    win.setAspectRatio(0)
+    win.setMinimumSize(mw, mh)
+    win.setBounds({ x: b.x + b.width - size.width, y: b.y + b.height - size.height, ...size })
+    win.setAspectRatio(ratio)
+  }
+
+  /** 小窗悬浮条显示时 macOS 交通灯一起显示（docs 8.6） */
+  setBarVisible(visible: boolean) {
+    const win = this.hostWindow()
+    if (win && this.state.mini) setTrafficLightVisible(win, visible)
+  }
+
+  /** Windows 下拖拽区域属于非客户区，页面收不到鼠标事件，小窗期间由主进程每 100ms 轮询鼠标位置 */
+  private startCursorWatch(win: BrowserWindow) {
+    this.stopCursorWatch()
+    this.lastHover = ''
+    this.cursorTimer = setInterval(() => {
+      if (win.isDestroyed()) return this.stopCursorWatch()
+      const p = screen.getCursorScreenPoint()
+      const b = win.getContentBounds()
+      const inWindow = win.isVisible() && p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height
+      const inBar = inWindow && p.y < b.y + BAR_HEIGHT
+      const key = `${inWindow}|${inBar}`
+      if (key === this.lastHover) return
+      this.lastHover = key
+      push(this.contents(), 'player:hover', { inWindow, inBar })
+    }, 100)
+  }
+
+  private stopCursorWatch() {
+    if (this.cursorTimer) clearInterval(this.cursorTimer)
+    this.cursorTimer = null
+  }
+
+  protected resetState() {
+    this.stopCursorWatch()
+    Object.assign(this.state, { opened: false, shown: false, pinned: false, mini: false, float: false, startPaused: false })
+    this.preMini = null
+  }
+
+  /** 窗口模式切换第 3 步：读取恢复信息（在播放页主世界执行，超时 1s，失败时只恢复地址） */
+  async readResume(): Promise<ResumeInfo | null> {
+    const wc = this.contents()
+    if (!this.state.opened || !wc || wc.isDestroyed()) return null
+    const url = wc.getURL()
+    if (classify(url).kind !== 'video') return null
+    const script = `(() => {
+      const v = document.querySelector('#movie_player video') || document.querySelector('#shorts-player video') || document.querySelector('video')
+      return { url: location.href, t: Math.floor(v ? v.currentTime : 0), paused: v ? v.paused : false }
+    })()`
+    try {
+      const r = (await Promise.race([
+        wc.executeJavaScript(script, true),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1000)),
+      ])) as ResumeInfo
+      return { url: classify(r.url).url, t: Number(r.t) || 0, paused: !!r.paused }
+    } catch (e) {
+      log.warn('[player] read resume failed, only url restored:', (e as Error).message)
+      return { url: classify(url).url, t: 0, paused: false }
+    }
+  }
+}
+
+// =============================================================================
+// 多窗口：独立播放窗口（docs 8）
+// =============================================================================
+
+export class MultiWindowHost extends PlayerHost {
+  readonly mode = 'multi' as const
+  private win: BrowserWindow | null = null
+
+  hostWindow() {
+    return this.win && !this.win.isDestroyed() ? this.win : null
+  }
+  contents() {
+    return this.hostWindow()?.webContents ?? null
+  }
+  protected normalState() {
+    return playerWindowState
+  }
+  protected normalMinSize(): [number, number] {
+    return [PLAYER_WINDOW.minWidth, PLAYER_WINDOW.minHeight]
+  }
+
+  private ensureWindow(): BrowserWindow {
+    const existing = this.hostWindow()
+    if (existing) return existing
+    const win = new BrowserWindow({
+      ...playerWindowState.bounds(),
+      minWidth: PLAYER_WINDOW.minWidth,
+      minHeight: PLAYER_WINDOW.minHeight,
+      show: false,
+      titleBarStyle: 'hidden',
+      ...(IS_MAC ? { trafficLightPosition: PLAYER_TRAFFIC_LIGHT } : {}),
+      backgroundColor: '#0f0f0f',
+      webPreferences: webPreferences('player'),
+    })
+    this.win = win
+    initTrafficLight(win, PLAYER_TRAFFIC_LIGHT)
+    if (!UI_MAC) setTrafficLightVisible(win, false)
+    if (playerWindowState.isMaximized()) win.maximize()
+    playerWindowState.manage(win)
+    this.setupContents(win.webContents)
+
+    for (const evt of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'focus', 'blur'] as const) {
+      win.on(evt as 'focus', () => pushWindowState(win))
+    }
+    // 关闭 = 隐藏并换成 about:blank，复用窗口（docs 8.8）；退出应用时放开
+    win.on('close', (e) => {
+      if (appState.quitting) return
+      e.preventDefault()
+      void this.closePage()
+    })
+    win.on('closed', () => {
+      this.win = null
+      this.resetState()
+    })
+    return win
+  }
+
+  async open(url: string, opts: OpenOptions) {
+    const win = this.ensureWindow()
+    const wc = win.webContents
+    this.state.startPaused = !!opts.startPaused
+    const already = this.state.opened && sameVideo(wc.getURL(), url)
+    if (!already) void wc.loadURL(url)
+    const wasHidden = !win.isVisible()
+    this.state.opened = true
+    this.state.shown = true
+    if (wasHidden && !opts.noMini && getStore().get('windowState.playerWasMini')) {
+      // 上次关闭时是小窗：先在隐藏状态下进入小窗，再显示，避免先大后小
+      await this.enterMini()
+    }
+    presentWindow(win)
+    this.pushState()
+    log.info(`[player] open (multi, ${opts.reason})${already ? ' same video' : ''}`)
+  }
+
+  goMain() {
+    log.info('[player] go main (multi)')
+    // 与参考项目一致：取消置顶，主窗口才能到前面；小窗状态下不取消（docs 8.4）
+    if (this.state.pinned && !this.state.mini) this.setPinned(false)
+    showMainWindow()
+  }
+
+  async closePage() {
+    const win = this.hostWindow()
+    if (!win || !this.state.opened) {
+      win?.hide()
+      return
+    }
+    if (win.isFullScreen()) {
+      win.setFullScreen(false)
+      await waitEvent(win, 'leave-full-screen')
+    }
+    const wasMini = this.state.mini
+    getStore().set('windowState.playerWasMini', wasMini)
+    win.hide()
+    if (wasMini) this.exitMini()
+    if (this.state.pinned) this.setPinned(false, true)
+    void win.webContents.loadURL('about:blank') // 停止播放、释放页面内存
+    this.state.opened = false
+    this.state.shown = false
+    log.info('[player] closed (multi)')
+  }
+
+  handleWindowClose() {
+    this.hostWindow()?.close()
+  }
+
+  onMainWindowClose() {
+    return false
+  }
+
+  async destroy() {
+    const win = this.hostWindow()
+    if (!win) return this.resetState()
+    if (this.state.mini) this.exitMini()
+    if (this.state.pinned) this.setPinned(false, true)
+    playerWindowState.unmanage()
+    win.destroy()
+    this.win = null
+    this.resetState()
+  }
+}
+
+// =============================================================================
+// 单窗口：主窗口上的 WebContentsView（docs 9）
+// =============================================================================
+
+export class SingleWindowHost extends PlayerHost {
+  readonly mode = 'single' as const
+  private view: WebContentsView | null = null
+  /** 悬浮窗位置按到内容区右、下边缘的距离记录，只保存在内存（docs 9.4） */
+  private floatPos = { right: FLOAT.margin, bottom: FLOAT.margin }
+  private drag: { cursor: Electron.Point; bounds: Rectangle } | null = null
+  private detach: (() => void) | null = null
+
+  constructor(cb: HostCallbacks) {
+    super(cb)
+    const main = getMainWindow()
+    if (main) {
+      const relayout = () => this.layout()
+      const events = ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore'] as const
+      for (const evt of events) main.on(evt as 'resize', relayout)
+      this.detach = () => {
+        if (main.isDestroyed()) return
+        for (const evt of events) main.off(evt as 'resize', relayout)
+      }
+    }
+  }
+
+  hostWindow() {
+    return getMainWindow()
+  }
+  contents() {
+    const wc = this.view?.webContents
+    return wc && !wc.isDestroyed() ? wc : null
+  }
+  protected normalState() {
+    return mainWindowState
+  }
+  protected normalMinSize(): [number, number] {
+    return [MAIN_WINDOW.minWidth, MAIN_WINDOW.minHeight]
+  }
+  canEnterMini() {
+    return this.state.opened && this.state.shown // 小窗只能从铺满的播放页进入
+  }
+
+  private ensureView(): WebContentsView {
+    if (this.view && !this.view.webContents.isDestroyed()) return this.view
+    const view = new WebContentsView({ webPreferences: webPreferences('player') })
+    view.setBackgroundColor('#0f0f0f')
+    this.view = view
+    this.setupContents(view.webContents)
+    return view
+  }
+
+  /** coverMain：主页面清掉拖拽区域、保持渲染（docs 9.3、9.7 第 1、2 条） */
+  private coverMain(covered: boolean) {
+    const wc = mainContents()
+    if (!wc) return
+    push(wc, 'main:covered', covered)
+    wc.setBackgroundThrottling(!covered)
+  }
+
+  async open(url: string, opts: OpenOptions) {
+    const view = this.ensureView()
+    const wc = view.webContents
+    this.state.startPaused = !!opts.startPaused
+    const already = this.state.opened && sameVideo(wc.getURL(), url)
+    if (!already) void wc.loadURL(url)
+    this.state.opened = true
+    showMainWindow()
+    this.show()
+    log.info(`[player] open (single, ${opts.reason})${already ? ' same video' : ''}`)
+  }
+
+  /** 播放页铺满主窗口：打开视频、悬浮窗"恢复" */
+  private show() {
+    const main = getMainWindow()
+    const view = this.view
+    if (!main || !view) return
+    if (this.state.shown) {
+      this.pushState()
+      view.webContents.focus()
+      return
+    }
+    this.coverMain(true) // 先通知主页面清掉拖拽区域，再挂载视图
+    if (this.state.float) this.state.float = false
+    else main.contentView.addChildView(view)
+    view.setBorderRadius(0)
+    this.state.shown = true
+    this.layout()
+    setTrafficLight(main, PLAYER_TRAFFIC_LIGHT)
+    this.pushState()
+    view.webContents.focus()
+  }
+
+  restore() {
+    if (this.state.float) this.show()
+  }
+
+  goMain() {
+    const main = getMainWindow()
+    if (!main || !this.state.shown) return
+    log.info('[player] go main (single → float)')
+    if (this.state.mini) this.exitMini() // 单窗口下小窗是主窗口本身，先恢复
+    if (this.state.pinned) this.setPinned(false, true)
+    this.state.shown = false
+    this.coverMain(false)
+    setTrafficLight(main, MAIN_TRAFFIC_LIGHT)
+    this.enterFloat()
+    this.pushState()
+    main.webContents.focus()
+  }
+
+  private enterFloat() {
+    const main = getMainWindow()
+    const view = this.view
+    if (!main || !view) return
+    this.state.float = true
+    if (IS_MAC) {
+      // docs 9.7 第 5 条：macOS 视图位置和页面画面分别提交，先移除视图，50ms 后按悬浮窗尺寸重新挂载
+      main.contentView.removeChildView(view)
+      setTimeout(() => {
+        if (!this.state.float || this.view !== view || main.isDestroyed()) return
+        this.layout()
+        view.setBorderRadius(8)
+        main.contentView.addChildView(view)
+      }, 50)
+    } else {
+      this.layout()
+      view.setBorderRadius(8)
+    }
+  }
+
+  async closePage() {
+    const main = getMainWindow()
+    const view = this.view
+    if (!main || !view || !this.state.opened) return
+    if (this.state.mini) this.exitMini()
+    if (this.state.pinned) this.setPinned(false, true)
+    main.contentView.removeChildView(view)
+    void view.webContents.loadURL('about:blank') // 保留 webContents，下次打开更快
+    Object.assign(this.state, { opened: false, shown: false, float: false })
+    this.coverMain(false)
+    setTrafficLight(main, MAIN_TRAFFIC_LIGHT)
+    main.webContents.focus()
+    log.info('[player] closed (single)')
+  }
+
+  handleWindowClose() {
+    void this.closePage()
+    this.cb.closeMainWindow()
+  }
+
+  /** macOS 红灯、Cmd+W：播放页铺满时先关闭播放页，主窗口照常按平台规则处理（docs 9.6） */
+  onMainWindowClose() {
+    if (this.state.opened && (this.state.shown || this.state.mini)) void this.closePage()
+    return false
+  }
+
+  /** 切到其它应用再切回来，焦点回到主页面；播放页铺满时还给播放视图（docs 9.7 第 3 条） */
+  onMainFocus() {
+    setImmediate(() => {
+      if (this.state.shown && this.view && !this.view.webContents.isDestroyed()) this.view.webContents.focus()
+    })
+  }
+
+  private floatBounds(): Rectangle | null {
+    const main = getMainWindow()
+    if (!main) return null
+    const { width, height } = main.getContentBounds()
+    const w = FLOAT.width
+    const h = FLOAT.height
+    const x = Math.max(0, Math.min(width - w, width - w - this.floatPos.right))
+    const y = Math.max(FLOAT.minTop, Math.min(height - h, height - h - this.floatPos.bottom))
+    return { x: Math.round(x), y: Math.round(y), width: w, height: h }
+  }
+
+  /** 按 getContentBounds 重算，不用自动缩放（docs 9.2） */
+  layout() {
+    const main = getMainWindow()
+    const view = this.view
+    if (!main || !view) return
+    if (this.state.float) {
+      const b = this.floatBounds()
+      if (b) view.setBounds(b)
+    } else if (this.state.shown) {
+      const { width, height } = main.getContentBounds()
+      view.setBounds({ x: 0, y: 0, width, height })
+    }
+  }
+
+  /** 悬浮窗拖动：页面只报告阶段，位置由主进程按鼠标屏幕坐标计算（docs 9.4） */
+  floatDrag(phase: FloatDragPhase) {
+    const main = getMainWindow()
+    const view = this.view
+    if (!main || !view || !this.state.float) return
+    if (phase === 'start') {
+      this.drag = { cursor: screen.getCursorScreenPoint(), bounds: view.getBounds() }
+      return
+    }
+    if (!this.drag) return
+    const p = screen.getCursorScreenPoint()
+    const { width, height } = main.getContentBounds()
+    const b = this.drag.bounds
+    const x = Math.max(0, Math.min(width - b.width, b.x + p.x - this.drag.cursor.x))
+    const y = Math.max(FLOAT.minTop, Math.min(height - b.height, b.y + p.y - this.drag.cursor.y))
+    this.floatPos = { right: width - b.width - x, bottom: height - b.height - y }
+    view.setBounds({ x: Math.round(x), y: Math.round(y), width: b.width, height: b.height })
+    if (phase === 'end') this.drag = null
+  }
+
+  async destroy() {
+    const main = getMainWindow()
+    const view = this.view
+    if (this.state.mini) this.exitMini()
+    if (this.state.pinned) this.setPinned(false, true)
+    if (main && view) {
+      main.contentView.removeChildView(view)
+      setTrafficLight(main, MAIN_TRAFFIC_LIGHT)
+    }
+    this.coverMain(false)
+    view?.webContents.close()
+    this.view = null
+    this.detach?.()
+    this.detach = null
+    this.resetState()
+  }
+}
+
+// =============================================================================
+// 窗口模式切换（docs 9.1）
+// =============================================================================
+
+export class PlayerManager {
+  private host: PlayerHost
+  private switching = false
+  private listeners = new Set<(switching: boolean) => void>()
+
+  constructor(
+    mode: WindowMode,
+    private readonly cb: HostCallbacks,
+    private readonly persistMode: (mode: WindowMode) => void,
+  ) {
+    this.host = this.create(mode)
+  }
+
+  private create(mode: WindowMode): PlayerHost {
+    return mode === 'single' ? new SingleWindowHost(this.cb) : new MultiWindowHost(this.cb)
+  }
+
+  get current(): PlayerHost {
+    return this.host
+  }
+
+  get isSwitching() {
+    return this.switching
+  }
+
+  onSwitching(fn: (switching: boolean) => void) {
+    this.listeners.add(fn)
+  }
+
+  private emit(v: boolean) {
+    for (const fn of this.listeners) fn(v)
+  }
+
+  /** 关闭后按新模式重新打开，不在两种承载方式之间迁移 webContents */
+  async switchMode(mode: WindowMode): Promise<ModeSwitchResult> {
+    if (mode !== 'multi' && mode !== 'single') return { ok: false, reason: 'invalid' }
+    if (this.switching) return { ok: false, reason: 'busy' }
+    if (mode === this.host.mode) return { ok: true }
+    this.switching = true
+    this.emit(true)
+    const from = this.host.mode
+    try {
+      const resume = await this.host.readResume()
+      await this.host.destroy()
+      this.host = this.create(mode)
+      this.persistMode(mode)
+      if (resume) {
+        try {
+          await this.host.open(withStartTime(resume.url, resume.t), {
+            reason: 'mode-switch',
+            startPaused: resume.paused,
+            noMini: true,
+          })
+        } catch (e) {
+          log.error('[mode] reopen failed', e) // 设置已经生效，用户可以重新打开视频
+        }
+      }
+      log.info(`[mode] switched ${from} → ${mode}${resume ? ` (resume t=${resume.t}s paused=${resume.paused})` : ''}`)
+      return { ok: true }
+    } catch (e) {
+      log.error('[mode] switch failed', e)
+      return { ok: false, reason: 'error' }
+    } finally {
+      this.switching = false
+      this.emit(false)
+    }
+  }
+}

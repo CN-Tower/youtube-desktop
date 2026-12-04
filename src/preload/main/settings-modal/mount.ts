@@ -1,0 +1,107 @@
+import { createApp, ref, type App as VueApp } from 'vue'
+import { htmlClass } from '../../shared/dom'
+import { PLATFORM } from '../../shared/platform'
+import { currentTheme, watchTheme } from '../../shared/theme'
+import css from './settings.css?inline'
+import App from './App.vue'
+import { MODAL_API, type SettingsTab } from './api'
+
+export interface SettingsModal {
+  open(tab?: SettingsTab): void
+  close(): void
+  toggle(): void
+  isOpen(): boolean
+}
+
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+
+/**
+ * 设置 modal（docs 7.7）：document.body 下的挂载点 + closed Shadow DOM，页面脚本拿不到内部节点。
+ * 样式以 ?inline 导入后放进 adoptedStyleSheets。首次打开时才挂载 Vue 应用。
+ */
+export function createSettingsModal(opts: { onOpenChange(open: boolean): void; returnFocus(): HTMLElement | null }): SettingsModal {
+  let host: HTMLDivElement | null = null
+  let root: ShadowRoot | null = null
+  let app: VueApp | null = null
+  let opened = false
+  const requestedTab = ref<SettingsTab | null>(null)
+
+  const ensureHost = () => {
+    if (host && host.isConnected) return
+    if (!host) {
+      host = document.createElement('div')
+      host.id = 'ytdc-settings-host'
+      // 宿主元素本身不占位置；内部遮罩 fixed 铺满
+      host.style.cssText = 'position:fixed;inset:0;z-index:2147482500;display:none;'
+      root = host.attachShadow({ mode: 'closed' })
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(css)
+      root.adoptedStyleSheets = [sheet]
+      watchTheme((t) => host?.setAttribute('data-theme', t))
+    }
+    document.body.append(host)
+  }
+
+  const focusables = () => (root ? Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)) : [])
+
+  // 打开期间拦截键盘事件：不让 YouTube 快捷键（/ 聚焦搜索、k 暂停等）响应；Esc 关闭；Tab 限制在 modal 内
+  const onKey = (e: KeyboardEvent) => {
+    if (!opened) return
+    if (e.type === 'keydown' && e.key === 'Escape') {
+      e.preventDefault()
+      close()
+    } else if (e.type === 'keydown' && e.key === 'Tab') {
+      const list = focusables()
+      if (list.length) {
+        const active = root?.activeElement as HTMLElement | null
+        const i = active ? list.indexOf(active) : -1
+        const next = e.shiftKey ? (i <= 0 ? list.length - 1 : i - 1) : i === -1 || i === list.length - 1 ? 0 : i + 1
+        e.preventDefault()
+        list[next]?.focus()
+      }
+    }
+    e.stopImmediatePropagation()
+  }
+  // 在 preload 顶层注册（早于页面脚本），保证排在 YouTube 的捕获监听之前
+  for (const type of ['keydown', 'keyup', 'keypress'] as const) window.addEventListener(type, onKey, true)
+
+  function open(tab?: SettingsTab) {
+    if (tab) requestedTab.value = tab
+    if (opened) return
+    ensureHost()
+    if (!app && root) {
+      const mountPoint = document.createElement('div')
+      mountPoint.className = 'ytdc-root'
+      root.append(mountPoint)
+      app = createApp(App)
+      app.provide(MODAL_API, { close, platform: PLATFORM, requestedTab })
+      app.mount(mountPoint)
+    }
+    host!.setAttribute('data-theme', currentTheme())
+    host!.style.display = 'block'
+    opened = true
+    htmlClass('ytdc-modal-open', true) // 锁定页面滚动，关闭拖拽区域（docs 7.6）
+    opts.onOpenChange(true)
+    requestAnimationFrame(() => {
+      const first = root?.querySelector<HTMLElement>('[data-autofocus]') ?? focusables()[0]
+      first?.focus()
+    })
+  }
+
+  function close() {
+    if (!opened) return
+    opened = false
+    if (host) host.style.display = 'none'
+    htmlClass('ytdc-modal-open', false)
+    opts.onOpenChange(false)
+    opts.returnFocus()?.focus() // 关闭后焦点还给设置按钮
+  }
+
+  return {
+    open,
+    close,
+    toggle: () => (opened ? close() : open()),
+
+    isOpen: () => opened,
+  }
+}
