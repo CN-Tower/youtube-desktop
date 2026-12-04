@@ -1,4 +1,18 @@
 /* ===== 主窗口：header 让位（docs 7.3、7.4）===== */
+/*
+ * header 下移 8px，与窗口顶部（macOS 圆角区域）留出空隙。
+ * --ytd-toolbar-height 是 YouTube 的 header 高度（html 上定义，页面内容按它留出顶部空间），一起加高，
+ * 否则内容会被下移后的 header 遮住。YouTube 骨架 header（ytd-masthead.shell）用同一个变量。
+ * 交通灯位置（src/main/windows/traffic-light.ts）跟着下移同样的距离。
+ */
+html {
+  --ytdc-masthead-pad: 8px;
+  --ytd-toolbar-height: calc(56px + var(--ytdc-masthead-pad)) !important;
+}
+ytd-masthead {
+  padding-top: var(--ytdc-masthead-pad) !important;
+  -webkit-app-region: drag; /* 下移后的顶部空隙也可以拖动窗口 */
+}
 /* 交通灯让位：交通灯宽度 + 16px（macOS 15 及以前 52 + 16 = 68px，与 docs 一致；macOS 26 起 60 + 16 = 76px） */
 html.ytdc-mac { --ytdc-tl-space: calc(var(--ytdc-tl-width, 52px) + 16px); }
 
@@ -38,11 +52,17 @@ html.ytdc-win ytd-masthead #container {
 /* ===== 拖拽区域（docs 7.6）===== */
 ytd-masthead #container { -webkit-app-region: drag; }
 
+/*
+ * 不可拖拽的只有可交互控件本身。#center（搜索区）、#end（右侧按钮区）里的空白也算 header 空隙，可以拖动窗口：
+ * 它们不整体设 no-drag，改为把里面的控件设成 no-drag。
+ */
 ytd-masthead #guide-button,
-ytd-masthead #logo,
 ytd-masthead #back-button,
-ytd-masthead #center,
-ytd-masthead #end,
+ytd-masthead #center > *:not(yt-searchbox),
+ytd-masthead #buttons > *,
+ytd-masthead yt-icon-button,
+ytd-masthead ytd-button-renderer,
+ytd-masthead ytd-topbar-menu-button-renderer,
 ytd-masthead button,
 ytd-masthead a,
 ytd-masthead input,
@@ -53,6 +73,47 @@ tp-yt-paper-dialog,
 #ytdc-nav,
 #ytdc-window-controls {
   -webkit-app-region: no-drag;
+}
+
+/*
+ * header 是拖拽区域，在 logo 等链接、图片上按住拖动会触发 Chromium 的 HTML5 拖拽，
+ * 弹出链接预览（https://www.youtube.com/）。header 里的元素不参与页面拖拽。
+ */
+ytd-masthead a,
+ytd-masthead img,
+ytd-masthead #logo,
+ytd-masthead #logo * {
+  -webkit-user-drag: none;
+}
+
+/* logo 区域同样可以拖动窗口，点击不再跳转首页（拖拽区域里的点击不会派发给链接） */
+ytd-masthead #logo,
+ytd-masthead #logo a,
+ytd-masthead #logo * {
+  -webkit-app-region: drag;
+}
+
+/*
+ * 搜索框自己的空白（YouTube 在输入区外侧留的 4px + 32px 内边距）也可以拖动窗口：
+ * 搜索框本身不设 no-drag，只把输入框、搜索按钮、建议下拉设成可交互。
+ */
+ytd-masthead yt-searchbox .ytSearchboxComponentInputBox,
+ytd-masthead yt-searchbox .ytSearchboxComponentInputBox *,
+ytd-masthead yt-searchbox .ytSearchboxComponentSearchButton,
+ytd-masthead yt-searchbox button,
+ytd-masthead yt-searchbox input,
+ytd-masthead yt-searchbox form,
+ytd-masthead yt-searchbox .ytSearchboxComponentSuggestionsContainer,
+ytd-masthead yt-searchbox .ytSearchboxComponentSuggestionsContainer * {
+  -webkit-app-region: no-drag;
+}
+
+/* 主题切换：菜单由脚本打开、点击、立即收起，隐藏渲染避免闪一下（不影响 click()） */
+html.ytdc-theme-switching ytd-popup-container,
+html.ytdc-theme-switching tp-yt-iron-overlay-backdrop,
+html.ytdc-theme-switching ytd-multi-page-menu-renderer,
+html.ytdc-theme-switching tp-yt-iron-dropdown {
+  visibility: hidden !important;
 }
 
 /* 设置 modal 打开时整页不可拖拽，避免点遮罩变成拖动窗口；三键仍可用 */
@@ -83,12 +144,14 @@ html.ytdc-mac.ytdc-fullscreen { --ytdc-header-start: 0px; }
   top: 0;
   left: 0;
   right: 0;
-  height: 56px;
-  z-index: 2147482000; /* 高于 YouTube 的骨架 masthead，低于设置 modal 和三键 */
+  /* 高度和顶部内边距跟随 masthead：按钮与正式 header 里的位置一致（本地页面上没有 masthead，同样留出空隙） */
+  height: calc(56px + var(--ytdc-masthead-pad));
+  padding-top: var(--ytdc-masthead-pad);
   box-sizing: border-box;
   display: flex;
   align-items: center;
   padding-left: calc(16px + var(--ytdc-header-start) + 40px + 129px);
+  z-index: 2147482000; /* 高于 YouTube 的骨架 masthead，低于设置 modal 和三键 */
   -webkit-app-region: drag;
 }
 #ytdc-header.ytdc-header-overlay {

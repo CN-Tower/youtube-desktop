@@ -1,21 +1,25 @@
 import type { NavState } from '../../shared/ipc'
-import { h, iconButton, onReady, whenRoot } from '../shared/dom'
+import { h, icon, iconButton, onReady, whenRoot } from '../shared/dom'
 import { ICONS } from '../shared/icons'
 import { logToMain, on, send } from '../shared/ipc'
 import { SEL } from '../shared/selectors'
+import type { Theme } from '../shared/theme'
 
-type NavAction = 'back' | 'forward' | 'reload' | 'settings'
+type NavAction = 'back' | 'forward' | 'reload' | 'settings' | 'theme'
 
 const NAV_BUTTONS: { id: NavAction; title: string; path: string }[] = [
   { id: 'back', title: '后退', path: ICONS.back },
   { id: 'forward', title: '前进', path: ICONS.forward },
   { id: 'reload', title: '刷新', path: ICONS.reload },
   { id: 'settings', title: '客户端设置', path: ICONS.settings },
+  { id: 'theme', title: '切换到深色主题', path: ICONS.moon },
 ]
 
 export interface NavBar {
   /** 设置按钮的按下态 */
   setSettingsPressed(pressed: boolean): void
+  /** 主题按钮的图标和提示随当前主题更新 */
+  setTheme(theme: Theme): void
   settingsButton(): HTMLButtonElement
 }
 
@@ -26,7 +30,7 @@ export interface NavBar {
  * 页面加载中、本地页面（启动页、网络错误提示页）、没有 masthead 的页面上按钮也一直可用。
  * dock 为 true 时（YouTube 页面）等 logo 出现后挪进 masthead，YouTube 重新渲染 masthead 后重挂载（docs 7.2 第 4、5 步）。
  */
-export function initNav(opts: { onSettings(): void; dock: boolean }): NavBar {
+export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boolean }): NavBar {
   const buttons = new Map<NavAction, HTMLButtonElement>()
   const nav = h('div', { id: 'ytdc-nav', role: 'toolbar', 'aria-label': '客户端导航' })
   for (const def of NAV_BUTTONS) {
@@ -35,6 +39,7 @@ export function initNav(opts: { onSettings(): void; dock: boolean }): NavBar {
       e.stopPropagation() // 不让 YouTube 的 masthead 处理这次点击
       e.preventDefault()
       if (def.id === 'settings') opts.onSettings()
+      else if (def.id === 'theme') opts.onTheme()
       else send(`nav:${def.id}`)
     })
     buttons.set(def.id, btn)
@@ -114,6 +119,14 @@ export function initNav(opts: { onSettings(): void; dock: boolean }): NavBar {
       const btn = buttons.get('settings')!
       btn.classList.toggle('ytdc-pressed', pressed)
       btn.setAttribute('aria-pressed', String(pressed))
+    },
+    setTheme(theme) {
+      const btn = buttons.get('theme')!
+      const toLight = theme === 'dark'
+      btn.replaceChildren(icon(toLight ? ICONS.sun : ICONS.moon))
+      const title = toLight ? '切换到浅色主题' : '切换到深色主题'
+      btn.title = title
+      btn.setAttribute('aria-label', title)
     },
     settingsButton: () => buttons.get('settings')!,
   }

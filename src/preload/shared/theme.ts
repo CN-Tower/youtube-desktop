@@ -12,6 +12,7 @@ export function currentTheme(): Theme {
 export function watchTheme(fn: (t: Theme) => void) {
   let last: Theme | null = null
   const check = () => {
+    if (!document.documentElement) return
     const t = currentTheme()
     if (t === last) return
     last = t
