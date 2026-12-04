@@ -12,7 +12,10 @@ import { MAIN_WINDOW, mainWindowState } from './window-state'
 import { webPreferences } from './web-preferences'
 import { openLoginWindow } from './login-window'
 
-/** 网络错误提示页（17.4）：本地页面，主窗口 preload 在这个页面上挂设置 modal */
+/**
+ * 本地页面（17.4）：启动页（state=loading）和网络错误提示页。主窗口 preload 在这个页面上挂 header、四个按钮和设置 modal，
+ * YouTube 页面提交之前窗口里显示的是它，连不上 YouTube 时也能刷新、打开设置。
+ */
 const OFFLINE_FILE = join(import.meta.dirname, '../../resources/offline.html')
 const OFFLINE_URL = pathToFileURL(OFFLINE_FILE).href
 allowLocalPage(OFFLINE_URL)
@@ -49,14 +52,19 @@ export function showMainWindow() {
   if (win) presentWindow(win)
 }
 
-let lastFailedUrl = YOUTUBE_HOME
+/** 停在本地页面时要打开的 YouTube 地址：启动时为首页，加载失败后为失败的地址 */
+let targetUrl = YOUTUBE_HOME
+/** 启动页还在加载，加载完后再打开 targetUrl */
+let startPending = false
 
-/** 刷新主窗口：停在网络错误提示页时重新加载失败的地址 */
+/** 刷新主窗口：停在本地页面时重新加载 targetUrl（getURL 是已提交的地址，YouTube 还没响应时也是本地页面） */
 export function reloadMain() {
   const wc = mainContents()
   if (!wc) return
-  if (isOfflinePage(wc.getURL())) void wc.loadURL(lastFailedUrl)
-  else wc.reload()
+  if (isOfflinePage(wc.getURL())) {
+    startPending = false
+    void wc.loadURL(targetUrl)
+  } else wc.reload()
 }
 
 /** 播放页里点击频道、话题等：主窗口加载该地址并显示（docs 8.7） */
@@ -64,7 +72,9 @@ export function loadInMain(url: string) {
   const win = getMainWindow()
   if (!win) return
   if (classify(url).kind === 'login') return openLoginWindow(url)
-  void win.webContents.loadURL(url)
+  // 启动参数里的地址：启动页加载完后直接打开它
+  if (startPending) targetUrl = url
+  else void win.webContents.loadURL(url)
   showMainWindow()
 }
 
@@ -134,18 +144,19 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
 
   // ---- 网络错误提示页（17.4）：加载 YouTube 失败时不留白屏，提示检查代理设置 ----
   let commitTimer: NodeJS.Timeout | null = null
-  let offlineShown = false
+  /** 打开过本地页面（启动页、提示页），之后的每次导航都要把它们从历史里去掉，直到 YouTube 页面提交 */
+  let localShown = false
   const clearCommitTimer = () => {
     if (commitTimer) clearTimeout(commitTimer)
     commitTimer = null
   }
   const showOffline = (url: string, code: number | string, desc: string) => {
     clearCommitTimer()
-    lastFailedUrl = classify(url).kind === 'site' ? classify(url).url : YOUTUBE_HOME
-    offlineShown = true
+    targetUrl = classify(url).kind === 'site' ? classify(url).url : YOUTUBE_HOME
+    localShown = true
     const proxy = hooks.proxyInfo()
     log.warn(`[net] main frame load failed (${code} ${desc}), proxy=${proxy.mode}; showing offline page`)
-    void wc.loadFile(OFFLINE_FILE, { query: { url: lastFailedUrl, code: String(code), desc, mode: proxy.mode, proxy: proxy.url } })
+    void wc.loadFile(OFFLINE_FILE, { query: { url: targetUrl, code: String(code), desc, mode: proxy.mode, proxy: proxy.url } })
   }
   wc.on('did-start-navigation', (details) => {
     if (!details.isMainFrame || details.isSameDocument) return
@@ -159,20 +170,24 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
       showOffline(details.url, 'TIMEOUT', '连接超时')
     }, COMMIT_TIMEOUT)
   })
-  let clearHistoryOnLoad = false
+  /**
+   * 去掉历史里的本地页面（启动页、提示页），后退、前进不会回到它们，YouTube 页面的历史保留。
+   * did-navigate 时新条目还没写入历史，放到下一轮事件循环（实测此时已写入）。
+   */
+  const dropLocalEntries = () => {
+    setImmediate(() => {
+      if (wc.isDestroyed()) return
+      const nav = wc.navigationHistory
+      for (let i = nav.length() - 1; i >= 0; i--) {
+        if (i !== nav.getActiveIndex() && isOfflinePage(nav.getEntryAtIndex(i).url)) nav.removeEntryAtIndex(i)
+      }
+      pushNavState(wc)
+    })
+  }
   wc.on('did-navigate', (_e, url) => {
     clearCommitTimer()
-    if (offlineShown && isYouTubeUrl(url)) {
-      offlineShown = false
-      clearHistoryOnLoad = true
-    }
-  })
-  // 去掉历史里的提示页，后退不会回到它。在 did-navigate 里 clear 不生效（导航还没写入历史），放到加载完成后
-  wc.on('did-finish-load', () => {
-    if (!clearHistoryOnLoad) return
-    clearHistoryOnLoad = false
-    wc.navigationHistory.clear()
-    pushNavState(wc)
+    if (localShown) dropLocalEntries()
+    if (isYouTubeUrl(url)) localShown = false
   })
   wc.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
     if (!isMainFrame || code === -3) return // -3 ERR_ABORTED：被新的导航替换或主动 stop
@@ -220,6 +235,17 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
   })
 
   win.once('ready-to-show', () => (INACTIVE ? win.showInactive() : win.show()))
-  void wc.loadURL(YOUTUBE_HOME)
+  // 先打开本地启动页，再加载 YouTube：YouTube 返回响应之前窗口里显示启动页，header 和四个按钮可用
+  targetUrl = YOUTUBE_HOME
+  startPending = true
+  localShown = true
+  void wc
+    .loadFile(OFFLINE_FILE, { query: { state: 'loading' } })
+    .catch(() => {}) // 启动页被新的导航替换（ERR_ABORTED）
+    .finally(() => {
+      if (!startPending || wc.isDestroyed()) return
+      startPending = false
+      void wc.loadURL(targetUrl)
+    })
   return win
 }

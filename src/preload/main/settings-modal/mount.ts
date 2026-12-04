@@ -39,7 +39,8 @@ export function createSettingsModal(opts: { onOpenChange(open: boolean): void; r
       root.adoptedStyleSheets = [sheet]
       watchTheme((t) => host?.setAttribute('data-theme', t))
     }
-    document.body.append(host)
+    // 页面加载中 <body> 可能还没解析到（YouTube 首屏 HTML 的 <head> 有几百 KB），先放在 <html> 下
+    ;(document.body ?? document.documentElement).append(host)
   }
 
   const focusables = () => (root ? Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)) : [])

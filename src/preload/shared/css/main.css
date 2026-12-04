@@ -65,6 +65,40 @@ html.ytdc-modal-open body { overflow: hidden !important; }
 /* 单窗口模式：播放视图铺满时主页面不上报拖拽区域（docs 9.7 第 1 条） */
 html.ytdc-main-covered * { -webkit-app-region: no-drag !important; }
 
+/* ===== 加载中的 header（docs 7.2 第 4 步）===== */
+/* YouTube 首屏 HTML 先输出骨架 masthead（ytd-masthead.shell），正式 header 渲染前菜单图标在最左边，mac 上会被交通灯挡住 */
+html.ytdc-mac ytd-masthead.shell { padding-left: var(--ytdc-tl-space) !important; }
+html.ytdc-mac.ytdc-fullscreen ytd-masthead.shell { padding-left: 0 !important; }
+html.ytdc-win ytd-masthead.shell { padding-right: var(--ytdc-wc-space) !important; }
+
+/*
+ * 浮动 header：页面还没有 masthead logo 时（页面加载中、本地页面、没有 masthead 的页面）按钮组放在这里。
+ * 按钮组的位置与正式 header 里相同：#container 左内边距 16px + 交通灯让位 + 菜单按钮 40px + logo 129px（窗口宽度 ≥ 876px 时 YouTube 固定的宽度）。
+ */
+html { --ytdc-header-start: 0px; }
+html.ytdc-mac { --ytdc-header-start: var(--ytdc-tl-space); }
+html.ytdc-mac.ytdc-fullscreen { --ytdc-header-start: 0px; }
+#ytdc-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 56px;
+  z-index: 2147482000; /* 高于 YouTube 的骨架 masthead，低于设置 modal 和三键 */
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding-left: calc(16px + var(--ytdc-header-start) + 40px + 129px);
+  -webkit-app-region: drag;
+}
+#ytdc-header.ytdc-header-overlay {
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+#ytdc-header.ytdc-header-overlay #ytdc-nav { pointer-events: auto; }
+/* 骨架 masthead 作为拖拽区域（正式 masthead 的拖拽区域在 #container 上，见下） */
+ytd-masthead.shell { -webkit-app-region: drag; }
+
 /* ===== 四个按钮（docs 7.5）===== */
 #ytdc-nav {
   display: flex;

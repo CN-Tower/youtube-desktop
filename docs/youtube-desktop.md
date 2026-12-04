@@ -358,13 +358,17 @@ mainWindow.once('ready-to-show', () => mainWindow.show())
 1. 安装主世界 hook（7.8）。要在 YouTube 脚本执行前完成，所以放在顶层，不等 `DOMContentLoaded`。
 2. `webFrame.insertCSS(mainCss)`：header 让位、拖拽区域、禁止预览等全部样式。顶层调用即可生效（第 3 节第 4 条）。
 3. 给 `<html>` 加平台类名 `ytdc-mac` / `ytdc-win`。~~`<html>` 在 preload 执行时已经存在。~~ 实测 Electron 45.6.1 的 preload 顶层执行时 `document.documentElement` 为 `null`，直接操作会抛错、整个 preload 失败。`htmlClass()` 先记下类名，用 `MutationObserver` 监听 `document` 的子节点，`<html>` 一出现就补上（回调在微任务里执行，早于首帧）。`insertCSS` 不受影响。
-4. `DOMContentLoaded` 后：
-   - 等 `ytd-masthead #logo` 出现，插入四个按钮；
-   - Windows 下插入三键；
-   - 创建设置 modal 的挂载点（首次打开时才挂载 Vue 应用）；
+4. `<html>` 一出现（不等 `DOMContentLoaded`）：
+   - 创建四个按钮，先放进浮动 header `#ytdc-header`（`position: fixed`，按钮组的位置与正式 header 里相同：16px + 交通灯让位 + 菜单按钮 40px + logo 129px），页面加载中也能后退、前进、刷新、打开设置；
+   - 每 100ms 检查一次，`ytd-masthead #start #logo` 出现后把按钮组挪到 logo 之后，移除浮动 header；`DOMContentLoaded` 15s 后还没有 logo 就打日志，按钮留在浮动 header 里；
+   - YouTube 页面上浮动 header 不拦截点击、不作拖拽区域（拖拽由骨架或正式 masthead 提供），选择器失效时不会挡住搜索框；
+   - Windows 下插入三键（放在 `<html>` 下，`<body>` 还没解析到时也能显示）；
+   - 设置 modal 首次打开时才挂载 Vue 应用，挂载点放在 `<body>` 下，`<body>` 还没有时放在 `<html>` 下。
+   YouTube 首屏 HTML 先输出骨架 masthead（`ytd-masthead.shell`，`position: fixed`，菜单图标在最左边），`<head>` 有几百 KB，网络慢时骨架阶段会持续十几秒。`main.css` 给骨架 masthead 同样做交通灯 / 三键让位，并设为拖拽区域。
+5. `DOMContentLoaded` 后：
    - 安装隔离世界的视频拦截、禁止播放逻辑；
    - 监听 `html[dark]` 变化，同步客户端 UI 主题，并通知主进程。
-5. 重挂载：YouTube 是单页应用，masthead 可能被重新渲染，插入的节点会丢失。监听 `ytd-masthead #start` 的 `childList` 变化和 `yt-navigate-finish` 事件，检查按钮组是否还在 logo 之后，不在就重新插入；另加 2s 一次的兜底检查。不对整个文档做 `subtree` 监听，YouTube 页面的 DOM 变化非常频繁。
+6. 重挂载：YouTube 是单页应用，masthead 可能被重新渲染，插入的节点会丢失。监听 `ytd-masthead #start` 的 `childList` 变化和 `yt-navigate-finish` 事件，检查按钮组是否还在 logo 之后，不在就重新插入；另加 2s 一次的兜底检查。不对整个文档做 `subtree` 监听，YouTube 页面的 DOM 变化非常频繁。
 
 所有 YouTube 选择器集中在 `src/preload/shared/selectors.ts`。找不到节点时跳过对应功能并打日志，不能抛错影响页面。
 
@@ -1469,6 +1473,14 @@ IPC 在第 10 节的基础上增加了这些通道（`src/shared/ipc.ts`）：`p
 - "打开网络设置"直接在提示页里打开设置 modal 的"网络"分组（主窗口 preload 在这个本地页面上也会挂载设置 modal；IPC 调用方校验额外允许这个 `file://` 页面，仅限主窗口角色）。"重试"重新加载失败的地址。顶部 56px 是拖拽区域，Windows 下有三键。
 - 代理设置改变后主窗口重新加载失败的地址；加载成功后清空导航历史，后退不会回到提示页。
 - 实测：关掉 `YTDC_PROXY` 启动，20s 后出现提示页；在提示页里改为自定义代理并应用后，YouTube 正常加载，后退按钮为禁用状态。
+
+补充（2026-12-04）：等待 YouTube 响应的 20s 里窗口原来是白的，header 和四个按钮都没有，也打不开设置。改为：
+
+- 启动时主窗口先打开同一个本地页面的启动页（`offline.html?state=loading`，只有 header，提示内容隐藏），加载完再打开 YouTube。导航没有提交之前窗口里一直是启动页，四个按钮、设置、Windows 三键可用，刷新图标旋转。
+- 主窗口 preload 在本地页面上也挂四个按钮（浮动 header，见 7.2 第 4 步），提示页的"打开网络设置"打开同一个设置 modal 的"网络"分组。原来提示页上的独立拖拽条去掉，由浮动 header 提供。
+- 停在本地页面时（包括 YouTube 还没响应时，`getURL()` 是已提交的本地页面）刷新按钮、`Cmd+R`、代理变更都重新加载目标地址：启动时为首页（或启动参数里的地址），失败后为失败的地址。
+- 历史清理：打开过本地页面后，之后每次 `did-navigate` 都在下一轮事件循环用 `navigationHistory.removeEntryAtIndex` 去掉历史里的本地页面，直到 YouTube 页面提交。YouTube 页面的历史保留，后退会跳过提示页回到之前的 YouTube 页面（原来是整个 `clear()`）。
+- 实测（Electron 45.6.1）：用只接受连接、不响应的代理启动，启动页 1s 内出现，按钮可用；20s 后出现提示页，后退仍为禁用（启动页已从历史去掉）；在提示页的设置里改为自定义代理并应用后，YouTube 正常加载，按钮挪进 masthead（x=273，与浮动 header 中的位置相同），历史只有首页。限速 40KB/s 打开 `/feed/trending`：按钮先在浮动 header，正式 masthead 渲染后挪进 `#start`，位置不变，刷新图标旋转。
 
 ### 17.5 M0 验证清单结论（16.2）
 

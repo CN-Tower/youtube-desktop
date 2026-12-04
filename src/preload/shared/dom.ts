@@ -59,29 +59,28 @@ export function isEditable(target: EventTarget | null) {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
 }
 
-const pendingClasses = new Map<string, boolean>()
-let waitingForRoot = false
+const rootCallbacks: (() => void)[] = []
 
 /**
- * 切换 <html> 上的类名。Electron 45 的 preload 顶层执行时 document.documentElement 还是 null，
- * 先记下来，<html> 一出现就补上（MutationObserver 回调在微任务里执行，早于首帧渲染）。
+ * <html> 出现后执行。Electron 45 的 preload 顶层执行时 document.documentElement 还是 null，
+ * 用 MutationObserver 等 <html> 插入（回调在微任务里执行，早于首帧渲染，也早于 <head> 里的脚本）。
  */
-export function htmlClass(name: string, on: boolean) {
-  const root = document.documentElement
-  if (root) {
-    root.classList.toggle(name, on)
+export function whenRoot(fn: () => void) {
+  if (document.documentElement) {
+    fn()
     return
   }
-  pendingClasses.set(name, on)
-  if (waitingForRoot) return
-  waitingForRoot = true
+  rootCallbacks.push(fn)
+  if (rootCallbacks.length > 1) return
   const mo = new MutationObserver(() => {
-    const el = document.documentElement
-    if (!el) return
+    if (!document.documentElement) return
     mo.disconnect()
-    waitingForRoot = false
-    for (const [n, v] of pendingClasses) el.classList.toggle(n, v)
-    pendingClasses.clear()
+    for (const cb of rootCallbacks.splice(0)) cb()
   })
   mo.observe(document, { childList: true })
+}
+
+/** 切换 <html> 上的类名，<html> 还没有时等它出现 */
+export function htmlClass(name: string, on: boolean) {
+  whenRoot(() => document.documentElement.classList.toggle(name, on))
 }
