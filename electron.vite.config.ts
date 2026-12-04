@@ -60,8 +60,8 @@ export default defineConfig(({ mode }) => ({
       externalizeDeps: false,
       rolldownOptions: {
         input: {
-          main: r('src/preload/main/index.ts'),
-          player: r('src/preload/player/index.ts'),
+          main: r('src/preload/main.ts'),
+          player: r('src/preload/player.ts'),
         },
         output: {
           format: 'cjs',

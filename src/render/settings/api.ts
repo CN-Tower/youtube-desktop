@@ -1,7 +1,7 @@
 import type { InjectionKey, Ref } from 'vue'
-import type { Platform } from '../../../shared/ipc'
+import type { Platform, SettingsTab } from '../../shared/ipc'
 
-export type SettingsTab = 'window' | 'network' | 'about'
+export type { SettingsTab }
 
 export interface ModalApi {
   close(): void

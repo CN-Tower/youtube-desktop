@@ -1,6 +1,6 @@
 import { classify } from '../../shared/urls'
 import { absUrl, onHookMessage } from '../shared/main-world-hook'
-import { send } from '../shared/ipc'
+import { jsb } from '../shared/jsb'
 
 /**
  * 视频拦截的隔离世界部分（docs 7.8）：
@@ -12,7 +12,7 @@ export function initVideoIntercept(token: string) {
   onHookMessage(token, (msg) => {
     if (!msg.isVideo) return
     const url = absUrl(msg.url)
-    if (url) send('video:open', { url })
+    if (url) jsb.send('video:open', { url })
   })
 
   window.addEventListener('click', (e) => {
@@ -24,6 +24,6 @@ export function initVideoIntercept(token: string) {
     if (c.kind !== 'video') return
     e.preventDefault()
     e.stopPropagation()
-    send('video:open', { url: c.url })
+    jsb.send('video:open', { url: c.url })
   })
 }

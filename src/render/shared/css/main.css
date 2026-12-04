@@ -203,3 +203,107 @@ ytd-video-preview,
 ytd-miniplayer {
   display: none !important;
 }
+
+/* ===== 启动页 loading 图（docs 17.4）===== */
+#ytdc-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 2147481000; /* 低于 header，不会挡住按钮 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.ytdc-loading-img {
+  width: 220px;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+  animation: ytdc-loading-pulse 1.3s ease-in-out infinite;
+}
+@keyframes ytdc-loading-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(0.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ytdc-loading-img { animation: none; }
+}
+
+/* ===== 右下角悬浮按钮（docs 7.10）===== */
+/* 容器只有 0×0 的锚点，按钮绝对定位，两个按钮都隐藏时不会挡住页面点击 */
+#ytdc-fixed-buttons {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 0;
+  height: 0;
+  z-index: 2147482000; /* 高于 YouTube 的浮层，低于设置 modal 和三键 */
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+/* 单窗口模式播放页铺满、设置 modal 打开时，主页面被盖住，按钮也不显示 */
+html.ytdc-main-covered #ytdc-fixed-buttons,
+html.ytdc-modal-open #ytdc-fixed-buttons {
+  display: none !important;
+}
+.ytdc-fixed-btn {
+  position: absolute;
+  right: 0;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #0f0f0f;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 0.15s;
+  -webkit-app-region: no-drag;
+}
+.ytdc-fixed-btn[hidden] { display: none; }
+html[dark] .ytdc-fixed-btn { background: #272727; color: #f1f1f1; }
+.ytdc-fixed-btn:hover { background: #f2f2f2; }
+html[dark] .ytdc-fixed-btn:hover { background: #3f3f3f; }
+.ytdc-fixed-btn:active { transform: scale(0.97); }
+.ytdc-fixed-btn:focus-visible { outline: 2px solid #065fd4; outline-offset: 2px; }
+.ytdc-fixed-btn svg { width: 20px; height: 20px; flex: none; pointer-events: none; }
+/* 播放页按钮固定在回到顶部按钮上方（44px + 10px 间距），回到顶部隐藏时也不下移 */
+.ytdc-fixed-player { bottom: 54px; }
+.ytdc-fixed-to-top { bottom: 0; }
+
+/* 播放中的动态图标：音量条 */
+.ytdc-playing {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  width: 20px;
+  height: 18px;
+  pointer-events: none;
+}
+.ytdc-playing i {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 1.5px;
+  background: currentColor;
+  transform-origin: 50% 100%;
+  animation: ytdc-equalizer 0.9s ease-in-out infinite;
+}
+.ytdc-playing i:nth-child(1) { animation-delay: -0.6s; }
+.ytdc-playing i:nth-child(2) { animation-delay: -0.3s; }
+.ytdc-playing i:nth-child(3) { animation-delay: -0.9s; }
+@keyframes ytdc-equalizer {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ytdc-playing i { animation: none; transform: scaleY(0.7); }
+}

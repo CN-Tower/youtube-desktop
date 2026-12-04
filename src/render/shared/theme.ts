@@ -1,4 +1,4 @@
-import { send } from './ipc'
+import { jsb } from './jsb'
 
 export type Theme = 'dark' | 'light'
 
@@ -17,7 +17,7 @@ export function watchTheme(fn: (t: Theme) => void) {
     if (t === last) return
     last = t
     fn(t)
-    send('app:theme', t)
+    jsb.send('app:theme', t)
   }
   new MutationObserver(check).observe(document.documentElement, { attributes: true, attributeFilter: ['dark'] })
   check()

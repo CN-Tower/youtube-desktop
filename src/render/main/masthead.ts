@@ -1,7 +1,7 @@
 import type { NavState } from '../../shared/ipc'
 import { h, icon, iconButton, onReady, whenRoot } from '../shared/dom'
 import { ICONS } from '../shared/icons'
-import { logToMain, on, send } from '../shared/ipc'
+import { jsb, logToMain } from '../shared/jsb'
 import { SEL } from '../shared/selectors'
 import type { Theme } from '../shared/theme'
 
@@ -40,7 +40,7 @@ export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boole
       e.preventDefault()
       if (def.id === 'settings') opts.onSettings()
       else if (def.id === 'theme') opts.onTheme()
-      else send(`nav:${def.id}`)
+      else jsb.send(`nav:${def.id}`)
     })
     buttons.set(def.id, btn)
     nav.append(btn)
@@ -56,7 +56,7 @@ export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boole
     buttons.get('reload')!.classList.toggle('ytdc-loading', state.loading)
   }
   applyState()
-  on('nav:state', (s) => {
+  jsb.on('nav:state', (s) => {
     state = s
     applyState()
   })

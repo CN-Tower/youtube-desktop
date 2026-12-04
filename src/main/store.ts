@@ -13,6 +13,8 @@ export interface StoreShape {
     mini?: SavedBounds
     playerWasMini?: boolean
   }
+  /** 最近一次页面（YouTube）的主题，窗口创建时用它设置底色和本地启动页（docs 11.3） */
+  theme?: 'dark' | 'light'
 }
 
 let store: Store<StoreShape> | null = null

@@ -27,7 +27,7 @@ export function buildMenu() {
           accelerator: 'Cmd+,',
           click: () => {
             showMainWindow()
-            push(getMainWindow()?.webContents, 'settings:open', undefined)
+            push(getMainWindow()?.webContents, 'settings:open', { tab: 'window' })
           },
         },
         { type: 'separator' },

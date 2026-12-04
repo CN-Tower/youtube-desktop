@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { AppInfo, UpdateStatus } from '../../../shared/ipc'
-import { isValidProxyUrl, type ProxyMode, type Settings, type WindowMode } from '../../../shared/settings'
-import { invoke, on } from '../../shared/ipc'
+import type { AppInfo, UpdateStatus } from '../../shared/ipc'
+import { isValidProxyUrl, type PlayerTheme, type ProxyMode, type Settings, type WindowMode } from '../../shared/settings'
+import { jsb } from '../shared/jsb'
 import { MODAL_API, type SettingsTab } from './api'
 
 const api = inject(MODAL_API)!
@@ -44,16 +44,16 @@ function applySettings(s: Settings) {
 }
 
 onMounted(async () => {
-  offs.push(on('settings:changed', applySettings))
-  offs.push(on('window-mode:switching', (v) => (switching.value = v)))
-  offs.push(on('update:status', (s) => (update.value = s)))
-  offs.push(on('settings:open', () => refresh()))
+  offs.push(jsb.on('settings:changed', applySettings))
+  offs.push(jsb.on('window-mode:switching', (v) => (switching.value = v)))
+  offs.push(jsb.on('update:status', (s) => (update.value = s)))
+  offs.push(jsb.on('settings:open', () => refresh()))
   await refresh()
 })
 onBeforeUnmount(() => offs.forEach((off) => off()))
 
 async function refresh() {
-  const [s, i] = await Promise.all([invoke('settings:get'), invoke('app:info')])
+  const [s, i] = await Promise.all([jsb.invoke('settings:get'), jsb.invoke('app:info')])
   applySettings(s)
   info.value = i
 }
@@ -62,7 +62,7 @@ async function refresh() {
 async function chooseMode(mode: WindowMode) {
   if (!settings.value || switching.value || mode === settings.value.windowMode) return
   modeError.value = ''
-  info.value = await invoke('app:info')
+  info.value = await jsb.invoke('app:info')
   if (info.value.playerOpened) {
     pendingMode.value = mode // 播放页打开时先确认"切换后将重新打开当前视频"
     return
@@ -74,7 +74,7 @@ async function doSwitch(mode: WindowMode) {
   pendingMode.value = null
   switching.value = true
   try {
-    const r = await invoke('window-mode:set', mode)
+    const r = await jsb.invoke('window-mode:set', mode)
     if (!r.ok) modeError.value = r.reason === 'busy' ? '正在切换，请稍候' : '切换失败，请重试'
   } finally {
     switching.value = false
@@ -84,10 +84,17 @@ async function doSwitch(mode: WindowMode) {
 
 const shownMode = computed(() => pendingMode.value ?? settings.value?.windowMode ?? 'multi')
 
+// ---- 播放页主题 ----
+async function setPlayerTheme(mode: PlayerTheme) {
+  if (!settings.value || settings.value.playerTheme === mode) return
+  const r = await jsb.invoke('settings:set', { playerTheme: mode })
+  if (r.ok) applySettings(r.settings)
+}
+
 // ---- 关闭主窗口时（仅 Windows）----
 async function setCloseMain(v: string) {
   if (v !== 'quit' && v !== 'tray') return
-  const r = await invoke('settings:set', { closeMainWindow: v })
+  const r = await jsb.invoke('settings:set', { closeMainWindow: v })
   if (r.ok) applySettings(r.settings)
 }
 
@@ -109,7 +116,7 @@ async function saveProxy() {
     proxyError.value = '地址格式不正确，示例：http://127.0.0.1:7890 或 socks5://127.0.0.1:7890'
     return
   }
-  const r = await invoke('settings:set', { proxy: { mode: proxyMode.value, url: proxyUrl.value.trim() } })
+  const r = await jsb.invoke('settings:set', { proxy: { mode: proxyMode.value, url: proxyUrl.value.trim() } })
   if (r.ok) {
     applySettings(r.settings)
     proxySaved.value = true
@@ -119,7 +126,7 @@ async function saveProxy() {
 // ---- 关于 ----
 async function checkUpdate() {
   update.value = { state: 'checking' }
-  update.value = await invoke('app:check-update')
+  update.value = await jsb.invoke('app:check-update')
 }
 
 const updateText = computed(() => {
@@ -146,7 +153,7 @@ const updateText = computed(() => {
 })
 
 function openLink(url: string) {
-  void invoke('app:open-external', { url })
+  void jsb.invoke('app:open-external', { url })
 }
 </script>
 
@@ -221,6 +228,43 @@ function openLink(url: string) {
           <p v-if="switching" class="status">切换中…</p>
           <p v-if="modeError" class="error">{{ modeError }}</p>
 
+          <h3 class="spaced">播放页主题</h3>
+          <div class="radio-group" role="radiogroup" aria-label="播放页主题">
+            <label class="radio">
+              <input
+                type="radio"
+                name="ytdc-player-theme"
+                value="follow"
+                :checked="(settings?.playerTheme ?? 'follow') === 'follow'"
+                @change="setPlayerTheme('follow')"
+              />
+              <span class="radio-label">跟随主窗口</span>
+              <span class="hint">与主窗口主题一致</span>
+            </label>
+            <label class="radio">
+              <input
+                type="radio"
+                name="ytdc-player-theme"
+                value="light"
+                :checked="settings?.playerTheme === 'light'"
+                @change="setPlayerTheme('light')"
+              />
+              <span class="radio-label">浅色</span>
+              <span class="hint">播放页始终使用浅色</span>
+            </label>
+            <label class="radio">
+              <input
+                type="radio"
+                name="ytdc-player-theme"
+                value="dark"
+                :checked="settings?.playerTheme === 'dark'"
+                @change="setPlayerTheme('dark')"
+              />
+              <span class="radio-label">深色</span>
+              <span class="hint">播放页始终使用深色</span>
+            </label>
+          </div>
+
           <template v-if="!isMac">
             <h3 class="spaced">关闭主窗口时</h3>
             <select
@@ -283,7 +327,7 @@ function openLink(url: string) {
           </dl>
           <div class="update-row">
             <button type="button" class="btn" :disabled="update.state === 'checking'" @click="checkUpdate()">检查更新</button>
-            <button v-if="update.state === 'downloaded'" type="button" class="btn primary" @click="invoke('app:install-update')">
+            <button v-if="update.state === 'downloaded'" type="button" class="btn primary" @click="jsb.invoke('app:install-update')">
               重启并更新
             </button>
             <span class="status">{{ updateText }}</span>

@@ -7,6 +7,8 @@ import type { Settings, SettingsPatch, WindowMode } from './settings'
 
 export type Role = 'main' | 'player'
 export type Platform = 'darwin' | 'win32' | 'linux'
+/** 设置 modal 的分组 */
+export type SettingsTab = 'window' | 'network' | 'about'
 
 export interface WindowState {
   maximized: boolean
@@ -34,6 +36,12 @@ export interface PlayerPageState {
 export interface HoverState {
   inWindow: boolean
   inBar: boolean
+}
+
+/** 主界面右下角悬浮按钮的状态 */
+export interface PlayerMainState {
+  /** 播放页已打开：主界面显示"打开播放页"按钮 */
+  opened: boolean
 }
 
 export type UpdateState = 'idle' | 'disabled' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error'
@@ -68,6 +76,8 @@ export interface SendChannels {
   'window:toggle-maximize': void
   'window:close': void
   'window:titlebar-dblclick': void
+  /** B / Ctrl+Tab：主窗口切到播放页，播放页切回主窗口 */
+  'window:switch': void
   'nav:back': void
   'nav:forward': void
   'nav:reload': void
@@ -79,8 +89,14 @@ export interface SendChannels {
   'player:exit-mini': void
   'player:toggle-mini': void
   'player:close': void
+  /** 主界面"打开播放页"按钮：把播放页显示到前面（单窗口悬浮窗恢复铺满） */
+  'player:open-page': void
   /** 悬浮窗"恢复"：重新铺满主窗口 */
   'player:restore': void
+  /** 播放页 header 的设置按钮：切到主窗口并打开设置 modal 的"窗口"分组 */
+  'player:open-settings': void
+  /** 单窗口：悬浮窗恢复铺满的过渡中，页面已按完整布局渲染完成 */
+  'player:float-exit-ready': void
   'player:video-ratio': number
   'player:float-drag': { phase: FloatDragPhase }
   /** 小窗悬浮条是否显示，macOS 交通灯随之显示 / 隐藏 */
@@ -106,12 +122,15 @@ export interface PushChannels {
   'nav:state': NavState
   'main:covered': boolean
   'player:state': PlayerPageState
+  /** 播放页主题（设置里的浅色 / 深色 / 跟随主窗口解析后的结果） */
+  'player:theme': 'dark' | 'light'
+  'player:main-state': PlayerMainState
   'player:hover': HoverState
   'settings:changed': Settings
   'window-mode:switching': boolean
   'update:status': UpdateStatus
-  /** 主进程请求主页面打开设置 modal（应用菜单"设置…"） */
-  'settings:open': void
+  /** 主进程请求主页面打开设置 modal（应用菜单"设置…"、播放页设置按钮） */
+  'settings:open': { tab?: SettingsTab }
 }
 
 export type SendChannel = keyof SendChannels
@@ -128,6 +147,7 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   'window:toggle-maximize': BOTH,
   'window:close': BOTH,
   'window:titlebar-dblclick': BOTH,
+  'window:switch': BOTH,
   'nav:back': MAIN,
   'nav:forward': MAIN,
   'nav:reload': MAIN,
@@ -139,7 +159,10 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   'player:exit-mini': PLAYER,
   'player:toggle-mini': PLAYER,
   'player:close': PLAYER,
+  'player:open-page': MAIN,
   'player:restore': PLAYER,
+  'player:open-settings': PLAYER,
+  'player:float-exit-ready': PLAYER,
   'player:video-ratio': PLAYER,
   'player:float-drag': PLAYER,
   'player:bar-visible': PLAYER,
@@ -161,3 +184,7 @@ export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
 export const ARG_PLATFORM = '--ytdc-platform='
 /** macOS 交通灯三个按钮的总宽（pt） */
 export const ARG_TL_WIDTH = '--ytdc-tl-width='
+/** 窗口创建时的主题，本地页面（启动页、网络错误提示页）按它取色 */
+export const ARG_THEME = '--ytdc-theme='
+/** 播放页的初始主题（浅色 / 深色） */
+export const ARG_PLAYER_THEME = '--ytdc-player-theme='

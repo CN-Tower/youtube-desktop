@@ -1,6 +1,6 @@
 import { h, icon } from './dom'
 import { ICONS } from './icons'
-import { on, send } from './ipc'
+import { jsb } from './jsb'
 
 /** Segoe Fluent Icons（Windows 11）/ Segoe MDL2 Assets（Windows 10）字形（docs 7.4） */
 const GLYPH = { minimize: '\uE921', maximize: '\uE922', restore: '\uE923', close: '\uE8BB' }
@@ -33,18 +33,18 @@ export function buildWindowControls(variant: 'fixed' | 'inline') {
 
   min.addEventListener('click', (e) => {
     e.stopPropagation()
-    send('window:minimize')
+    jsb.send('window:minimize')
   })
   max.addEventListener('click', (e) => {
     e.stopPropagation()
-    send('window:toggle-maximize')
+    jsb.send('window:toggle-maximize')
   })
   close.addEventListener('click', (e) => {
     e.stopPropagation()
-    send('window:close')
+    jsb.send('window:close')
   })
 
-  on('window:state', (s) => {
+  jsb.on('window:state', (s) => {
     const title = s.maximized ? '还原' : '最大化'
     max.title = title
     max.setAttribute('aria-label', title)

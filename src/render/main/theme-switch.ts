@@ -1,4 +1,4 @@
-import { logToMain } from '../shared/ipc'
+import { logToMain } from '../shared/jsb'
 import { currentTheme } from '../shared/theme'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))

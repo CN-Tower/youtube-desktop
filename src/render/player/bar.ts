@@ -1,7 +1,7 @@
 import type { HoverState, PlayerPageState } from '../../shared/ipc'
 import { h, iconButton } from '../shared/dom'
 import { ICONS } from '../shared/icons'
-import { send } from '../shared/ipc'
+import { jsb } from '../shared/jsb'
 import { SEL } from '../shared/selectors'
 
 /**
@@ -11,7 +11,7 @@ import { SEL } from '../shared/selectors'
  * 显示条件：鼠标在窗口内，并且 YouTube 控制栏可见（播放器没有 ytp-autohide）或鼠标在条上。
  */
 export function initBar() {
-  const home = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: '回到主界面 (A)', path: ICONS.home, size: 20 })
+  const home = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: '回到主界面 (A / B)', path: ICONS.home, size: 20 })
   const title = h('div', { class: 'ytdc-mb-title' })
   const pin = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: '固定', path: ICONS.pin, size: 20 })
   const exit = iconButton({ cls: 'ytdc-mb-btn ytdc-mb-mini-only', title: '退出小窗 (S)', path: ICONS.expand, size: 20 })
@@ -27,12 +27,12 @@ export function initBar() {
     })
     el.addEventListener('pointerdown', (e) => e.stopPropagation())
   }
-  bind(home, () => send('player:go-main'))
-  bind(pin, () => send('player:toggle-pin'))
-  bind(exit, () => send('player:exit-mini'))
-  bind(restore, () => send('player:restore'))
-  bind(closeFloat, () => send('player:close'))
-  bind(closeWin, () => send('window:close'))
+  bind(home, () => jsb.send('player:go-main'))
+  bind(pin, () => jsb.send('player:toggle-pin'))
+  bind(exit, () => jsb.send('player:exit-mini'))
+  bind(restore, () => jsb.send('player:restore'))
+  bind(closeFloat, () => jsb.send('player:close'))
+  bind(closeWin, () => jsb.send('window:close'))
   bar.addEventListener('dblclick', (e) => e.stopPropagation())
 
   let mode: 'none' | 'mini' | 'float' = 'none'
@@ -45,7 +45,7 @@ export function initBar() {
     let visible = false
     if (mode !== 'none') visible = dragging || (hover.inWindow && (controlsVisible || hover.inBar))
     bar.classList.toggle('ytdc-visible', visible)
-    if (mode === 'mini' && visible !== lastVisible) send('player:bar-visible', visible)
+    if (mode === 'mini' && visible !== lastVisible) jsb.send('player:bar-visible', visible)
     lastVisible = visible
   }
 
@@ -89,13 +89,13 @@ export function initBar() {
       if (Math.hypot(e.screenX - down.x, e.screenY - down.y) < 3) return
       dragging = true
       document.documentElement.classList.add('ytdc-float-dragging')
-      send('player:float-drag', { phase: 'start' })
+      jsb.send('player:float-drag', { phase: 'start' })
       return
     }
     if (raf) return
     raf = requestAnimationFrame(() => {
       raf = 0
-      if (dragging) send('player:float-drag', { phase: 'move' })
+      if (dragging) jsb.send('player:float-drag', { phase: 'move' })
     })
   })
   const endDrag = (e: PointerEvent) => {
@@ -105,7 +105,7 @@ export function initBar() {
     if (!dragging) return
     dragging = false
     document.documentElement.classList.remove('ytdc-float-dragging')
-    send('player:float-drag', { phase: 'end' })
+    jsb.send('player:float-drag', { phase: 'end' })
     update()
   }
   bar.addEventListener('pointerup', endDrag)

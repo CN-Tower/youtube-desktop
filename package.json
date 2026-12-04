@@ -20,7 +20,8 @@
     "dist:win": "electron-vite build && electron-builder --win",
     "dev:watch": "electron-vite dev --watch",
     "icons": "node scripts/make-icons.mjs",
-    "test": "playwright test"
+    "test": "playwright test",
+    "install:electron": "node node_modules/electron/install.js"
   },
   "dependencies": {
     "electron-log": "^5.4.4",
