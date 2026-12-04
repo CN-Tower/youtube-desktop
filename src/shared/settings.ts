@@ -34,7 +34,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   version: 2,
-  windowMode: 'multi',
+  windowMode: 'single',
   closeMainWindow: 'quit',
   mainTheme: 'system',
   playerTheme: 'follow',
