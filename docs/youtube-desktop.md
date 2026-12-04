@@ -37,10 +37,10 @@
 - macOS：
   - 左上角显示系统交通灯（红绿灯）；
   - YouTube 的菜单按钮和 logo 整体右移，给交通灯让位；
-  - logo 右侧依次显示后退、前进、刷新、设置四个按钮；
+  - logo 右侧依次显示后退、前进、刷新、设置、主题五个按钮；
   - 点击设置弹出客户端设置 modal。
 - Windows：
-  - 不显示交通灯，菜单按钮和 logo 保持 YouTube 默认位置，logo 右侧同样显示四个按钮；
+  - 不显示交通灯，菜单按钮和 logo 保持 YouTube 默认位置，logo 右侧同样显示五个按钮；
   - header 右侧内容（通知、头像等）整体左移，最右侧放最小化、最大化 / 还原、关闭三键。
 - 主窗口不播放任何视频。点击视频后在播放窗口打开。
 
@@ -159,7 +159,7 @@ flowchart LR
         ST["Settings<br/>electron-store"]
     end
     subgraph MainPage["主窗口：youtube.com"]
-        MP["main-preload<br/>header 适配 / 四个按钮 / 三键 / 设置 modal / 视频拦截"]
+        MP["main-preload<br/>header 适配 / 五个按钮 / 三键 / 设置 modal / 视频拦截"]
         MW1["主世界 hook<br/>yt-navigate 拦截"]
     end
     subgraph PlayerPage["播放窗口：youtube.com/watch"]
@@ -205,7 +205,7 @@ youtube-desktop/
 │  ├─ preload/
 │  │  ├─ main/                    # 主窗口 preload 入口与模块
 │  │  │  ├─ index.ts
-│  │  │  ├─ masthead.ts           # header 让位、四个按钮、重挂载
+│  │  │  ├─ masthead.ts           # header 让位、五个按钮、重挂载
 │  │  │  ├─ window-controls.ts    # Windows 三键
 │  │  │  ├─ video-intercept.ts    # 视频拦截（隔离世界部分）
 │  │  │  ├─ media-block.ts        # 主窗口禁止播放
@@ -348,7 +348,7 @@ mainWindow.loadURL('https://www.youtube.com/')
 mainWindow.once('ready-to-show', () => mainWindow.show())
 ```
 
-- `minWidth: 1000`：左侧多了交通灯留白和四个按钮（约 260px），再窄搜索框会被压得过短。
+- `minWidth: 1000`：左侧多了交通灯留白和五个按钮（约 305px），再窄搜索框会被压得过短。
 - 背景色按系统主题取，减少首屏白闪。YouTube 的主题以页面 `html[dark]` 为准，页面加载后 preload 把实际主题通知主进程，主进程更新 `setBackgroundColor`。
 
 ### 7.2 注入流程
@@ -359,7 +359,7 @@ mainWindow.once('ready-to-show', () => mainWindow.show())
 2. `webFrame.insertCSS(mainCss)`：header 让位、拖拽区域、禁止预览等全部样式。顶层调用即可生效（第 3 节第 4 条）。
 3. 给 `<html>` 加平台类名 `ytdc-mac` / `ytdc-win`。~~`<html>` 在 preload 执行时已经存在。~~ 实测 Electron 45.6.1 的 preload 顶层执行时 `document.documentElement` 为 `null`，直接操作会抛错、整个 preload 失败。`htmlClass()` 先记下类名，用 `MutationObserver` 监听 `document` 的子节点，`<html>` 一出现就补上（回调在微任务里执行，早于首帧）。`insertCSS` 不受影响。
 4. `<html>` 一出现（不等 `DOMContentLoaded`）：
-   - 创建四个按钮，先放进浮动 header `#ytdc-header`（`position: fixed`，按钮组的位置与正式 header 里相同：16px + 交通灯让位 + 菜单按钮 40px + logo 129px），页面加载中也能后退、前进、刷新、打开设置；
+   - 创建五个按钮（含主题切换），先放进浮动 header `#ytdc-header`（`position: fixed`，按钮组的位置与正式 header 里相同：16px + 交通灯让位 + 菜单按钮 40px + logo 129px），页面加载中也能后退、前进、刷新、打开设置；
    - 每 100ms 检查一次，`ytd-masthead #start #logo` 出现后把按钮组挪到 logo 之后，移除浮动 header；`DOMContentLoaded` 15s 后还没有 logo 就打日志，按钮留在浮动 header 里；
    - YouTube 页面上浮动 header 不拦截点击、不作拖拽区域（拖拽由骨架或正式 masthead 提供），选择器失效时不会挡住搜索框；
    - Windows 下插入三键（放在 `<html>` 下，`<body>` 还没解析到时也能显示）；
@@ -390,12 +390,23 @@ x: 16     84         124 + logo 宽 + 12
 
   | | macOS 15 及以前 | macOS 26 及以后 |
   | --- | --- | --- |
-  | 主窗口交通灯 | `{ x: 16, y: 20 }` | `{ x: 16, y: 21 }` |
+  | 主窗口交通灯 | `{ x: 16, y: 28 }` | `{ x: 16, y: 29 }`（含 8px header 下移，见下） |
   | 播放页交通灯 | `{ x: 12, y: 16 }` | `{ x: 12, y: 17 }` |
   | 主窗口让位 `--ytdc-tl-space` | 68px | 76px（交通灯总宽 + 16px） |
   | 播放页 header 左侧留白 | 72px | 80px（12 + 交通灯总宽 + 8px） |
 
   交通灯总宽由主进程通过 `additionalArguments` 传给 preload，写成 CSS 变量 `--ytdc-tl-width`。修正后量得交通灯圆心 y=27.5pt、菜单按钮中心 y=27.75pt，菜单按钮左边缘距绿灯右边缘 16pt。
+- **header 顶部留白（2026-12-04）**：主窗口的 masthead 加 8px `padding-top`，与窗口顶部（macOS 圆角区域）留出空隙。`main.css`：
+
+  ```css
+  html {
+    --ytdc-masthead-pad: 8px;
+    --ytd-toolbar-height: calc(56px + var(--ytdc-masthead-pad)) !important;
+  }
+  ytd-masthead { padding-top: var(--ytdc-masthead-pad) !important; }
+  ```
+
+  `--ytd-toolbar-height` 是 YouTube 的 header 高度（定义在 `<html>` 上，`#page-manager` 按它留出顶部空间），一起加高到 64px，内容才不会被下移后的 header 遮住。骨架 masthead 和正式 masthead 都生效，顶部 8px 空隙也是拖拽区域。交通灯 `y` 加 8 保持与 header 中线对齐；浮动 header `#ytdc-header` 同样加高、加同样的内边距，按钮在本地页面、骨架 header、正式 masthead 三种状态下位置一致（实测 top=16、x=273）。页面内边距位置实测：`#container` top=8、`#page-manager` top=64。
 - 侧栏变为浮层抽屉时（窗口较窄，第 3 节第 9 条），抽屉自带的 header 盖在 masthead 上，同样右移。
 
 ```css
@@ -430,7 +441,7 @@ html.ytdc-mac.ytdc-fullscreen tp-yt-app-drawer#guide #header {
   └─YouTube──┘ └─客户端注入─┘                                    └─右移让位─┘ └─ 三键 ─┘
 ```
 
-- `#start` 保持 YouTube 默认位置，四个按钮同样插在 logo 之后。
+- `#start` 保持 YouTube 默认位置，五个按钮同样插在 logo 之后。
 - `#container` 的右内边距加上三键宽度，`#end`（通知、头像）整体左移：
 
 ```css
@@ -448,7 +459,7 @@ html.ytdc-win ytd-masthead #container {
 - 最大化状态由主进程在 `maximize` / `unmaximize` 时通过 `window:state` 推送，用于切换最大化 / 还原图标。
 - 点击关闭按钮调用 `window:close`，按设置"关闭主窗口时"处理（11.1）。
 
-### 7.5 四个按钮
+### 7.5 五个按钮
 
 | 按钮 | 行为 | 状态 |
 | --- | --- | --- |
@@ -456,6 +467,17 @@ html.ytdc-win ytd-masthead #container {
 | 前进 | `navigationHistory.goForward()` | 不能前进时置灰 |
 | 刷新 | `webContents.reload()` | 加载中图标旋转 |
 | 设置 | 打开 / 关闭设置 modal | modal 打开时保持按下态 |
+| 主题 | 通过 YouTube 自己的"外观"菜单在深色 / 浅色之间切换 | 浅色显示月亮（"切换到深色主题"），深色显示太阳 |
+
+主题按钮的实现（`src/preload/main/theme-switch.ts`）：不能只改 `html[dark]`。YouTube 的内部状态、`PREF` cookie 和其它组件（搜索框、账号菜单里的"外观：浅色 / 深色"）都按它自己的设置渲染，只改属性会出现菜单仍显示旧主题、搜索框颜色错乱。按钮改为模拟 YouTube 自己的操作：
+
+1. 打开设置菜单（未登录点设置齿轮）或账号菜单（已登录点头像）：在 `#end` 里从右往左点 `ytd-topbar-menu-button-renderer button` / `ytd-button-renderer button`，直到 `ytd-toggle-theme-compact-link-renderer` 出现（账号菜单需要加载，最多等 2s）；
+2. 点击"外观"项，等 `ytd-compact-link-renderer` 里出现"深色主题"或"浅色主题"（按当前 `html[dark]` 取相反项）；
+3. 点击目标项，等 `html[dark]` 变化后按 Esc 收起菜单。
+
+实测（Electron 45.6.1，未登录）：点击后约 1s 主题切换，`PREF` cookie 变成 `f6=400`（深色）/ `f6=80000`（浅色），按钮图标跟着变；重启后 YouTube 自己按 cookie 恢复主题。深色下搜索框、按钮颜色正常。
+
+切换过程对用户不可见：需要脚本打开菜单时，先给 `<html>` 加 `ytdc-theme-switching` 类，`main.css` 用它把 `ytd-popup-container`、`tp-yt-iron-overlay-backdrop`、`ytd-multi-page-menu-renderer`、`tp-yt-iron-dropdown` 设为 `visibility: hidden`（只影响渲染，不影响脚本 `click()`），菜单关闭的过渡结束后再移除。实测点击后 80ms / 200ms 时 popup 和菜单的计算样式都是 `hidden`，400ms 时菜单已销毁、主题已切换，随后恢复 `visible`；中途截图看不到菜单。用户自己已经打开着菜单时不做隐藏，直接操作。
 
 - 尺寸与 YouTube 的菜单按钮一致：40×40 圆形，图标 24px；按钮间距 4px，按钮组距 logo 12px。
 - 颜色：浅色主题 `#0f0f0f`，暗色主题 `#f1f1f1`；悬停底色分别为 `rgba(0,0,0,0.1)`、`rgba(255,255,255,0.1)`。不依赖 YouTube 的 `--yt-spec-*` 变量（第 3 节第 12 条）。
@@ -528,9 +550,11 @@ YouTube 站内跳转走 `history.pushState`，会触发 `did-navigate-in-page`�
 ytd-masthead #container { -webkit-app-region: drag; }
 
 ytd-masthead #guide-button,
-ytd-masthead #logo,
-ytd-masthead #center,
-ytd-masthead #end,
+ytd-masthead #center > *:not(yt-searchbox),  /* 搜索区里的其它控件；搜索框自身见下 */
+ytd-masthead #buttons > *,                   /* 右侧按钮区里的控件 */
+ytd-masthead yt-icon-button,
+ytd-masthead ytd-button-renderer,
+ytd-masthead ytd-topbar-menu-button-renderer,
 ytd-masthead button,
 ytd-masthead a,
 tp-yt-app-drawer#guide,          /* 浮层抽屉，盖在 masthead 左侧 */
@@ -541,13 +565,54 @@ tp-yt-iron-dropdown,
   -webkit-app-region: no-drag;
 }
 
+/*
+ * 搜索框自己的空白（YouTube 在输入区外侧留的 4px + 32px 内边距）也可以拖动窗口：
+ * 搜索框本身不设 no-drag，只把输入框、搜索按钮、建议下拉设成可交互。
+ */
+ytd-masthead yt-searchbox .ytSearchboxComponentInputBox,
+ytd-masthead yt-searchbox .ytSearchboxComponentInputBox *,
+ytd-masthead yt-searchbox .ytSearchboxComponentSearchButton,
+ytd-masthead yt-searchbox button,
+ytd-masthead yt-searchbox input,
+ytd-masthead yt-searchbox form,
+ytd-masthead yt-searchbox .ytSearchboxComponentSuggestionsContainer,
+ytd-masthead yt-searchbox .ytSearchboxComponentSuggestionsContainer * {
+  -webkit-app-region: no-drag;
+}
+
 /* 设置 modal 打开时整页不可拖拽，避免点遮罩变成拖动窗口；三键仍可用 */
 html.ytdc-modal-open *:not(#ytdc-window-controls):not(#ytdc-window-controls *) {
   -webkit-app-region: no-drag !important;
 }
 ```
 
-- `#center`（搜索框）整体不可拖拽。搜索框两侧的空白属于 `#container`，可以拖动。
+- 不可拖拽的只有控件本身。`#center`（搜索区）、`#end` / `#buttons`（右侧按钮区）里的空白也算 header 空隙，可以拖动窗口；这些区域不整体设 `no-drag`，改为把里面的搜索框、图标按钮、菜单按钮组件设成 `no-drag`。
+- 实测（Electron 45.6.1）：交通灯右侧、logo 右侧、搜索框左侧、麦克风右侧、`#buttons` 内按钮之间的空隙都是 `drag`；搜索框输入框、麦克风、创建、设置按钮是 `no-drag`。点击空隙不会聚焦搜索框、不会误触按钮；点击输入框正常聚焦；点击设置按钮正常打开 modal。
+- 搜索框内部的空白（YouTube 在输入框外侧留的 4px + 32px 内边距）也能拖动：实测搜索框左边缘（x+2）、输入区外侧空白（x+20）是 `drag`；输入框、搜索按钮是 `no-drag`。输入文字后弹出的建议下拉位于搜索框内，`no-drag` 同样生效，点击建议项正常跳到 `/results?search_query=…`。
+- 双击 header 空隙（包括 `#center` / `#end` 里的空白）同样走标题栏双击逻辑，实测日志出现 `titlebar dblclick fallback, action=Maximize`。
+- 拖拽区域里的链接、图片还要禁用 HTML5 拖拽，否则在 logo 上按住拖动会触发 Chromium 的链接拖拽，弹出 `https://www.youtube.com/` 的链接预览：
+
+  ```css
+  ytd-masthead a,
+  ytd-masthead img,
+  ytd-masthead #logo,
+  ytd-masthead #logo * {
+    -webkit-user-drag: none;
+  }
+  ```
+
+  实测：logo 与内部 `<a>` 的 `-webkit-user-drag` 为 `none`，在 logo 上按下并移动 8 次都没有触发 `dragstart`；`#container` 仍是 `drag`，窗口拖动不受影响。只作用于 masthead，页面内容的元素不受影响。
+- logo 区域本身是拖拽区域，点击不再跳转回首页（在 logo 上单击，页面不会刷新，URL 不变）。logo 内部的链接之前被 `ytd-masthead a` 设为 `no-drag`，要显式改回 `drag`：
+
+  ```css
+  ytd-masthead #logo,
+  ytd-masthead #logo a,
+  ytd-masthead #logo * {
+    -webkit-app-region: drag;
+  }
+  ```
+
+  双击判断里把 logo 区域当作 header 空隙：单击不导航，双击走标题栏双击（实测日志出现 `titlebar dblclick fallback, action=Maximize`）。实测 logo、内部 `<a>`、`<svg>` 的 `-webkit-app-region` 都是 `drag`，菜单按钮和 `#ytdc-nav` 仍是 `no-drag`。
 - 双击 header：
   - Windows 由系统处理（拖拽区域相当于标题栏），双击最大化 / 还原；
   - macOS 参考项目的做法，在 preload 监听 header 空白处的 `dblclick`，调用 `window:titlebar-dblclick`，主进程按系统设置 `AppleActionOnDoubleClick` 执行缩放或最小化。M0 先确认 Electron 45 是否已原生处理，已处理就去掉这段逻辑。
@@ -1316,7 +1381,7 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 
 | 功能 | mac 多窗口 | mac 单窗口 | Win 多窗口 | Win 单窗口 |
 | --- | --- | --- | --- | --- |
-| 主窗口 header 让位、四个按钮 | ✓ | ✓ | ✓ | ✓ |
+| 主窗口 header 让位、五个按钮 | ✓ | ✓ | ✓ | ✓ |
 | 交通灯 / 三键 | 交通灯 | 交通灯（切换位置） | 三键 | 三键（两套交替） |
 | 视频在播放页打开 | 播放窗口 | 视图铺满 | 播放窗口 | 视图铺满 |
 | 播放页 header | ✓ | ✓（含关闭当前页） | ✓ | ✓（含关闭当前页） |
@@ -1334,6 +1399,7 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 2. Windows：三键与通知、头像不重叠；最大化后图标变为还原；系统缩放 100%、150%、200% 下位置正确。
 3. 后退、前进、刷新：站内跳转后状态正确；刷新时图标旋转；快捷键可用。
 4. 切换 YouTube 主题（设置里的外观），客户端按钮、三键、设置 modal 跟随变化。
+4a. 点击主题按钮：YouTube 自己的"外观"设置跟着变（设置 / 账号菜单里显示一致），搜索框等组件颜色正常，按钮图标随之变化；重启后保持。播放页在下次加载时按 cookie 应用主题。
 5. 从首页卡片、搜索结果、播放列表"全部播放"、通知、Ctrl / Cmd + 点击打开视频，主窗口都不跳转、不出声，视频在播放页打开。
 6. 首页悬停卡片不播放预览；频道首页预告片不自动播放。
 7. 在 masthead 空白处可以拖动窗口；在搜索框、按钮、头像菜单、浮层抽屉上不会误拖。
@@ -1366,7 +1432,7 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 | 阶段 | 内容 | 完成标准 |
 | --- | --- | --- |
 | M0 技术验证 | 16.2 的验证清单；最小原型：主窗口加载 YouTube + 注入一个按钮 + 拦截视频 | 清单逐条有结论；Google 登录有可行方案，否则先暂停项目 |
-| M1 主窗口与多窗口播放 | 工程骨架、session、IPC 层；主窗口 header 适配（两个平台）、四个按钮、三键、视频拦截、禁止播放；播放窗口隐藏 masthead、播放页 header、回到主界面、关闭与复用 | 14.3 主窗口全部用例、播放页 1~4、8 通过 |
+| M1 主窗口与多窗口播放 | 工程骨架、session、IPC 层；主窗口 header 适配（两个平台）、五个按钮、三键、视频拦截、禁止播放；播放窗口隐藏 masthead、播放页 header、回到主界面、关闭与复用 | 14.3 主窗口全部用例、播放页 1~4、8 通过 |
 | M2 播放窗口能力与设置 | 固定、小窗（悬浮条、鼠标轮询、比例锁定）；设置 modal；代理设置 | 播放页用例全部通过 |
 | M3 单窗口模式 | `WebContentsView` 承载、显示与隐藏、悬浮窗、单窗口小窗、窗口模式切换；复测 9.7 | 单窗口用例全部通过 |
 | M4 发布 | 打包、签名、公证、自动更新、日志、线上冒烟用例 | 两个平台安装包可用，更新链路走通 |
@@ -1474,10 +1540,10 @@ IPC 在第 10 节的基础上增加了这些通道（`src/shared/ipc.ts`）：`p
 - 代理设置改变后主窗口重新加载失败的地址；加载成功后清空导航历史，后退不会回到提示页。
 - 实测：关掉 `YTDC_PROXY` 启动，20s 后出现提示页；在提示页里改为自定义代理并应用后，YouTube 正常加载，后退按钮为禁用状态。
 
-补充（2026-12-04）：等待 YouTube 响应的 20s 里窗口原来是白的，header 和四个按钮都没有，也打不开设置。改为：
+补充（2026-12-04）：等待 YouTube 响应的 20s 里窗口原来是白的，header 和按钮都没有，也打不开设置。改为：
 
-- 启动时主窗口先打开同一个本地页面的启动页（`offline.html?state=loading`，只有 header，提示内容隐藏），加载完再打开 YouTube。导航没有提交之前窗口里一直是启动页，四个按钮、设置、Windows 三键可用，刷新图标旋转。
-- 主窗口 preload 在本地页面上也挂四个按钮（浮动 header，见 7.2 第 4 步），提示页的"打开网络设置"打开同一个设置 modal 的"网络"分组。原来提示页上的独立拖拽条去掉，由浮动 header 提供。
+- 启动时主窗口先打开同一个本地页面的启动页（`offline.html?state=loading`，只有 header，提示内容隐藏），加载完再打开 YouTube。导航没有提交之前窗口里一直是启动页，按钮、设置、Windows 三键可用，刷新图标旋转。
+- 主窗口 preload 在本地页面上也挂按钮（浮动 header，见 7.2 第 4 步），提示页的"打开网络设置"打开同一个设置 modal 的"网络"分组。原来提示页上的独立拖拽条去掉，由浮动 header 提供。
 - 停在本地页面时（包括 YouTube 还没响应时，`getURL()` 是已提交的本地页面）刷新按钮、`Cmd+R`、代理变更都重新加载目标地址：启动时为首页（或启动参数里的地址），失败后为失败的地址。
 - 历史清理：打开过本地页面后，之后每次 `did-navigate` 都在下一轮事件循环用 `navigationHistory.removeEntryAtIndex` 去掉历史里的本地页面，直到 YouTube 页面提交。YouTube 页面的历史保留，后退会跳过提示页回到之前的 YouTube 页面（原来是整个 `clear()`）。
 - 实测（Electron 45.6.1）：用只接受连接、不响应的代理启动，启动页 1s 内出现，按钮可用；20s 后出现提示页，后退仍为禁用（启动页已从历史去掉）；在提示页的设置里改为自定义代理并应用后，YouTube 正常加载，按钮挪进 masthead（x=273，与浮动 header 中的位置相同），历史只有首页。限速 40KB/s 打开 `/feed/trending`：按钮先在浮动 header，正式 masthead 渲染后挪进 `#start`，位置不变，刷新图标旋转。
@@ -1505,7 +1571,7 @@ IPC 在第 10 节的基础上增加了这些通道（`src/shared/ipc.ts`）：`p
 
 在 macOS 上用独立的测试实例实测（独立数据目录、`YTDC_INACTIVE=1`，通过 CDP 派发页面内的鼠标和键盘事件，见 13.1）：
 
-- 主窗口：四个按钮位置正确，后退和前进的启用状态随站内跳转变化，刷新可用，设置打开 modal（第 3 条）；`html[dark]` 切换后客户端按钮和三键跟着变色（第 4 条）；从搜索结果点视频，主窗口不跳转、不出声，视频在播放窗口打开（第 5 条，搜索结果入口）；首页悬停没有预览（第 6 条）；masthead 的 `-webkit-app-region` 计算值正确：`#container` 为 drag，`#center`、`#end`、菜单按钮、logo、`#ytdc-nav`、抽屉、弹出层为 no-drag（第 7 条的样式部分）；modal 打开时按 `/` 不聚焦搜索框，Esc 关闭（第 8 条）。
+- 主窗口：按钮位置正确，后退和前进的启用状态随站内跳转变化，刷新可用，设置打开 modal（第 3 条）；`html[dark]` 切换后客户端按钮和三键跟着变色（第 4 条）；从搜索结果点视频，主窗口不跳转、不出声，视频在播放窗口打开（第 5 条，搜索结果入口）；首页悬停没有预览（第 6 条）；masthead 的 `-webkit-app-region` 计算值正确：`#container` 为 drag，`#center`、`#end`、菜单按钮、logo、`#ytdc-nav`、抽屉、弹出层为 no-drag（第 7 条的样式部分）；modal 打开时按 `/` 不聚焦搜索框，Esc 关闭（第 8 条）。
 - 播放页：masthead 不出现，播放器位于 48px header 下方（第 1 条）；标题去掉未读数前缀和 ` - YouTube` 后缀（第 3 条）；点频道名后主窗口打开频道页，播放页继续播放（第 4 条）；固定、取消固定可用，回到主界面时取消固定（第 5 条）；小窗为 480×270、置顶、播放器铺满，S 键和 Esc 都能退出，退出后恢复原位置、尺寸和固定状态（第 6 条的非指针部分）；小窗中关闭再打开仍为小窗（第 7 条）；关闭后页面变为 `about:blank`、窗口隐藏，再次打开复用同一个 webContents（第 8 条）；按 `i` 不会出现页内小窗（第 9 条）。
 - 单窗口模式：播放页铺满主窗口并显示"关闭当前页"（第 1 条的 mac 部分）；回到主界面后在右下角缩为 368×207 的悬浮窗，"恢复"重新铺满（第 2、3 条的非指针部分）；"关闭当前页"后主窗口保持显示，不再被遮住（第 4 条）；小窗时主窗口整体缩为 480×270，退出后恢复原位置和尺寸（第 5 条）；播放中切换窗口模式，两个方向都从原进度继续，原来暂停的保持暂停（第 7 条）。第一次测试时暂停状态没有保持：YouTube 起播阶段被暂停后会自己再次播放，已改为 8s 内、用户没有操作过页面时，每次开始播放都暂停。
 

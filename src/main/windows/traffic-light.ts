@@ -13,8 +13,12 @@ const LARGE_BUTTONS = MAC_MAJOR >= 26
 /** 三个按钮的总宽（pt），preload 用它计算让位宽度 */
 export const TRAFFIC_LIGHT_WIDTH = LARGE_BUTTONS ? 60 : 52
 
-/** 主窗口：56px header；x 与 YouTube #container 的 16px 左内边距对齐（docs 7.3）。圆心落在 28pt。 */
-export const MAIN_TRAFFIC_LIGHT: Point = { x: 16, y: LARGE_BUTTONS ? 21 : 20 }
+/**
+ * 主窗口：56px header；x 与 YouTube #container 的 16px 左内边距对齐（docs 7.3）。
+ * 主窗口的 header 下移了 8px（main.css 的 --ytdc-masthead-pad），圆心跟着落在 28 + 8 = 36pt。
+ */
+const MAIN_HEADER_PAD = 8
+export const MAIN_TRAFFIC_LIGHT: Point = { x: 16, y: (LARGE_BUTTONS ? 21 : 20) + MAIN_HEADER_PAD }
 /** 播放页：48px header（docs 8.1）。圆心落在 24pt。 */
 export const PLAYER_TRAFFIC_LIGHT: Point = { x: 12, y: LARGE_BUTTONS ? 17 : 16 }
 
