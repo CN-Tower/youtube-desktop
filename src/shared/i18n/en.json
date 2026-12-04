@@ -3,7 +3,7 @@
   "tabAppearance": "Appearance",
   "tabNetwork": "Network",
   "tabAbout": "About",
-  "settingsTitle": "Settings",
+  "settingsTitle": "Client settings",
   "applied": "Applied",
   "settingsSections": "Settings sections",
   "confirmSwitch": "Confirm switch",
@@ -123,9 +123,8 @@
   "downloadingVersion": "New version {version} found, downloading…",
   "downloadedVersion": "New version {version} has been downloaded; it will take effect after restart",
   "updateFailed": "Check failed: {error}",
-  "settingsRestartHint": "Some settings take effect after a restart",
   "restartApp": "Restart client",
-  "restartAppTitle": "Restart to apply settings such as GPU acceleration",
+  "restartAppTitle": "Restart to apply the GPU acceleration setting",
   "languageReload": "The page reloads automatically after switching.",
   "openInPlayerPage": "Open in player page",
   "openInPlayerPageHint": "Open this Short in the player page",
@@ -140,5 +139,12 @@
   "shortcutMiniPlayer": "Mini player / restore",
   "shortcutExitMini": "Exit mini player",
   "shortcutNote": "Single-letter shortcuts are disabled while typing; Esc is handled by YouTube when the player is fullscreen.",
-  "mainShortcuts": "Main interface"
+  "mainShortcuts": "Main interface",
+  "settingsAutoApplyHint": "Settings apply immediately",
+  "gpuRestartHint": "Restart the client to apply the GPU acceleration change",
+  "disclaimer": "Disclaimer",
+  "disclaimerLicense": "The license applies only to this project, not to its artifacts.",
+  "disclaimerCopyright": "YouTube and its related content are copyright Google LLC.",
+  "disclaimerRisk": "The maintainers are not responsible for any additional issues arising from using this project, such as account suspension or compromise. Use at your own risk.",
+  "disclaimerContact": "If anything is inappropriate, please contact me at"
 }
