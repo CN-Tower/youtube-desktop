@@ -121,4 +121,4 @@ html.ytdc-browser-embedded #ytdc-browser-header .ytdc-bh-close { display: inline
   margin-left: 20px;
   background: var(--ytdc-line);
 }
-#ytdc-browser-header #ytdc-window-controls { height: 48px; }
+#ytdc-browser-header #ytdc-window-controls { height: 48px; margin-left: 8px; }

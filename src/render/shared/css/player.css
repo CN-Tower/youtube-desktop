@@ -151,7 +151,7 @@ html.ytdc-embedded .ytdc-ph-close-page { display: inline-flex; }
   margin-left: 20px;
   background: var(--ytdc-line);
 }
-.ytdc-ph-right #ytdc-window-controls { height: 48px; }
+.ytdc-ph-right #ytdc-window-controls { height: 48px; margin-left: 8px; }
 
 /* 播放器全屏：隐藏客户端 header，交给 YouTube 自己的全屏布局 */
 html.ytdc-html-fullscreen #ytdc-player-header { display: none !important; }

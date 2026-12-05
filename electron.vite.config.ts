@@ -6,6 +6,12 @@ import type { Plugin } from 'vite'
 
 const r = (p: string) => resolve(import.meta.dirname, p)
 
+// 有的宿主（Electron 写的终端 / IDE 扩展）会往下传 ELECTRON_RUN_AS_NODE=1。
+// 带着它启动的 electron 会退化成纯 Node，主进程 `import { BrowserWindow } from 'electron'`
+// 会报 "does not provide an export named 'BrowserWindow'"。这个配置文件在 electron-vite
+// 进程里求值，清掉后它 spawn 出的 electron 就能正常拿到 Electron 内置模块。
+delete process.env.ELECTRON_RUN_AS_NODE
+
 type Handler = (this: unknown, ...args: unknown[]) => unknown
 
 /**
