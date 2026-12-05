@@ -42,6 +42,10 @@ export interface ResumeInfo {
 }
 
 export interface HostCallbacks {
+  /** 单窗口模式：播放页显示到最上面之前，收起盖在主窗口上的内置浏览器页 */
+  beforeShow(): void
+  /** B / Ctrl+Tab：切到下一个打开着的页面（docs 7.11） */
+  switchWindow(): void
   /** 单窗口模式下播放页 header 的 ✕（Windows）：关闭播放页后按"关闭主窗口时"处理主窗口 */
   closeMainWindow(): void
   /** 站外链接：内置浏览器窗口（docs 17.8） */
@@ -105,7 +109,18 @@ export abstract class PlayerHost {
   /** 上一次发给主页面的悬浮按钮状态，避免重复推送 */
   private lastMainState = ''
 
+  /** 单窗口模式：播放页被内置浏览器页盖住（docs 9.3） */
+  protected coveredByBrowser = false
+
   constructor(protected readonly cb: HostCallbacks) {}
+
+  /** 播放页据此暂停 / 继续播放（player:state.covered） */
+  setCoveredByBrowser(covered: boolean) {
+    if (this.coveredByBrowser === covered) return
+    this.coveredByBrowser = covered
+    if (this.state.opened) log.info(`[player] ${covered ? 'covered by' : 'revealed from'} browser`)
+    this.pushState()
+  }
 
   abstract hostWindow(): BrowserWindow | null
   abstract contents(): WebContents | null
@@ -113,6 +128,8 @@ export abstract class PlayerHost {
   protected abstract normalMinSize(): [number, number]
   abstract open(url: string, opts: OpenOptions): Promise<void>
   abstract goMain(): void
+  /** 切到别的页面前让出前台：取消置顶等（回到主界面、B / Ctrl+Tab 切到内置浏览器都会调用） */
+  abstract yieldFront(): void
   /** 单窗口"关闭当前页"、悬浮窗 ✕；多窗口为关闭（隐藏）播放窗口 */
   abstract closePage(): Promise<void> | void
   /** 播放页 header 的 ✕（Windows 三键）、window:close */
@@ -129,6 +146,11 @@ export abstract class PlayerHost {
   protected abstract layoutLoading(): void
   protected abstract raiseLoading(): void
   protected loadingSeq = 0
+  /**
+   * 当前文档已经 dom-ready（之后没有新的跨文档导航）。dom-ready 之后页面可能还在加载子资源，
+   * `isLoading()` 仍为 true，不能用它判断加载图能不能收起。
+   */
+  protected documentReady = false
 
   /** 显示加载图，返回本次的序号：期间有新的导航时序号会被覆盖，用于只隐藏自己触发的那一次 */
   protected beginLoading() {
@@ -216,7 +238,14 @@ export abstract class PlayerHost {
 
   pageState(): PlayerPageState {
     const s = this.state
-    return { embedded: this.mode === 'single', pinned: s.pinned, mini: s.mini, float: s.float, startPaused: s.startPaused }
+    return {
+      embedded: this.mode === 'single',
+      pinned: s.pinned,
+      mini: s.mini,
+      float: s.float,
+      startPaused: s.startPaused,
+      covered: this.coveredByBrowser,
+    }
   }
 
   pushState() {
@@ -248,11 +277,12 @@ export abstract class PlayerHost {
     wc.on('before-input-event', (e, input) => {
       if (input.type === 'keyDown' && input.key === 'Tab' && input.control && !input.alt && !input.meta && !input.shift) {
         e.preventDefault()
-        this.goMain()
+        if (!input.isAutoRepeat) this.cb.switchWindow()
       }
     })
     wc.on('did-start-navigation', (details) => {
       if (!details.isMainFrame || details.isSameDocument || details.url === 'about:blank') return
+      this.documentReady = false
       if (this.state.opened) this.beginLoading()
     })
     wc.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
@@ -263,6 +293,7 @@ export abstract class PlayerHost {
       pushNavState(wc)
       if (wc.getURL() !== 'about:blank') this.endLoadingSoon()
       if (wc.getURL() === 'about:blank') return
+      this.documentReady = true
       this.pushState()
       const host = this.hostWindow()
       if (host) pushWindowState(host)
@@ -555,9 +586,13 @@ export class MultiWindowHost extends PlayerHost {
 
   goMain() {
     log.info('[player] go main (multi)')
-    // 与参考项目一致：取消置顶，主窗口才能到前面；小窗状态下不取消（docs 8.4）
-    if (this.state.pinned && !this.state.mini) this.setPinned(false)
+    this.yieldFront()
     showMainWindow()
+  }
+
+  /** 与参考项目一致：取消置顶，其它窗口才能到前面；小窗状态下不取消（docs 8.4） */
+  yieldFront() {
+    if (this.state.pinned && !this.state.mini) this.setPinned(false)
   }
 
   openPageFromMain() {
@@ -728,6 +763,8 @@ export class SingleWindowHost extends PlayerHost {
     const main = getMainWindow()
     const view = this.view
     if (!main || !view) return
+    // 播放页要在最上面：先收起盖在主窗口上的浏览器页（例如浏览器页打开时从启动参数打开视频）
+    this.cb.beforeShow()
     if (this.state.shown) {
       this.pushState()
       view.webContents.focus()
@@ -786,8 +823,12 @@ export class SingleWindowHost extends PlayerHost {
       if (!wc.isDestroyed()) wc.focus()
     } finally {
       if (seq === this.floatExitSeq) this.floatExitPending = false
-      // 过渡期间开始了新的导航时由导航的 dom-ready 负责隐藏；过渡被打断（回到悬浮窗）也要收起
-      if (this.loadingSeq === loadingToken && !wc.isDestroyed() && !wc.isLoading()) this.endLoading()
+      // 过渡期间开始了新的导航（序号变了），或文档还没 dom-ready、正在加载时，由导航的 dom-ready 负责收起；
+      // 其余情况在这里收起，过渡被打断（回到悬浮窗）也一样。
+      // 不能只看 isLoading()：dom-ready 之后子资源还在加载时它仍为 true，这次的 dom-ready 已经过去，
+      // 没有人再收起加载图，要等 15s 超时（2026-12-05 实测，刚打开视频就从悬浮窗恢复铺满时出现）
+      const pending = !this.documentReady && wc.isLoading()
+      if (this.loadingSeq === loadingToken && !wc.isDestroyed() && !pending) this.endLoading()
     }
   }
 
@@ -846,14 +887,19 @@ export class SingleWindowHost extends PlayerHost {
     if (!main || !this.state.shown) return
     this.cancelFloatExit()
     log.info('[player] go main (single → float)')
-    if (this.state.mini) this.exitMini() // 单窗口下小窗是主窗口本身，先恢复
-    if (this.state.pinned) this.setPinned(false, true)
+    this.yieldFront()
     this.state.shown = false
     this.coverMain(false)
     setTrafficLight(main, MAIN_TRAFFIC_LIGHT)
     this.enterFloat()
     this.pushState()
     main.webContents.focus()
+  }
+
+  /** 单窗口下小窗是主窗口本身，先恢复；再取消置顶 */
+  yieldFront() {
+    if (this.state.mini) this.exitMini()
+    if (this.state.pinned) this.setPinned(false, true)
   }
 
   private enterFloat() {
@@ -888,6 +934,7 @@ export class SingleWindowHost extends PlayerHost {
     this.endLoading()
     void view.webContents.loadURL('about:blank') // 保留 webContents，下次打开更快
     Object.assign(this.state, { opened: false, shown: false, float: false })
+    this.coveredByBrowser = false
     this.coverMain(false)
     setTrafficLight(main, MAIN_TRAFFIC_LIGHT)
     main.webContents.focus()
@@ -1026,9 +1073,15 @@ export class PlayerManager {
     this.host.onZoomChanged()
   }
 
-  /** 单窗口模式：内置浏览器页关闭后恢复主窗口的遮罩、交通灯和焦点（docs 17.8） */
+  /** 单窗口模式：内置浏览器页盖到主窗口上，播放页暂停（docs 9.3） */
+  coveredByBrowser() {
+    if (this.host.mode === 'single') this.host.setCoveredByBrowser(true)
+  }
+
+  /** 单窗口模式：内置浏览器页关闭 / 收起后恢复主窗口的遮罩、交通灯和焦点（docs 17.8），播放页继续播放 */
   restoreAfterBrowser() {
     if (this.host.mode !== 'single') return
+    this.host.setCoveredByBrowser(false)
     const main = getMainWindow()
     if (!main) return
     this.host.restoreTrafficLight()

@@ -1,5 +1,7 @@
 /** YouTube 选择器集中定义（docs 附录 A）。YouTube 改版时只改这里。 */
 export const SEL = {
+  /** YouTube 应用根节点：服务器返回的 HTML 里就有；没有它的页面（关于、条款、404 等）也没有默认 header */
+  app: 'ytd-app',
   mastheadContainer: '#masthead-container',
   masthead: 'ytd-masthead',
   mastheadStart: 'ytd-masthead #start',

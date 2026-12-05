@@ -78,7 +78,7 @@ export function createSettingsModal(opts: {
       !isTextEditing()
     ) {
       e.preventDefault()
-      opts.onSwitchWindow()
+      if (!e.repeat) opts.onSwitchWindow()
     } else if (e.type === 'keydown' && e.key === 'Tab') {
       const list = focusables()
       if (list.length) {

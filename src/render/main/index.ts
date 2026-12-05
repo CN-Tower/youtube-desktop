@@ -17,6 +17,7 @@ import { createSettingsModal } from '../settings/mount'
 import { initVideoIntercept } from './video-intercept'
 import { initOfflinePage, isOfflinePage } from './offline'
 import { initShortsOpen } from './shorts-open'
+import { SEL } from '../shared/selectors'
 
 /**
  * 主窗口页面（docs 7.2）。由 src/preload/main.ts 在 jsb 安装后调用。
@@ -90,7 +91,7 @@ export function startMainPage() {
       if (isEditable(e.target)) return
       e.stopImmediatePropagation()
       e.preventDefault()
-      jsb.send('window:switch')
+      if (!e.repeat) jsb.send('window:switch')
     },
     true,
   )
@@ -126,6 +127,11 @@ export function startMainPage() {
   } else {
     // 5. DOMContentLoaded 之后
     onReady(() => {
+      // 不属于 YouTube 应用的页面（没有默认 header）：交给内置浏览器，主窗口退回（docs 17.8）
+      if (!document.querySelector(SEL.app)) {
+        jsb.send('main:non-app-page')
+        return
+      }
       initVideoIntercept(token)
       initMediaBlock()
     })

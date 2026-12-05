@@ -684,7 +684,7 @@ html.ytdc-modal-open *:not(#ytdc-window-controls):not(#ytdc-window-controls *) {
 | 通用 · 图形 | 禁用GPU加速 | 开 / 关 | 关 | 重启客户端后生效；启动时在 app ready 之前调用 `app.disableHardwareAcceleration()`；与启动值不同时底部显示重启按钮 |
 | 外观 · 主题 | 主界面主题 | 跟随系统 / 浅色 / 深色 | 跟随系统 | 立即；主窗口页面、客户端 UI、窗口底色和本地页面一起切换，页面重新加载（7.12） |
 | 外观 | 窗口模式 | 多窗口 / 单窗口 | 单窗口 | 立即；播放页打开时先确认"切换后将重新打开当前视频"（第 9 节） |
-| 外观 · 主题 | 播放窗口主题 | 跟随主窗口 / 浅色 / 深色 | 跟随主窗口 | 立即；播放页按当前进度重新加载，只影响播放窗口，主窗口主题不变（8.10） |
+| 外观 · 主题 | 播放窗口与浏览器主题 | 跟随主窗口 / 浅色 / 深色 | 跟随主窗口 | 立即；播放页按当前进度重新加载，内置浏览器 header 同时切换，主窗口主题不变（8.10） |
 | 网络 | 代理 | 跟随系统 / 不使用代理 / 自定义 | 跟随系统 | 立即，已打开的页面重新加载 |
 | 网络 | 自定义代理地址 | `http://host:port`、`socks5://host:port` | 空 | 同上；格式不合法时不保存并提示 |
 | 快捷键 | 主界面 / 播放页快捷键 | - | - | 只读说明（7.15） |
@@ -803,11 +803,12 @@ wc.on('did-navigate', (_e, url) => {
 
 | 按钮 | 显示条件 | 行为 |
 | --- | --- | --- |
+| 打开浏览器 | 内置浏览器打开时（17.8） | 44×44 圆形按钮，窗口图标（`ICONS.window`）；发送 `browser:open-page`：多窗口把浏览器窗口显示到前面（最小化时恢复），单窗口把收起的浏览器页重新盖到主窗口上（7.11）；浏览器关闭后隐藏。单窗口模式浏览器页盖住主页面时整组隐藏 |
 | 打开播放页 | 播放页打开时 | 44×44 圆形按钮，不显示文字，内容是播放中的音量条动画；发送 `player:open-page`：多窗口把播放窗口显示到前面，单窗口把右下角悬浮窗恢复铺满；播放页关闭后隐藏 |
 | 回到顶部 | 页面下滑超过 100px（`window.scrollY`） | 平滑滚动到页面顶部 |
 
-- 位置：容器是右下角（右、下各 24px）的 0×0 锚点，两个按钮绝对定位。"打开播放页"固定在 `bottom: 54px`（回到顶部按钮 44px + 10px 间距），回到顶部隐藏时也不下移；两个按钮都隐藏时容器不占位置、不挡住页面点击。
-- 状态来源：主进程在播放页打开 / 关闭时推送 `player:main-state { opened }`；主页面重新加载时在 `dom-ready` 补发一次。主页面上的 `opened` 不区分多窗口和单窗口。
+- 位置：容器是右下角（右、下各 24px）的 0×0 锚点，按钮绝对定位。"打开播放页"固定在 `bottom: 54px`（回到顶部按钮 44px + 10px 间距），回到顶部隐藏时也不下移。"打开浏览器"在"打开播放页"上方（`bottom: 108px`），播放页没有打开时下移到 `bottom: 54px`（CSS `:has()` 判断）。按钮都隐藏时容器不占位置、不挡住页面点击。
+- 状态来源：主进程在播放页打开 / 关闭时推送 `player:main-state { opened }`，内置浏览器打开 / 关闭时推送 `browser:main-state { opened }`；主页面重新加载时在 `dom-ready` 各补发一次。主页面上的 `opened` 不区分多窗口和单窗口。
 - 单窗口模式的悬浮窗默认位置向左让出按钮区域（9.4），按钮组不需要跟着悬浮窗移动。悬浮窗被拖到右侧盖住按钮时按钮仍保持原位。
 - 单窗口模式播放页铺满（`html.ytdc-main-covered`）或设置 modal 打开（`html.ytdc-modal-open`）时整组隐藏，主页面被盖住时不会误点到。
 - 按钮在 `window` 的捕获阶段监听 `scroll`，另在 `yt-navigate-finish` 时重算，单页应用切换页面后滚动位置归零也能正确隐藏。颜色按 `html[dark]` 切换；系统开启"减少动态效果"时音量条停止动画。
@@ -816,17 +817,21 @@ wc.on('did-navigate', (_e, url) => {
 
 | 位置 | 按键 | 行为 |
 | --- | --- | --- |
-| 主界面 | B（输入框、评论框里不生效）、Ctrl+Tab | 切到播放页：多窗口聚焦播放窗口；单窗口把悬浮窗恢复铺满。播放页未打开时无动作 |
-| 播放页 | B、Ctrl+Tab（A 仍然有效） | 回到主界面：多窗口聚焦主窗口；单窗口缩为悬浮窗（8.4 / 9.4） |
+| 主界面、播放页、内置浏览器 | B（输入框里不生效）、Ctrl+Tab | 按 主界面 → 播放页 → 内置浏览器 → 主界面 的顺序切到下一个打开着的页面，跳过没有打开的。只开着两个时就是两者互相切换；只有主界面时无动作 |
+| 播放页 | A | 回到主界面（8.4 / 9.4），不参与循环 |
 
-- B 由页面在 `window` 捕获阶段监听后发送 `window:switch`，主进程按调用方角色决定目标（IPC 表）。多窗口和单窗口共用同一套处理，页面不需要自己区分窗口模式。
-- Ctrl+Tab 在主进程处理：Chromium 把它当作浏览器级快捷键，页面收不到 keydown。主窗口和播放页的 webContents 都监听 `before-input-event`，命中后 `preventDefault()` 再执行切换；主窗口调用 `switchToPlayer()`，播放页调用 `goMain()`（`PlayerHost.setupContents`）。输入框、设置 modal 打开时也切换（主进程不判断页面焦点状态）。
+- 切换在主进程的 `switchWindow`（`src/main/index.ts`）里统一处理，顺序由 `nextWindow`（`src/shared/window-switch.ts`）决定。"当前页面"在多窗口模式下是收到按键的页面（按调用方角色）；单窗口模式三者叠在主窗口上，按最上面显示的是哪个判断（浏览器页 → 铺满的播放页 → 主界面），焦点在悬浮窗里按键也算在主界面上。
+- 各目标的动作：切到主界面，多窗口显示主窗口（从播放页切走时和"回到主界面"一样取消置顶）；单窗口先把铺满的播放页缩成悬浮窗，再收起浏览器页，中间不会露出铺满的播放页。切到播放页，多窗口显示播放窗口；单窗口先收起浏览器页，再把悬浮窗恢复铺满。切到内置浏览器，多窗口显示浏览器窗口；单窗口把收起的浏览器页重新盖到主窗口上（铺满的播放页留在下面）。从播放页切走前调用 `PlayerHost.yieldFront()`：取消置顶，单窗口模式还会先退出小窗。
+- 单窗口模式下切走时浏览器页只是收起（`BrowserHost.hideFromMain`），网页保留，可以再切回来或点主界面右下角"打开浏览器"（7.10）。header 的"关闭当前页"和"打开主页面"仍然关闭浏览器页。
+- B 在主页面、播放页由页面在 `window` 捕获阶段监听后发送 `window:switch`；长按的重复按键不处理。
+- Ctrl+Tab 在主进程处理：Chromium 把它当作浏览器级快捷键，页面收不到 keydown。主窗口、播放页、内置浏览器的 webContents 都监听 `before-input-event`，命中后 `preventDefault()` 再调用 `switchWindow`。输入框、设置 modal 打开时也切换（主进程不判断页面焦点状态）。
 - 主界面的 B 监听在设置 modal 创建之后注册，B 在 `isEditable()` 为真时不处理。设置 modal 打开时由 modal 自己的按键处理接管：焦点在文本输入框、文本域时按输入处理，其余位置（按钮、单选项等）按 B 切换窗口。播放页沿用 8.9 的捕获监听，B 在输入框判断之后处理。
 - B / Ctrl+Tab 不是 YouTube 的快捷键，拦截后不影响页面。
+- 内置浏览器在主进程处理（`browser-host.ts`）：壳页（header）没有输入框，B 和 Ctrl+Tab 都在 `before-input-event` 里拦截后切换。内容视图是任意站外网页、不加载 preload，Ctrl+Tab 同样直接拦截；B 不拦截，照常交给网页，同时在独立的 isolated world 里检查 `document.activeElement`，不在输入位置才切换。输入框、文本域、下拉框、`contenteditable`、`role="textbox"`、`designMode` 都算输入位置；焦点在 iframe 里时看不到里面的元素（可能是跨域的输入框），也按输入处理。带修饰键（Shift、Cmd、Ctrl、Alt）的 B、长按的重复按键、输入法组字中的按键都不处理。
 
 ### 7.12 主界面主题
 
-设置 modal 的"外观"分组最上面是"主题"分组，包含"主界面主题"（三个带效果示意的卡片）和"播放窗口主题"。
+设置 modal 的"外观"分组最上面是"主题"分组，包含"主界面主题"（三个带效果示意的卡片）和"播放窗口与浏览器主题"。
 
 | 选项 | 行为 |
 | --- | --- |
@@ -1165,7 +1170,7 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 
 ### 8.10 播放页主题
 
-设置 modal → 外观 → 主题 → 播放窗口主题里可以单独设置播放页主题：
+设置 modal → 外观 → 主题 → 播放窗口与浏览器主题里可以单独设置播放页主题，内置浏览器的 header 也使用这个设置：
 
 | 选项 | 行为 |
 | --- | --- |
@@ -1181,6 +1186,7 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 - 不修改 `html[dark]`：YouTube 的组件颜色不仅看这个属性，强行改会让推荐栏、页面背景等样式不一致。播放页从它的 PREF 加载，和 YouTube 自己的主题切换结果一致。
 - 设置变化或跟随模式下主窗口主题变化时，重新同步 Cookie 并按当前进度重新加载播放页：读取 `{ url, t, paused }`，用 `withStartTime()` 恢复进度，原来的暂停状态通过 `player:state.startPaused` 恢复。
 - 播放窗口 / 播放视图的底色同步使用 `effectivePlayerTheme()`。
+- 内置浏览器（17.8）复用这个设置：header 壳页的 `html[dark]`（启动参数 `--ytdc-theme` 和 `browser:theme` 推送）、浏览器窗口 / 单窗口壳视图的底色、加载图底色都用 `effectivePlayerTheme()`。播放窗口主题设置变化，或跟随模式下主界面主题变化时，调用 `BrowserHost.setTheme()` 更新，不需要重新加载。网页内容是站外页面，不受影响。
 - 播放页上报的 `app:theme` 只更新播放页自己的底色，不覆盖主窗口主题和 electron-store 里的 `theme`。
 
 ### 8.11 播放页回到顶部
@@ -1284,6 +1290,13 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 - 向主页面发送 `main:covered`，主页面给 `<html>` 加 / 去掉 `ytdc-main-covered`，期间所有元素 `-webkit-app-region: no-drag`；
 - 覆盖期间关闭主页面后台节流并保持渲染；恢复时不再重新打开节流（恢复节流会丢弃被盖住期间停止出帧的最后一帧）。同时做一次窗口级重绘兜底：在 macOS 上移除 `WebContentsView` 后合成器可能保留旧 surface 导致黑屏，用 1px 的尺寸变化强制重新分配（最大化 / 全屏时用一次同尺寸 resize），并派发页面 resize、调用 `invalidate()`（9.7 第 1、2 条）。
 
+被内置浏览器页盖住（2026-12-05）：
+
+- 单窗口模式下浏览器页盖到主窗口上（打开、B / Ctrl+Tab 切回来、点"打开浏览器"，17.8 / 7.11）时，下面的播放页不论铺满还是悬浮窗都暂停；浏览器页关闭或收起后继续播放。多窗口模式是两个独立窗口，不处理。
+- 主进程只维护"是否被盖住"：浏览器页盖上时 `BrowserCallbacks.shownInMain` → `PlayerManager.coveredByBrowser()`，关闭 / 收起时 `restoreMain` → `restoreAfterBrowser()`，通过 `player:state.covered` 推送给播放页。暂停和继续由播放页自己做（`video.pause()` / `play()`），主进程不进入播放页执行脚本。
+- 只继续由盖住而暂停的播放：盖住之前用户已经暂停的，露出来后保持暂停。盖住期间开始的播放（页面在盖住时加载完自动播放）也会被暂停，露出来后继续。
+- 播放页显示到最上面之前（`show()`，例如浏览器页打开时从启动参数打开视频）先收起浏览器页（`HostCallbacks.beforeShow`），保证两者只有一个在最上面，被盖住的判断不会出错。
+
 ### 9.4 回到主界面与悬浮窗
 
 单窗口下没有另一个窗口能让视频继续显示，所以参考项目的做法是：回到主界面时，播放页缩为主界面右下角的悬浮窗继续播放。
@@ -1307,7 +1320,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 - 页面布局：`player:state.float` 为 true 时加 `ytdc-float`，样式与小窗相同（播放器铺满视口，8.6，含 Shorts 居中处理），再加圆角 8px。
 - 顶部悬浮条：渐变背景，左侧标题，右侧"恢复"（⤢，调用 `show()`）和"关闭"（✕，调用 `closePlayer()`）。悬停显示，与 YouTube 控制栏同步。
 - 恢复铺满的过渡（9.7 第 4 条）：`show()` 先给页面加 `ytdc-float-exiting`（背景透明、`body` 透明度 0）并等两帧，视图背景设为透明后原地放大；页面收到 `player:state.float = false` 后切换为完整布局，渲染两帧、再等 120ms 后发 `player:float-exit-ready`，主进程收到后移除隐藏类、恢复视图背景并聚焦。等待有超时兜底（隐藏 300ms / 完整布局 500ms），过渡期间回到悬浮窗或关闭播放页会作废这次过渡。
-- 恢复铺满通常没有导航，不会触发打开视频时的加载图，所以过渡开始时也先显示加载图（沿悬浮窗位置展开到铺满），页面按完整布局显示出来后隐藏。过渡期间若开始了新的导航，加载图交给导航的 `dom-ready` 隐藏。
+- 恢复铺满通常没有导航，不会触发打开视频时的加载图，所以过渡开始时也先显示加载图（沿悬浮窗位置展开到铺满），页面按完整布局显示出来后隐藏。过渡期间若开始了新的导航，或当前文档还没到 `dom-ready`，加载图交给导航的 `dom-ready` 隐藏；其余情况过渡结束时隐藏。判断用 `documentReady`（跨文档导航开始时清零、`dom-ready` 时置位），不能用 `isLoading()`：`dom-ready` 之后子资源还在加载时它仍为 true，这次的 `dom-ready` 已经过去，加载图要等 15s 超时才收起（2026-12-05 修复，刚打开视频就从悬浮窗恢复铺满时出现）。
 - 拖动：悬浮窗是主窗口里的一个视图，`-webkit-app-region: drag` 会拖动整个主窗口，不能用。改为在悬浮条上监听 `pointerdown`，按下并移动超过 3px 后发送 `player:float-drag { phase: 'start' }`，之后每帧最多发送一次 `move`，松开时发送 `end`。主进程用 `screen.getCursorScreenPoint()` 计算新位置后 `setBounds`，不依赖页面坐标。
 - 画面区域保持 YouTube 的行为（单击暂停 / 播放）。
 - 主窗口最小化、隐藏时悬浮窗随之不可见；主窗口进入小窗不会发生（小窗只能从播放页进入）。
@@ -1356,13 +1369,14 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `window:toggle-maximize` | 页面 → 主进程 | - | main、player | 同上 |
 | `window:close` | 页面 → 主进程 | - | main、player | 主窗口按"关闭主窗口时"；播放页按 8.8 / 9.6 |
 | `window:titlebar-dblclick` | 页面 → 主进程 | - | main、player | 仅 macOS，按系统设置缩放或最小化 |
-| `window:switch` | 页面 → 主进程 | - | main、player | B / Ctrl+Tab：main 切到播放页（多窗口聚焦、单窗口恢复铺满），player 回到主界面（7.11） |
+| `window:switch` | 页面 → 主进程 | - | main、player | B：切到下一个打开着的页面（主界面 → 播放页 → 内置浏览器，7.11） |
 | `window:state` | 主进程 → 页面 | `{ maximized, fullscreen, focused }` | - | 变化时推送，页面加载完成后推送一次 |
 | `settings:visible` | 页面 → 主进程 | `boolean` | main | 设置 modal 打开 / 关闭；主界面主题切换重新加载后用它决定是否重新打开 modal（7.12） |
 | `nav:back` / `nav:forward` / `nav:reload` | 页面 → 主进程 | - | main、player | 调用方所在 webContents；播放页刷新只重载自己，不触发主窗口刷新 |
 | `nav:state` | 主进程 → 页面 | `{ canGoBack, canGoForward, loading }` | - | 主窗口、播放页 |
 | `video:open` | 页面 → 主进程 | `{ url }` | main | 校验 URL 后 `playerHost.open` |
 | `main:open-url` | 页面 → 主进程 | `{ url }` | player | 主窗口加载该地址并显示 |
+| `main:non-app-page` | 页面 → 主进程 | - | main | 主页面不是 YouTube 应用页面（没有 `ytd-app`）：主窗口当前地址交给内置浏览器，主窗口退回（17.8） |
 | `main:covered` | 主进程 → 页面 | `boolean` | - | 单窗口模式，发给主页面 |
 | `player:go-main` | 页面 → 主进程 | - | player | 8.4 / 9.3 |
 | `player:toggle-pin` | 页面 → 主进程 | - | player | 播放页所在的原生窗口 |
@@ -1373,7 +1387,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `player:float-exit-ready` | 页面 → 主进程 | - | player | 单窗口悬浮窗恢复铺满：页面已在完整布局下渲染，可以显示（9.4 / 9.7） |
 | `player:video-ratio` | 页面 → 主进程 | `number` | player | 小窗锁定比例 |
 | `player:float-drag` | 页面 → 主进程 | `{ phase: 'start' \| 'move' \| 'end' }` | player | 只在悬浮窗状态处理 |
-| `player:state` | 主进程 → 页面 | `{ embedded, pinned, mini, float, startPaused }` | - | 变化时推送 |
+| `player:state` | 主进程 → 页面 | `{ embedded, pinned, mini, float, startPaused, covered }` | - | 变化时推送；`covered`：单窗口模式被内置浏览器页盖住，播放页暂停（9.3） |
 | `player:main-state` | 主进程 → 页面 | `{ opened }` | - | 主界面右下角悬浮按钮的状态 |
 | `player:hover` | 主进程 → 页面 | `{ inWindow, inBar }` | - | 小窗期间的鼠标位置 |
 | `browser:go-main` | 页面 → 主进程 | - | browser | 打开主页面：多窗口切到主窗口，单窗口关闭浏览器页 |
@@ -1381,8 +1395,10 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `browser:close` | 页面 → 主进程 | - | browser | 单窗口模式关闭浏览器页；多窗口模式隐藏窗口 |
 | `browser:open-external` | 页面 → 主进程 | - | browser | 用默认浏览器打开内容页当前地址 |
 | `browser:open-settings` | 页面 → 主进程 | - | browser | 切到主窗口打开设置；单窗口模式先关闭浏览器页 |
+| `browser:open-page` | 页面 → 主进程 | - | main | 主界面"打开浏览器"按钮：多窗口把浏览器窗口显示到前面（7.10） |
+| `browser:main-state` | 主进程 → 页面 | `{ opened }` | - | 主界面"打开浏览器"按钮的状态 |
 | `browser:state` | 主进程 → 页面 | `{ embedded, canGoBack, canGoForward, loading, title, url }` | - | 内置浏览器 header 状态（17.8） |
-| `browser:theme` | 主进程 → 页面 | `'dark' \| 'light'` | - | 内置浏览器 header 主题 |
+| `browser:theme` | 主进程 → 页面 | `'dark' \| 'light'` | - | 内置浏览器 header 主题，使用播放窗口主题设置（8.10） |
 | `settings:get` | 页面 → 主进程 | - | main | 返回完整设置 |
 | `settings:set` | 页面 → 主进程 | `Partial<Settings>` | main | 按 schema 校验，未知字段丢弃；不能修改 `windowMode` |
 | `settings:changed` | 主进程 → 页面 | `Settings` | - | 广播给主页面 |
@@ -1865,10 +1881,12 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 
 - 入口：主窗口、播放页的站外链接（`will-navigate`、`window.open`）统一走 `BrowserManager.open`；启动参数里的站外 http(s) 地址、登录窗口里的帮助 / 隐私政策链接、设置里的站外链接也在内置浏览器打开。Google 登录流程（accounts.google.*、consent.*、回到 YouTube）仍留在独立登录窗口，mailto 等仍交给系统浏览器。
 - 跳转识别：YouTube 的 `/redirect?q=` 中转（`externalRedirectTarget`）、服务器 302（`will-redirect`）、`target=_blank` / `window.open` 都在 `nav-guard` 里分流到内置浏览器，不让主窗口 / 播放页加载中转页或跟随重定向离开 YouTube；`did-navigate` 另有兜底，页面落到站外时交给浏览器并退回。
-  - 只做客户端跳转的站内页面（`EXTERNAL_STUB_SEGMENTS`，目前是左侧导航底部"广告"的 `/ads/`）：服务器返回 200 的空白页，再用 meta refresh + `location.href` 跳到 business.google.com，`will-redirect` 拦不到。`classify` 直接把它归为站外，原地址交给内置浏览器加载。否则主窗口会先提交这个空白文档，之后的站外跳转虽然被拦下，主窗口却停在空白页上，关闭浏览器页后黑屏（2026-12-05 实测，禁用硬件加速后同样出现，和 GPU 无关）。
+  - 站内的非应用页面（`NON_APP_SEGMENTS`，按路径第一段：`about`、`ads`、`creators`、`howyoutubeworks`、`intl`、`jobs`、`kids`、`myfamily`、`t`、`trends`、`yt`）：这些页面没有 `ytd-app`，也就没有 YouTube 的默认 header，在主窗口里打开没有返回入口。主要是左侧导航底部的链接：关于、新闻、版权、联系我们、创作者、广告、条款、隐私权、政策与安全、YouTube 的运作方式。`classify` 直接把它们归为站外，原地址交给内置浏览器加载，由浏览器跟随重定向（`/about/copyright/` → `/howyoutubeworks/copyright/`，`/t/privacy` → policies.google.com）。2026-12-05 逐个请求确认过；`/new`（测试新功能）、`/premium`、`/trust` 是应用页面，留在主窗口。
+  - 其中 `/ads/` 返回 200 的空白页，再用 meta refresh + `location.href` 跳到 business.google.com，`will-redirect` 拦不到。如果按站内页面放行，主窗口会先提交这个空白文档，之后的站外跳转虽然被拦下，主窗口却停在空白页上，关闭浏览器页后黑屏（2026-12-05 实测，禁用硬件加速后同样出现，和 GPU 无关）。
+  - 兜底：列表外的非应用页面（例如 404 页）在主窗口加载后，主页面在 DOMContentLoaded 时检查 `ytd-app`（服务器返回的 HTML 里就有），没有就发送 `main:non-app-page`。主进程取主窗口当前地址（不用页面传来的地址），交给内置浏览器，主窗口退回上一页。首页不处理，避免 YouTube 返回错误页时反复弹出浏览器。
 - 单实例：`BrowserManager` 只维护一个 `BrowserHost`；重复打开时复用窗口/视图并加载新地址。
 - 多窗口模式：独立 `BrowserWindow`（记住位置、尺寸、最大化），窗口页面是壳页 `resources/browser.html`（`src/render/browser`），48px header；内容用 `WebContentsView` 放在 header 下方。Windows 三键在 header 右侧，macOS 交通灯为 `{ x: 12, y: 16/17 }`。
-- 单窗口模式：header 和内容都是主窗口上的 `WebContentsView`，header 左侧多一个"关闭当前页"按钮。打开时主页面进入 covered 状态；关闭后恢复遮罩、交通灯和焦点（和播放页共用 `setMainCovered`、`PlayerHost.restoreTrafficLight`）。
+- 单窗口模式：header 和内容都是主窗口上的 `WebContentsView`，header 左侧多一个"关闭当前页"按钮。打开时主页面进入 covered 状态；关闭后恢复遮罩、交通灯和焦点（和播放页共用 `setMainCovered`、`PlayerHost.restoreTrafficLight`）。B / Ctrl+Tab 切走时只收起：两个视图从主窗口移除，内容视图保留，切回来时重新挂上（7.11）。
 - header：左侧"打开主页面"、后退 / 前进 / 刷新（单窗口模式再加关闭），中间页面标题，右侧"在默认浏览器打开"和设置。"打开主页面"在多窗口模式把主窗口显示到前面（浏览器窗口保留），单窗口模式关闭浏览器页回到主页面。设置按钮在多窗口模式切到主窗口打开设置；单窗口模式先关闭浏览器页再切到主界面（不保留浏览器页）。
 - 内容视图：不加载客户端 preload；所有 http(s) 链接（含 `target=_blank`、`window.open`）都在同一个视图打开，其它协议交给系统浏览器或拦截。**禁用 WebGL**：广告等页面会创建 WebGL 上下文，移除内容视图后残留的 GPU 合成状态会让主窗口黑屏；条款、帮助等文档页面不受影响。
 - 关闭时直接移除并销毁内容视图（释放 GPU 状态、停止播放），header 壳页和窗口保留复用，下次打开重新创建内容视图。回到主界面时做 `invalidate` 和 1px 尺寸变化，尝试让合成器重新嵌入 webContents surface。
@@ -1878,7 +1896,7 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 
 ### 17.9 账号与兜底登录（2026-12-05）
 
-默认的登录方式不变：独立登录窗口（17.3）。Google 拒绝内嵌浏览器登录时，提供两种兜底方式，参考 youtube-desktop2 项目的实现。设置新增"账号"分组（在"关于"前面），显示登录状态，提供登录、退出登录和两种兜底方式。
+默认的登录方式不变：独立登录窗口（17.3）。Google 拒绝内嵌浏览器登录时，提供两种兜底方式，参考 youtube-desktop2 项目的实现。设置新增"账号"分组（在"快捷键"前面），显示登录状态，提供登录、退出登录和两种兜底方式。
 
 - 登录状态：主分区 `youtube.com` 上有 `SID`、`__Secure-1PSID`、`__Secure-3PSID` 之一即为已登录。主进程监听 `persist:youtube` 的 Cookie 变化，变化后通过 `account:state` 推送给设置 modal，所以登录窗口、YouTube 页面里的退出登录也会更新状态。
 - 默认登录：设置里的"登录"关闭 modal，用 `signinUrl()`（`passive=false`，总是显示登录表单）打开独立登录窗口。被 Google 拒绝时的弹框改为提供"用 {浏览器} 登录"（本机有 Chromium 内核浏览器时）、"手动导入 Cookie"（打开设置的"账号"分组）、"继续未登录使用"。原来的"在浏览器中打开 YouTube"去掉。
@@ -1890,7 +1908,7 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 
 ### 17.10 开发设置（2026-12-05）
 
-设置新增"开发"分组（在"账号"后面），用于排查问题。
+设置新增"开发"分组（在"关于"前面），用于排查问题。
 
 - 开发模式（`devMode`，默认关闭）：和禁用 GPU 加速一样只在启动时读取（`src/main/devtools.ts` 的 `initDevMode`），修改后底栏提示重启。`app:info` 返回本次启动实际应用的 `devModeApplied`，设置 modal 对比两个值决定是否显示"重启客户端"；GPU 和开发模式同时待重启时提示"部分设置修改后需要重启客户端"。
 - 开启后：每个 webContents（主页面、播放页、内置浏览器、登录窗口）都能用 F12，或 macOS 的 ⌥⌘I、其它平台的 Ctrl+Shift+I，打开当前页面的开发者工具；macOS 的"显示"菜单里出现"开发者工具"，作用于当前聚焦的页面（单窗口模式下可能是播放视图）。开发者工具使用独立窗口（`mode: 'detach'`），不挤压无边框窗口和 `WebContentsView` 的布局。关闭时不注册快捷键、不显示菜单项。开发环境（未打包）始终可用。

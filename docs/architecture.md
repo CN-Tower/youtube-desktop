@@ -350,12 +350,12 @@ flowchart TD
 ```
 
 - `caller.host` 是调用方所在的原生窗口。单窗口模式下播放视图的 host 是主窗口，所以 `window:minimize` 等窗口操作对两种模式都成立。
-- 同一个通道可以按调用方角色分派。例如 `window:close` 的调用方是主页面时关闭主窗口；是播放页或壳页时先关闭对应页面，单窗口模式下再按"关闭主窗口时"设置处理主窗口。`window:switch` 在主页面切到播放页，在播放页切回主界面。
+- 同一个通道可以按调用方角色分派。例如 `window:close` 的调用方是主页面时关闭主窗口；是播放页或壳页时先关闭对应页面，单窗口模式下再按"关闭主窗口时"设置处理主窗口。`window:switch` 按调用方角色确定当前页面，再切到下一个打开着的页面（主界面 → 播放页 → 内置浏览器，方案 7.11）。
 - 同步通道 `app:language`、`app:zoom` 直接用 `ipcMain.on` 注册，不经过校验，只返回语言和缩放比例两个非敏感值。
 
 ### 5.4 URL 分类与导航路由
 
-`classify(url)`（`src/shared/urls.ts`）是唯一的路由判断函数，返回 `video` / `site` / `login` / `blank` / `external` / `invalid`，同时规范化地址：视频统一为 `https://www.youtube.com/watch?v=…`，只保留 `list`、`index`、`t`、`start`、`pp` 参数。`externalRedirectTarget` 识别 YouTube 的 `/redirect?q=` 中转，直接取出站外目标。
+`classify(url)`（`src/shared/urls.ts`）是唯一的路由判断函数，返回 `video` / `site` / `login` / `blank` / `external` / `invalid`，同时规范化地址：视频统一为 `https://www.youtube.com/watch?v=…`，只保留 `list`、`index`、`t`、`start`、`pp` 参数。`externalRedirectTarget` 识别 YouTube 的 `/redirect?q=` 中转，直接取出站外目标。站内的非应用页面（关于、条款、创作者等没有 `ytd-app` 的页面，`NON_APP_SEGMENTS`）也归为 `external`，在内置浏览器打开；列表外的由主页面检测后通过 `main:non-app-page` 上报兜底（方案 17.8）。
 
 | 分类结果 | 主页面 | 播放页 | 登录窗口 | 浏览器内容视图 |
 | --- | --- | --- | --- | --- |
@@ -622,8 +622,8 @@ flowchart LR
 
 | 维度 | 来源 | 作用方式 |
 | --- | --- | --- |
-| 主界面主题 | `mainTheme`（跟随系统 / 浅色 / 深色）+ `nativeTheme` | 写入主分区 `PREF.f6`（深色 `400`，浅色 `80000`）后重新加载；同时设置窗口底色（`#0f0f0f` / `#ffffff`）、内置浏览器 header 主题，并通过 `additionalArguments` 传给本地页面 |
-| 播放页主题 | `playerTheme`（跟随主界面 / 浅色 / 深色） | 写入播放页分区 `PREF.f6`，按原进度重新加载。只改 `html[dark]` 会让 YouTube 组件样式不一致，所以必须走 Cookie |
+| 主界面主题 | `mainTheme`（跟随系统 / 浅色 / 深色）+ `nativeTheme` | 写入主分区 `PREF.f6`（深色 `400`，浅色 `80000`）后重新加载；同时设置窗口底色（`#0f0f0f` / `#ffffff`），并通过 `additionalArguments` 传给本地页面。播放窗口主题为跟随主窗口时，播放页和内置浏览器 header 跟着变 |
+| 播放页主题 | `playerTheme`（跟随主界面 / 浅色 / 深色） | 写入播放页分区 `PREF.f6`，按原进度重新加载。只改 `html[dark]` 会让 YouTube 组件样式不一致，所以必须走 Cookie。内置浏览器 header（本地壳页）也用这个设置，直接切换 `html[dark]` 和底色 |
 | 语言 | `language`（`zh` / `zh-TW` / `en`） | 两个分区的 Accept-Language 和 `PREF.hl`；客户端文案由 preload 在页面加载时通过同步通道读取，切换后重新加载页面即可，不需要重启 |
 | 缩放 | `zoom`（50% 到 200%，共 10 档） | 每个 webContents 调用 `setZoomFactor`，导航后再校正一次。按 DIP 写死的值（窗口最小尺寸、交通灯位置）由 `zoom.ts` 换算；页面通过 `--ytdc-zoom` 预留交通灯空间 |
 

@@ -40,7 +40,7 @@ export function startPlayerPage() {
   initPlayerToTop()
 
 
-  let state: PlayerPageState = { embedded: false, pinned: false, mini: false, float: false, startPaused: false }
+  let state: PlayerPageState = { embedded: false, pinned: false, mini: false, float: false, startPaused: false, covered: false }
   let header: ReturnType<typeof initPlayerHeader> | null = null
   let bar: ReturnType<typeof initBar> | null = null
   let startPausedConsumed = false
@@ -80,6 +80,7 @@ export function startPlayerPage() {
   }
 
   const applyState = (next: PlayerPageState) => {
+    const coverChanged = next.covered !== state.covered
     const floatExited = state.float && !next.float
     const layoutChanged = next.mini !== state.mini || next.float !== state.float
     state = next
@@ -99,7 +100,36 @@ export function startPlayerPage() {
       startPausedConsumed = true
       armStartPaused()
     }
+    if (coverChanged) applyCovered()
   }
+
+  /**
+   * 单窗口模式被内置浏览器页盖住（docs 9.3）：正在播放的暂停；露出来后只继续由这里暂停的，
+   * 用户自己暂停的保持暂停。盖住期间开始的播放（页面在盖住时加载完自动播放）也暂停，露出来后继续。
+   */
+  let pausedByCover = false
+  function applyCovered() {
+    const v = mainVideo()
+    if (state.covered) {
+      if (v && !v.paused && !v.ended) {
+        pausedByCover = true
+        v.pause()
+      }
+    } else if (pausedByCover) {
+      pausedByCover = false
+      if (v && v.paused && !v.ended) void v.play().catch(() => {})
+    }
+  }
+  document.addEventListener(
+    'playing',
+    (e) => {
+      const v = e.target
+      if (!state.covered || !(v instanceof HTMLVideoElement) || v !== mainVideo()) return
+      pausedByCover = true
+      v.pause()
+    },
+    true,
+  )
 
   /**
    * 窗口模式切换后恢复：原来是暂停的，页面开始播放时立即暂停（docs 9.1 第 6 步）。
@@ -146,7 +176,7 @@ export function startPlayerPage() {
     true,
   )
 
-  // 快捷键（docs 8.9、7.11）：A / B 回到主界面，S 小窗，Esc 退出小窗，
+  // 快捷键（docs 8.9、7.11）：A 回到主界面，B 切到下一个打开着的页面，S 小窗，Esc 退出小窗，
   // i 拦截（YouTube 页内小窗与客户端小窗冲突）；Ctrl+Tab 由主进程的 before-input-event 处理
   window.addEventListener(
     'keydown',
@@ -154,7 +184,10 @@ export function startPlayerPage() {
       if (e.metaKey || e.ctrlKey || e.altKey || isEditable(e.target)) return
       const k = e.key
       let handled = true
-      if (k === 'a' || k === 'A' || k === 'b' || k === 'B') jsb.send('player:go-main')
+      if (k === 'a' || k === 'A') jsb.send('player:go-main')
+      else if (k === 'b' || k === 'B') {
+        if (!e.repeat) jsb.send('window:switch')
+      }
       else if (k === 's' || k === 'S') jsb.send('player:toggle-mini')
       else if (k === 'Escape' && state.mini && !document.fullscreenElement) jsb.send('player:exit-mini')
       else if (k === 'i' || k === 'I') {

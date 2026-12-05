@@ -1,8 +1,9 @@
 import { mkdir } from 'node:fs/promises'
 import { app, BrowserWindow, ipcMain, nativeTheme, shell, systemPreferences, type WebContents } from 'electron'
-import { LANGUAGE_CHANNEL, ZOOM_CHANNEL, type AppInfo, type SettingsTab } from '../shared/ipc'
+import { LANGUAGE_CHANNEL, ZOOM_CHANNEL, type AppInfo, type Role, type SettingsTab } from '../shared/ipc'
 import type { Language } from '../shared/i18n'
-import { classify, externalRedirectTarget, isShortsUrl } from '../shared/urls'
+import { classify, externalRedirectTarget, isShortsUrl, YOUTUBE_HOME } from '../shared/urls'
+import { nextWindow } from '../shared/window-switch'
 import { AccountService } from './account'
 import { appState } from './app-state'
 import { configureLoginItem } from './autostart'
@@ -15,7 +16,7 @@ import { openExternal } from './nav-guard'
 import { syncPlayerSession } from './player-session'
 import { applyLanguageCookie, applyProxy, applySessionLanguage, effectiveProxy, playerSession, setupSession, setupUserAgent, youtubeSession } from './session'
 import { settings } from './settings'
-import { applyThemeCookie, initTheme, resolveMainTheme, setCurrentTheme, themeBackground } from './theme'
+import { applyThemeCookie, effectivePlayerTheme, initTheme, resolveMainTheme, setCurrentTheme, themeBackground } from './theme'
 import { destroyTray, ensureTray, refreshTray } from './tray'
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
 import { BrowserManager } from './windows/browser-host'
@@ -92,6 +93,36 @@ function onMainCloseRequest(): boolean {
   }
   app.quit()
   return true
+}
+
+/**
+ * B / Ctrl+Tab（docs 7.11）：按 主界面 → 播放页 → 内置浏览器 的顺序切到下一个打开着的页面。
+ * 多窗口模式按收到按键的页面判断当前位置；单窗口模式三者叠在主窗口上，按最上面显示的是哪个判断
+ * （悬浮窗里按键也算在主界面上）。
+ */
+function switchWindow(sender: Role) {
+  const player = players?.current
+  const browser = browsers?.current
+  if (!player) return
+  const single = player.mode === 'single'
+  const from: Role = single ? (browser?.isShownInMain() ? 'browser' : player.state.shown ? 'player' : 'main') : sender
+  const to = nextWindow(from, { player: player.state.opened, browser: !!browser?.isOpen() })
+  if (!to) return
+  log.info(`[window] switch ${from} → ${to} (${player.mode})`)
+  if (to === 'browser') {
+    if (from === 'player') player.yieldFront()
+    browser?.showPage()
+  } else if (to === 'player') {
+    // 单窗口模式：先收起盖在上面的浏览器页，再把悬浮窗恢复铺满
+    browser?.hideFromMain()
+    player.openPageFromMain()
+  } else if (single) {
+    // 先把播放页缩成悬浮窗（这时还被浏览器页盖着），再收起浏览器页，中间不会露出铺满的播放页
+    if (player.state.shown) player.goMain()
+    browser?.hideFromMain()
+    showMainWindow()
+  } else if (from === 'player') player.goMain()
+  else showMainWindow()
 }
 
 function closeMainWindowByUser() {
@@ -173,7 +204,8 @@ async function applyMainTheme() {
   await applyThemeCookie(youtubeSession(), next)
   await youtubeSession().clearCache().catch(() => {})
   getMainWindow()?.setBackgroundColor(themeBackground(next))
-  browsers?.current.setTheme(next)
+  // 内置浏览器 header 使用播放窗口主题设置：跟随主窗口时跟着变，固定浅色 / 深色时不变
+  browsers?.current.setTheme(effectivePlayerTheme())
   if (settingsModalVisible) reopenSettingsTab = 'window'
   reloadMain()
   if (settings().get().playerTheme === 'follow') void players?.current.reloadForTheme()
@@ -208,10 +240,7 @@ function registerIpc() {
   })
   onSend('window:titlebar-dblclick', (_p, { host }) => titlebarDoubleClick(host))
   // B / Ctrl+Tab：两边页面都发同一个通道，按调用方角色决定切换到哪边
-  onSend('window:switch', (_p, { role }) => {
-    if (role === 'player') players.current.goMain()
-    else players.current.openPageFromMain()
-  })
+  onSend('window:switch', (_p, { role }) => switchWindow(role))
   onSend('settings:visible', (v) => {
     settingsModalVisible = !!v
     if (!v) {
@@ -254,6 +283,18 @@ function registerIpc() {
     }
   })
 
+  // 兜底（docs 17.8）：classify 没认出来的非应用页面（例如 404 页）已经在主窗口打开，
+  // 地址取主窗口当前的地址（不用页面传来的），交给内置浏览器后主窗口退回。
+  // 首页不处理：首页不是应用页面说明 YouTube 返回了错误页，退回首页会反复弹出浏览器
+  onSend('main:non-app-page', (_p, { wc }) => {
+    const url = wc.getURL()
+    if (classify(url).kind !== 'site' || safePath(url) === '/') return
+    log.warn(`[nav] fallback non-app page (path ${safePath(url)})`)
+    browsers?.current.open(url, 'non-app-page')
+    if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+    else void wc.loadURL(YOUTUBE_HOME)
+  })
+
   // ---- 播放页 ----
   onSend('player:go-main', () => players.current.goMain())
   onSend('player:toggle-pin', () => players.current.togglePin())
@@ -282,6 +323,7 @@ function registerIpc() {
   onSend('browser:close', () => void browsers?.current.closePage())
   onSend('browser:open-external', () => browsers?.current.openInDefaultBrowser())
   onSend('browser:open-settings', () => browsers?.current.openSettings())
+  onSend('browser:open-page', () => browsers?.current.showPage())
 
   // ---- 其它 ----
   onSend('app:theme', (theme, { wc, host, role }) => {
@@ -414,7 +456,8 @@ app.whenReady().then(async () => {
       else players?.current.onMainFocus()
     },
     playerMainState: () => ({ opened: players?.current.state.opened ?? false }),
-    switchToPlayer: () => players?.current.openPageFromMain(),
+    browserMainState: () => ({ opened: browsers?.current.isOpen() ?? false }),
+    switchWindow: () => switchWindow('main'),
     openInBrowser: (url) => browsers?.current.open(url, 'main-link'),
     mainCovered: () => !!browsers?.current.isShownInMain() || (players?.current.mode === 'single' && !!players.current.state.shown),
     onDomReady: () => {
@@ -437,6 +480,8 @@ app.whenReady().then(async () => {
     {
       closeMainWindow: closeMainWindowByUser,
       openInBrowser: (url) => browsers?.current.open(url, 'player-link'),
+      switchWindow: () => switchWindow('player'),
+      beforeShow: () => browsers?.current.hideFromMain(),
     },
     (mode) => settings().setWindowMode(mode),
   )
@@ -464,11 +509,13 @@ app.whenReady().then(async () => {
   })
   browsers = new BrowserManager(s.windowMode, {
     restoreMain: () => players.restoreAfterBrowser(),
+    shownInMain: () => players.coveredByBrowser(),
     openSettings: () => {
       players.current.goMain()
       openSettingsInMain('window')
     },
     closeMainWindow: closeMainWindowByUser,
+    switchWindow: () => switchWindow('browser'),
   })
   // 缩放时窗口最小尺寸、macOS 交通灯位置跟着换算（页面本身的缩放由 zoom 模块处理）
   onZoomApplied(() => {
@@ -480,7 +527,10 @@ app.whenReady().then(async () => {
   settings().onChange((next, prev) => {
     push(mainContents(), 'settings:changed', next)
     if (next.mainTheme !== prev.mainTheme) void applyMainTheme()
-    if (next.playerTheme !== prev.playerTheme) void players.current.reloadForTheme()
+    if (next.playerTheme !== prev.playerTheme) {
+      void players.current.reloadForTheme()
+      browsers?.current.setTheme()
+    }
     if (next.launchAtLogin !== prev.launchAtLogin) configureLoginItem(next.launchAtLogin)
     if (next.language !== prev.language) void applyLanguage(next.language)
     if (JSON.stringify(next.proxy) !== JSON.stringify(prev.proxy)) {

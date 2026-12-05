@@ -36,6 +36,8 @@ export interface PlayerPageState {
   float: boolean
   /** 窗口模式切换后恢复播放：原来是暂停的，开始播放时立即暂停 */
   startPaused: boolean
+  /** 单窗口模式：播放页被内置浏览器页盖住，暂停播放；露出来后继续（docs 9.3） */
+  covered: boolean
 }
 
 export interface HoverState {
@@ -57,6 +59,12 @@ export interface BrowserState {
 /** 主界面右下角悬浮按钮的状态 */
 export interface PlayerMainState {
   /** 播放页已打开：主界面显示"打开播放页"按钮 */
+  opened: boolean
+}
+
+/** 主界面右下角"打开浏览器"按钮的状态 */
+export interface BrowserMainState {
+  /** 内置浏览器打开着：主界面显示"打开浏览器"按钮 */
   opened: boolean
 }
 
@@ -112,6 +120,8 @@ export interface SendChannels {
   'nav:reload': void
   'video:open': { url: string }
   'main:open-url': { url: string }
+  /** 主页面加载的不是 YouTube 应用页面（没有 ytd-app）：主进程交给内置浏览器，主窗口退回 */
+  'main:non-app-page': void
   'player:go-main': void
   'player:toggle-pin': void
   'player:enter-mini': void
@@ -138,6 +148,8 @@ export interface SendChannels {
   'browser:close': void
   'browser:open-external': void
   'browser:open-settings': void
+  /** 主界面"打开浏览器"按钮：把内置浏览器窗口显示到前面 */
+  'browser:open-page': void
   'app:theme': 'dark' | 'light'
   'app:log': { level: LogLevel; message: string }
 }
@@ -172,6 +184,7 @@ export interface PushChannels {
   'main:covered': boolean
   'player:state': PlayerPageState
   'player:main-state': PlayerMainState
+  'browser:main-state': BrowserMainState
   'player:hover': HoverState
   'settings:changed': Settings
   /** 窗口缩放变化（百分比）：页面更新 --ytdc-zoom */
@@ -213,6 +226,7 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   'nav:reload': BOTH,
   'video:open': MAIN,
   'main:open-url': PLAYER,
+  'main:non-app-page': MAIN,
   'player:go-main': PLAYER,
   'player:toggle-pin': PLAYER,
   'player:enter-mini': PLAYER,
@@ -233,6 +247,7 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   'browser:close': BROWSER,
   'browser:open-external': BROWSER,
   'browser:open-settings': BROWSER,
+  'browser:open-page': MAIN,
   'app:theme': BOTH,
   'app:log': ALL,
 }

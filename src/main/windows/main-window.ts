@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { BrowserWindow, type WebContents } from 'electron'
-import type { PlayerMainState } from '../../shared/ipc'
+import type { BrowserMainState, PlayerMainState } from '../../shared/ipc'
 import { classify, isShortsUrl, isYouTubePageUrl as isYouTubeUrl, YOUTUBE_HOME } from '../../shared/urls'
 import { INACTIVE, IS_MAC, IS_WIN, UI_MAC, presentWindow } from '../env'
 import { allowLocalPage, pushNavState, pushWindowState, registerContents, push } from '../ipc-router'
@@ -38,8 +38,10 @@ export interface MainWindowHooks {
   onFocus(): void
   /** 主界面悬浮按钮的初始状态（docs 7.10）：页面加载完成后补发一次 */
   playerMainState(): PlayerMainState
-  /** Ctrl+Tab：切到播放页（docs 7.11） */
-  switchToPlayer(): void
+  /** 主界面"打开浏览器"按钮的初始状态：页面加载完成后补发一次 */
+  browserMainState(): BrowserMainState
+  /** Ctrl+Tab：切到下一个打开着的页面（docs 7.11） */
+  switchWindow(): void
   /** 站外地址：交给内置浏览器窗口（docs 17.8） */
   openInBrowser(url: string, reason: string): void
   /** 主页面当前是否被播放视图 / 浏览器页盖住：dom-ready 时重新下发，页面重新加载后状态不丢 */
@@ -285,6 +287,7 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
     pushNavState(wc)
     pushWindowState(win)
     push(wc, 'player:main-state', hooks.playerMainState())
+    push(wc, 'browser:main-state', hooks.browserMainState())
     // 页面重新加载后恢复被盖住的状态（拖拽区域、固定按钮、背景节流）
     setMainCovered(hooks.mainCovered())
     hooks.onDomReady()
@@ -294,7 +297,7 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
   wc.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'Tab' && input.control && !input.alt && !input.meta && !input.shift) {
       e.preventDefault()
-      hooks.switchToPlayer()
+      if (!input.isAutoRepeat) hooks.switchWindow()
     }
   })
 

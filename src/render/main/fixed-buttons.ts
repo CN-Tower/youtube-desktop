@@ -1,4 +1,4 @@
-import type { PlayerMainState } from '../../shared/ipc'
+import type { BrowserMainState, PlayerMainState } from '../../shared/ipc'
 import { h, icon, whenRoot } from '../shared/dom'
 import { t } from '../shared/i18n'
 import { ICONS } from '../shared/icons'
@@ -9,6 +9,8 @@ const TO_TOP_THRESHOLD = 100
 
 /**
  * 主界面右下角的悬浮按钮（docs 7.10）：
+ * - "打开浏览器"：内置浏览器窗口打开时显示，窗口图标，点击把浏览器窗口显示到前面；
+ *   在"打开播放页"上方，播放页没有打开时下移到"打开播放页"的位置；
  * - "打开播放页"：播放页打开时显示，播放中的动态图标（音量条动画），点击把播放页显示到前面；
  *   位置固定在"回到顶部"按钮上方，回到顶部隐藏时也不下移；
  * - "回到顶部"：页面下滑超过 100px 时显示。
@@ -28,17 +30,28 @@ export function initFixedButtons() {
     { class: 'ytdc-fixed-btn ytdc-fixed-player', type: 'button', title: t('openPlayerPageShortcut'), 'aria-label': t('openPlayerPage'), hidden: true },
     equalizer,
   )
+  const browserBtn = h(
+    'button',
+    { class: 'ytdc-fixed-btn ytdc-fixed-browser', type: 'button', title: t('openBrowser'), 'aria-label': t('openBrowser'), hidden: true },
+    icon(ICONS.window, 20),
+  )
   const toTopBtn = h(
     'button',
     { class: 'ytdc-fixed-btn ytdc-fixed-to-top', type: 'button', title: t('backToTop'), 'aria-label': t('backToTop'), hidden: true },
     icon(ICONS.arrowUp, 20),
   )
-  const box = h('div', { id: 'ytdc-fixed-buttons' }, playerBtn, toTopBtn)
+  // DOM 顺序和从上到下的显示顺序一致（键盘 Tab 顺序）
+  const box = h('div', { id: 'ytdc-fixed-buttons' }, browserBtn, playerBtn, toTopBtn)
 
   let mainState: PlayerMainState = { opened: false }
   const applyMainState = (s: PlayerMainState) => {
     mainState = s
     playerBtn.hidden = !s.opened
+  }
+  let browserState: BrowserMainState = { opened: false }
+  const applyBrowserState = (s: BrowserMainState) => {
+    browserState = s
+    browserBtn.hidden = !s.opened
   }
 
   const updateToTop = () => {
@@ -50,19 +63,25 @@ export function initFixedButtons() {
     e.stopPropagation()
     jsb.send('player:open-page')
   })
+  browserBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    jsb.send('browser:open-page')
+  })
   toTopBtn.addEventListener('click', (e) => {
     e.stopPropagation()
     window.scrollTo({ top: 0, behavior: 'smooth' })
   })
   // 按钮属于客户端 UI，键盘焦点停在按钮上时不让 YouTube 处理空格、回车等快捷键
-  for (const btn of [playerBtn, toTopBtn]) btn.addEventListener('keydown', (e) => e.stopPropagation())
+  for (const btn of [browserBtn, playerBtn, toTopBtn]) btn.addEventListener('keydown', (e) => e.stopPropagation())
 
   // 状态推送可能早于 <html> 出现，先记下，挂载后再应用
   jsb.on('player:main-state', applyMainState)
+  jsb.on('browser:main-state', applyBrowserState)
 
   whenRoot(() => {
     ;(document.body ?? document.documentElement).append(box)
     applyMainState(mainState)
+    applyBrowserState(browserState)
     // 捕获阶段监听：YouTube 有些页面内容放在自己的滚动容器里
     window.addEventListener('scroll', updateToTop, { passive: true, capture: true })
     // 单页应用切换页面后滚动位置归零，不一定会触发 scroll
