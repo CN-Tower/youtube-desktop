@@ -1,13 +1,18 @@
 import { join } from 'node:path'
-import { app, Menu, nativeImage, Tray } from 'electron'
+import { app, Menu, Tray } from 'electron'
 import { translate } from '../shared/i18n'
 import { settings } from './settings'
 import { showMainWindow } from './windows/main-window'
 
 let tray: Tray | null = null
 
+/**
+ * 托盘图标在 src/main/assets/img，构建时复制到 app/main/assets（electron.vite.config.ts 的 copyMainAssets）。
+ * macOS 文件名以 Template 结尾，系统按模板图处理，跟随菜单栏深浅色；同名 @2x 文件由 Electron 自动用于高分屏。
+ */
 function iconPath() {
-  return app.isPackaged ? join(process.resourcesPath, 'tray.png') : join(import.meta.dirname, '../../build/tray.png')
+  const name = process.platform === 'darwin' ? 'MacTemplate.png' : 'WinTemplate.png'
+  return join(import.meta.dirname, 'assets/img', name)
 }
 
 function trayMenu() {
@@ -21,8 +26,8 @@ function trayMenu() {
 /** 设置"关闭主窗口时 = 隐藏到托盘"后创建托盘图标（Windows 通知区域 / macOS 菜单栏，docs 11.1） */
 export function ensureTray() {
   if (tray) return
-  const image = nativeImage.createFromPath(iconPath()).resize({ width: 16, height: 16 })
-  tray = new Tray(image)
+  // 直接传路径：resize() 会丢掉 @2x 版本和模板标记
+  tray = new Tray(iconPath())
   tray.setToolTip(app.name)
   tray.setContextMenu(trayMenu())
   tray.on('click', () => showMainWindow())

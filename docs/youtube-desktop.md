@@ -1535,8 +1535,10 @@ sequenceDiagram
 pnpm install
 pnpm dev             # electron-vite dev（不监听文件；需要修改后自动重启用 pnpm dev:watch）
 pnpm typecheck       # tsc（主进程）+ vue-tsc（render / preload jsb）
-pnpm build           # 构建到 app/
-pnpm dist            # electron-builder 打包
+pnpm build           # build:vite + build:pkg
+pnpm build:vite      # electron-vite 构建到 app/
+pnpm build:pkg       # electron-builder 打包当前系统的安装包到 dist/（macOS → dmg + zip，Windows → NSIS），完成后生成 dist/update.zip
+pnpm build:pkg:mac   # 指定打 macOS 包；build:pkg:win、build:pkg:linux 分别指定打 Windows、Linux 包
 pnpm test            # Playwright：目前只有 URL 分类、设置校验的单元测试（tests/unit）
 ```
 
@@ -1583,6 +1585,7 @@ electron-vite 三个构建目标：
 
 - macOS：dmg + zip，`arm64` 和 `x64` 分别打包；启用 hardened runtime，签名后公证（notarize）。zip 供自动更新使用。
 - Windows：NSIS 安装包（x64），代码签名。未签名的安装包会被 SmartScreen 拦截提示。
+- Linux：AppImage + deb（x64），`pnpm build:pkg:linux`。deb 的 maintainer 暂填产品名，发布前换成"名字 <邮箱>"；homepage 由 git remote（GitHub）推出。
 - `appId`、产品名、图标在立项时确定，注意 16.1 中的品牌风险。
 - **已定（2026-12-04）**：产品名 `Tube Desktop`，`appId` 暂用 `dev.tubedesktop.app`，图标为自绘占位图标（靛蓝渐变圆角方块 + 白色圆形 + 播放三角，`scripts/make-icons.mjs` 生成 `build/icon.png` 1024px、`build/tray.png` 32px）。不使用 YouTube 的名称和 logo，避免 16.1 的品牌风险；正式图标、`appId` 发布前替换。`package.json` 的 `name` 仍为 `youtube-desktop`（只是 npm 包名，不对用户展示）；`userData` 目录随 `productName` 为 `~/Library/Application Support/Tube Desktop`。
 - 签名、公证不写进仓库：`electron-builder.js` 里 `notarize: false`，证书和 Apple ID 在 CI 用环境变量提供；`publish: null`，更新源确定前 electron-updater 不检查更新（设置"关于"里显示"未配置更新源"）。
