@@ -455,8 +455,10 @@ html.ytdc-mac tp-yt-app-drawer#guide #header {
   padding-left: var(--ytdc-tl-space) !important;
 }
 
-/* 抽屉宽 240px，右移后放不下菜单按钮 + logo，加宽抽屉（M0 确认变量名） */
-html.ytdc-mac tp-yt-app-drawer#guide {
+/* 抽屉宽 240px，右移后放不下菜单按钮 + logo，加宽抽屉（M0 确认变量名）。
+   只加宽浮层抽屉：宽窗口的常驻侧栏（persistent）没有 header、背景透明，页面内容按 240px 留空，
+   加宽后右侧 76px 和页面内容重叠，内容会透出来 */
+html.ytdc-mac tp-yt-app-drawer#guide:not([persistent]) {
   --app-drawer-width: calc(240px + var(--ytdc-tl-space));
 }
 
@@ -964,7 +966,7 @@ Windows
 | --- | --- |
 | header | 高 48px，左右内边距 12px，`position: fixed; top: 0`，可拖拽 |
 | macOS 左侧留白 | 65px，对应交通灯 `{ x: 12, y: 16 }` |
-| 打开主界面 | 高 34px，左右内边距 14px，圆角 4px，图标 22px + 14px 文字，有底色 |
+| 打开主界面 | 高 32px，左右内边距 14px，圆角 4px，图标 22px + 14px 文字，有底色 |
 | 后退 / 前进 / 刷新 | 36×36 图标按钮（图标 22px），左间距 10px；位于“打开主界面”右边（单窗口模式在“关闭当前页”右边），后退 / 前进无历史时禁用，刷新时图标旋转 |
 | 关闭当前页 | 36×36 图标按钮（图标 22px），位于"打开主界面"右侧，只在单窗口模式显示 |
 | 标题 | 居中，单行省略，左右各留 80px |
@@ -1848,6 +1850,7 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 
 - 入口：主窗口、播放页的站外链接（`will-navigate`、`window.open`）统一走 `BrowserManager.open`；启动参数里的站外 http(s) 地址、登录窗口里的帮助 / 隐私政策链接、设置里的站外链接也在内置浏览器打开。Google 登录流程（accounts.google.*、consent.*、回到 YouTube）仍留在独立登录窗口，mailto 等仍交给系统浏览器。
 - 跳转识别：YouTube 的 `/redirect?q=` 中转（`externalRedirectTarget`）、服务器 302（`will-redirect`）、`target=_blank` / `window.open` 都在 `nav-guard` 里分流到内置浏览器，不让主窗口 / 播放页加载中转页或跟随重定向离开 YouTube；`did-navigate` 另有兜底，页面落到站外时交给浏览器并退回。
+  - 只做客户端跳转的站内页面（`EXTERNAL_STUB_SEGMENTS`，目前是左侧导航底部"广告"的 `/ads/`）：服务器返回 200 的空白页，再用 meta refresh + `location.href` 跳到 business.google.com，`will-redirect` 拦不到。`classify` 直接把它归为站外，原地址交给内置浏览器加载。否则主窗口会先提交这个空白文档，之后的站外跳转虽然被拦下，主窗口却停在空白页上，关闭浏览器页后黑屏（2026-12-05 实测，禁用硬件加速后同样出现，和 GPU 无关）。
 - 单实例：`BrowserManager` 只维护一个 `BrowserHost`；重复打开时复用窗口/视图并加载新地址。
 - 多窗口模式：独立 `BrowserWindow`（记住位置、尺寸、最大化），窗口页面是壳页 `resources/browser.html`（`src/render/browser`），48px header；内容用 `WebContentsView` 放在 header 下方。Windows 三键在 header 右侧，macOS 交通灯为 `{ x: 12, y: 16/17 }`。
 - 单窗口模式：header 和内容都是主窗口上的 `WebContentsView`，header 左侧多一个"关闭当前页"按钮。打开时主页面进入 covered 状态；关闭后恢复遮罩、交通灯和焦点（和播放页共用 `setMainCovered`、`PlayerHost.restoreTrafficLight`）。

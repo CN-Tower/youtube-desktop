@@ -25,6 +25,10 @@ test.describe('classify (docs 7.8 URL 分类)', () => {
     ['https://accounts.google.com/ServiceLogin', 'login'],
     ['https://accounts.google.com.hk/x', 'login'],
     ['https://example.com/', 'external'],
+    // 只做客户端跳转到站外的站内中转页（左侧导航底部的"广告"）
+    ['https://www.youtube.com/ads/', 'external', 'https://www.youtube.com/ads/'],
+    ['https://youtube.com/ads', 'external', 'https://youtube.com/ads'],
+    ['https://www.youtube.com/adsense', 'site'],
     ['mailto:a@b.c', 'external'],
     ['javascript:alert(1)', 'invalid'],
     ['file:///etc/passwd', 'invalid'],
