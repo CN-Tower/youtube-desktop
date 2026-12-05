@@ -67,7 +67,10 @@ export function createSettingsModal(opts: {
     if (!opened) return
     if (e.type === 'keydown' && e.key === 'Escape') {
       e.preventDefault()
-      close()
+      // 有打开的 popover（窗口模式切换确认）时 Esc 先关掉它，不关闭设置
+      const popover = root?.querySelector<HTMLElement>(':popover-open')
+      if (popover) popover.hidePopover()
+      else close()
     } else if (
       e.type === 'keydown' &&
       !e.ctrlKey &&
@@ -120,6 +123,8 @@ export function createSettingsModal(opts: {
   function close() {
     if (!opened) return
     opened = false
+    // popover 在顶层渲染，宿主隐藏后不一定跟着隐藏：先关掉
+    root?.querySelectorAll<HTMLElement>(':popover-open').forEach((p) => p.hidePopover())
     if (host) host.style.display = 'none'
     htmlClass('ytdc-modal-open', false)
     opts.onOpenChange(false)
