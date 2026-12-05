@@ -385,6 +385,10 @@
   opacity: 0;
   pointer-events: none;
 }
+/* 切换确认的锚点：确认框浮在这张卡片上方 */
+.mode-card.confirm-anchor {
+  anchor-name: --ytdc-mode-confirm;
+}
 .mode-card.selected {
   border-color: var(--accent);
   background: var(--accent-soft);
@@ -624,6 +628,78 @@
   display: flex;
   gap: 8px;
   flex: none;
+}
+
+/*
+ * 窗口模式切换确认：popover 在顶层渲染，用 anchor positioning 浮在所选卡片上方。
+ * 上方放不下时放到下方：由 App.vue 计算后写到 data-side，位置和小箭头方向都按它，不用 position-try-fallbacks
+ * （浏览器自己翻转时，CSS 判断不了翻没翻，构建用的 lightningcss 不支持 @container anchored()）
+ */
+.mode-confirm {
+  position-anchor: --ytdc-mode-confirm;
+  position-area: top;
+  justify-self: anchor-center;
+  /* 卡片随面板滚出可见区域时一起隐藏 */
+  position-visibility: anchors-visible;
+  inset: auto;
+  /* 和卡片之间留出箭头的位置（箭头伸出约 6px） */
+  margin: 0 0 12px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 340px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.1);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow: visible;
+}
+.mode-confirm:popover-open {
+  transform-origin: 50% 100%;
+  animation: pop-in 0.14s ease-out;
+}
+/*
+ * 小箭头：旋转 45° 的正方形，中心落在弹框底边上。上半部分没有边框，背景盖住弹框的底边；
+ * 右、下两条边旋转后成为向下的尖角。弹框水平居中于卡片，箭头指向卡片中间。
+ */
+.mode-confirm::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  transform: rotate(45deg);
+}
+/* 放到卡片下方：箭头朝上 */
+.mode-confirm[data-side='bottom'] {
+  position-area: bottom;
+  margin: 12px 0 0;
+}
+.mode-confirm[data-side='bottom']::after {
+  top: -5px;
+  bottom: auto;
+  transform: rotate(225deg);
+}
+.mode-confirm[data-side='bottom']:popover-open {
+  transform-origin: 50% 0;
+}
+.mode-confirm p {
+  margin: 0;
+}
+.mode-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 /* ===== 表单控件 ===== */

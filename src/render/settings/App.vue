@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { AccountState, AccountTaskSource } from '../../shared/account'
 import { isLanguage, LANGUAGES, type MessageKey } from '../../shared/i18n'
 import type { AppFolder, AppInfo, UpdateStatus } from '../../shared/ipc'
@@ -90,6 +90,8 @@ onMounted(async () => {
   offs.push(jsb.on('update:status', (s) => (update.value = s)))
   offs.push(jsb.on('settings:open', () => refresh()))
   offs.push(jsb.on('account:state', (s) => (account.value = s)))
+  window.addEventListener('resize', updateConfirmSideSoon)
+  offs.push(() => window.removeEventListener('resize', updateConfirmSideSoon))
   await refresh()
 })
 onBeforeUnmount(() => offs.forEach((off) => off()))
@@ -103,7 +105,12 @@ async function refresh() {
 
 // ---- 窗口模式 ----
 async function chooseMode(mode: WindowMode) {
-  if (!settings.value || switching.value || mode === settings.value.windowMode) return
+  if (!settings.value || switching.value) return
+  // 确认中又点回当前模式：取消
+  if (mode === settings.value.windowMode) {
+    pendingMode.value = null
+    return
+  }
   modeError.value = ''
   info.value = await jsb.invoke('app:info')
   if (info.value.playerOpened) {
@@ -126,6 +133,89 @@ async function doSwitch(mode: WindowMode) {
 }
 
 const shownMode = computed(() => pendingMode.value ?? settings.value?.windowMode ?? 'multi')
+
+/**
+ * 切换确认（播放页打开时）：popover 浮在所选卡片上方。popover 在顶层渲染，不受面板滚动裁剪；
+ * 位置用 CSS anchor positioning 跟着卡片。Esc、点击其它位置、切换分组、关闭设置都会取消。
+ */
+const modeConfirm = ref<HTMLElement | null>(null)
+const modeConfirmOk = ref<HTMLButtonElement | null>(null)
+const modeGrid = ref<HTMLElement | null>(null)
+/** 确认框和卡片的间距：和 settings.css 里 .mode-confirm 的 margin 一致 */
+const CONFIRM_GAP = 12
+/** 确认框离窗口上边缘至少留这么多 */
+const CONFIRM_EDGE = 8
+/** 确认框放在卡片上方还是下方，CSS 的位置和小箭头方向都按它 */
+const modeConfirmSide = ref<'top' | 'bottom'>('top')
+/**
+ * 卡片上方放得下就放上方，否则放下方。用卡片的位置和确认框的高度计算，不看确认框当前的位置：
+ * 面板滚动时，确认框跟随卡片的位置要晚一帧才更新，同一帧里读到的是旧位置
+ */
+/** 换边时重新打开确认框产生的 toggle 事件，不当作取消 */
+let reopeningConfirm = false
+async function updateConfirmSide() {
+  const pop = modeConfirm.value
+  const card = modeGrid.value?.querySelector('.confirm-anchor')
+  if (!pop || !card || !pop.matches(':popover-open')) return
+  const needed = pop.offsetHeight + CONFIRM_GAP + CONFIRM_EDGE
+  const side = card.getBoundingClientRect().top >= needed ? 'top' : 'bottom'
+  if (side === modeConfirmSide.value) return
+  modeConfirmSide.value = side
+  // popover 打开期间改 position-area，Chromium 不会按新的位置重新定位（面板滚动过之后实测停在旧位置，
+  // 和卡片重叠）：等新的 data-side 渲染出来后关掉再打开，焦点留在原来的按钮上
+  await nextTick()
+  if (!pop.matches(':popover-open')) return
+  const root = pop.getRootNode() as ShadowRoot | Document
+  const focused = root.activeElement as HTMLElement | null
+  reopeningConfirm = true
+  try {
+    pop.hidePopover()
+    pop.showPopover()
+  } finally {
+    reopeningConfirm = false
+  }
+  if (focused && pop.contains(focused)) focused.focus()
+}
+/** 面板滚动、窗口尺寸或缩放变化后重新判断，一帧最多一次 */
+let sideFrame = 0
+function updateConfirmSideSoon() {
+  if (!pendingMode.value || sideFrame) return
+  sideFrame = requestAnimationFrame(() => {
+    sideFrame = 0
+    void updateConfirmSide()
+  })
+}
+watch(pendingMode, async (mode) => {
+  // 等卡片的锚点类名渲染出来再显示，popover 才能定位到对应的卡片
+  await nextTick()
+  const el = modeConfirm.value
+  if (!el) return
+  const open = el.matches(':popover-open')
+  if (mode && !open) {
+    // 打开时先按上方显示；放不下时 updateConfirmSide 换到下方
+    modeConfirmSide.value = 'top'
+    await nextTick()
+    el.showPopover()
+    modeConfirmOk.value?.focus()
+    void updateConfirmSide()
+  } else if (!mode && open) el.hidePopover()
+})
+watch(tab, () => (pendingMode.value = null))
+
+/** popover 被外部关闭（Esc、关闭设置时 mount.ts 调用 hidePopover）：同步取消 */
+function onModeConfirmToggle(e: Event) {
+  // toggle 事件是异步派发的：换边时关掉再打开会合并成一次 open → open，这里只看最终状态
+  if (reopeningConfirm) return
+  if ((e as ToggleEvent).newState === 'closed' && !modeConfirm.value?.matches(':popover-open')) pendingMode.value = null
+}
+
+/** 点击确认框和卡片以外的位置：取消。卡片上的点击由 chooseMode 处理 */
+function onDialogPointerDown(e: PointerEvent) {
+  if (!pendingMode.value) return
+  const target = e.target as Element | null
+  if (!target || modeConfirm.value?.contains(target) || target.closest('.mode-grid')) return
+  pendingMode.value = null
+}
 const subtitle = computed(() => {
   if (switching.value) return t('switchingWindowMode')
   return shownMode.value === 'single' ? t('singleWindowSubtitle') : t('multiWindowSubtitle')
@@ -311,7 +401,14 @@ function openLink(url: string) {
 
 <template>
   <div class="mask" @mousedown.self="api.close()">
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="ytdc-st-title">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ytdc-st-title"
+      @pointerdown="onDialogPointerDown"
+      @scroll.capture.passive="updateConfirmSideSoon"
+    >
       <header class="head">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">
@@ -701,17 +798,13 @@ function openLink(url: string) {
             <h3>{{ t('window') }}</h3>
             <h4 class="sub-title">{{ t('windowMode') }}</h4>
             <p class="note">{{ t('windowModeNote') }}</p>
-            <div v-if="pendingMode" class="confirm" role="alertdialog" :aria-label="t('confirmSwitch')">
-              <span>{{ t('switchConfirm') }}</span>
-              <span class="confirm-actions">
-                <button type="button" class="btn secondary" @click="pendingMode = null">{{ t('cancel') }}</button>
-                <button type="button" class="btn primary" @click="doSwitch(pendingMode!)">{{ t('switch') }}</button>
-              </span>
-            </div>
             <p v-if="switching" class="status">{{ t('switching') }}</p>
             <p v-if="modeError" class="error">{{ modeError }}</p>
-            <div class="mode-grid">
-              <label class="mode-card" :class="{ selected: shownMode === 'single', disabled: switching }">
+            <div ref="modeGrid" class="mode-grid">
+              <label
+                class="mode-card"
+                :class="{ selected: shownMode === 'single', disabled: switching, 'confirm-anchor': pendingMode === 'single' }"
+              >
                 <input
                   type="radio"
                   name="ytdc-mode"
@@ -728,7 +821,10 @@ function openLink(url: string) {
                 </span>
                 <span class="mode-desc">{{ t('singleWindowDesc') }}</span>
               </label>
-              <label class="mode-card" :class="{ selected: shownMode === 'multi', disabled: switching }">
+              <label
+                class="mode-card"
+                :class="{ selected: shownMode === 'multi', disabled: switching, 'confirm-anchor': pendingMode === 'multi' }"
+              >
                 <input
                   type="radio"
                   name="ytdc-mode"
@@ -745,6 +841,23 @@ function openLink(url: string) {
                 </span>
                 <span class="mode-desc">{{ t('multiWindowDesc') }}</span>
               </label>
+            </div>
+            <div
+              ref="modeConfirm"
+              popover="manual"
+              class="mode-confirm"
+              :data-side="modeConfirmSide"
+              role="alertdialog"
+              :aria-label="t('confirmSwitch')"
+              @toggle="onModeConfirmToggle"
+            >
+              <p>{{ t('switchConfirm') }}</p>
+              <div class="mode-confirm-actions">
+                <button type="button" class="btn secondary" @click="pendingMode = null">{{ t('cancel') }}</button>
+                <button ref="modeConfirmOk" type="button" class="btn primary" @click="pendingMode && doSwitch(pendingMode)">
+                  {{ t('switch') }}
+                </button>
+              </div>
             </div>
 
             <div class="row zoom-row">

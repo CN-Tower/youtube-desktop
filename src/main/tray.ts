@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { app, Menu, Tray } from 'electron'
 import { translate } from '../shared/i18n'
+import { IS_MAC } from './env'
 import { settings } from './settings'
 import { showMainWindow } from './windows/main-window'
 
@@ -29,13 +30,24 @@ export function ensureTray() {
   // 直接传路径：resize() 会丢掉 @2x 版本和模板标记
   tray = new Tray(iconPath())
   tray.setToolTip(app.name)
-  tray.setContextMenu(trayMenu())
-  tray.on('click', () => showMainWindow())
+  if (IS_MAC) {
+    // macOS 设置了 setContextMenu 后点击图标就会弹出菜单，不会触发 click：不设置，点击直接打开主窗口；
+    // 右键、Ctrl+点击时再弹出菜单（每次重新生成，文案跟随当前语言）
+    tray.on('right-click', () => tray?.popUpContextMenu(trayMenu()))
+    tray.on('click', (e) => {
+      if (e.ctrlKey) tray?.popUpContextMenu(trayMenu())
+      else showMainWindow()
+    })
+  } else {
+    // Windows：左键打开主窗口，右键弹出菜单
+    tray.setContextMenu(trayMenu())
+    tray.on('click', () => showMainWindow())
+  }
 }
 
-/** 语言切换后更新托盘菜单 */
+/** 语言切换后更新托盘菜单（macOS 的菜单在弹出时生成，不需要更新） */
 export function refreshTray() {
-  tray?.setContextMenu(trayMenu())
+  if (!IS_MAC) tray?.setContextMenu(trayMenu())
 }
 
 export function destroyTray() {
