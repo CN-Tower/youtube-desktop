@@ -30,10 +30,12 @@ function vueForPreload(): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
-  // 主进程：package.json 为 "type": "module"，electron-vite 默认输出 ESM（out/main/index.js）。
+  // 构建输出放在 app/（默认是 out/），package.json 的 main 和 electron-builder.js 的 files 跟着改。
+  // 主进程：package.json 为 "type": "module"，electron-vite 默认输出 ESM（app/main/index.js）。
   // electron-store 12 只提供 ESM，所以主进程必须是 ESM；dependencies 默认外置，运行时从 node_modules 加载。
   main: {
     build: {
+      outDir: 'app/main',
       rolldownOptions: {
         input: { index: r('src/main/index.ts') },
       },
@@ -56,6 +58,7 @@ export default defineConfig(({ mode }) => ({
       __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',
     },
     build: {
+      outDir: 'app/preload',
       isolatedEntries: true,
       externalizeDeps: false,
       rolldownOptions: {

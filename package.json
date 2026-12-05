@@ -5,7 +5,7 @@
   "private": true,
   "description": "YouTube 网页的第三方桌面客户端（Tube Desktop）",
   "type": "module",
-  "main": "out/main/index.js",
+  "main": "app/main/index.js",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
