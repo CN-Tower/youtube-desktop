@@ -253,6 +253,9 @@ html.ytdc-modal-open #ytdc-fixed-buttons {
 }
 /* 播放页按钮固定在回到顶部按钮上方（44px + 10px 间距），回到顶部隐藏时也不下移 */
 .ytdc-fixed-player { bottom: 54px; }
+/* 浏览器按钮在播放页按钮上方；播放页没有打开时占用播放页按钮的位置 */
+.ytdc-fixed-browser { bottom: 54px; }
+#ytdc-fixed-buttons:has(.ytdc-fixed-player:not([hidden])) .ytdc-fixed-browser { bottom: 108px; }
 
 /* 播放中的动态图标：音量条 */
 .ytdc-playing {

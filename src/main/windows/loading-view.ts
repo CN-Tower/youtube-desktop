@@ -16,7 +16,7 @@ export class LoadingView {
   private attached = false
   private timer: NodeJS.Timeout | null = null
 
-  /** theme：加载页底色（播放页默认跟随播放页主题，内置浏览器使用主界面主题） */
+  /** theme：加载页底色，播放页和内置浏览器都使用播放窗口主题设置 */
   constructor(private readonly theme: () => 'dark' | 'light' = effectivePlayerTheme) {}
 
   private ensureView(): WebContentsView {

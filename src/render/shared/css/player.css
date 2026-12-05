@@ -31,6 +31,8 @@ html:not(.ytdc-html-fullscreen) ytd-page-manager#page-manager {
   --ytdc-fg: #0f0f0f;
   --ytdc-line: rgba(0, 0, 0, 0.06);
   --ytdc-hover: rgba(0, 0, 0, 0.05);
+  /* "打开主页面"按钮 hover 时加深的背景 */
+  --ytdc-home-hover: rgba(0, 0, 0, 0.1);
   --ytdc-wc-height: 48px;
   position: fixed;
   top: 0;
@@ -55,6 +57,7 @@ html[dark] #ytdc-player-header {
   --ytdc-fg: #f1f1f1;
   --ytdc-line: rgba(255, 255, 255, 0.06);
   --ytdc-hover: rgba(255, 255, 255, 0.1);
+  --ytdc-home-hover: rgba(255, 255, 255, 0.18);
 }
 /*
  * 交通灯 x: 12 + 交通灯宽度 + 8px 间距（macOS 15 及以前 72px，macOS 26 起 80px）。
@@ -106,11 +109,11 @@ html.ytdc-win #ytdc-player-header { padding-right: 0; }
   font: inherit;
   font-size: 14px;
   cursor: pointer;
+  transition: background-color 0.3s;
   -webkit-app-region: no-drag;
 }
 .ytdc-ph-home svg { width: 22px; height: 22px; }
-.ytdc-ph-home:hover { filter: brightness(0.95); }
-html[dark] .ytdc-ph-home:hover { filter: brightness(1.3); }
+.ytdc-ph-home:hover { background: var(--ytdc-home-hover); }
 
 .ytdc-ph-btn {
   width: 36px;

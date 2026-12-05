@@ -40,7 +40,8 @@ const mainShortcuts: ShortcutItem[] = [
   ...(isMacUi ? [{ label: t('shortcutOpenSettings'), keys: ['⌘,'] }] : []),
 ]
 const playerShortcuts: ShortcutItem[] = [
-  { label: t('shortcutBackToMain'), keys: ['A', 'B', 'Ctrl+Tab'] },
+  { label: t('shortcutBackToMain'), keys: ['A'] },
+  { label: t('shortcutSwitchWindow'), keys: ['B', 'Ctrl+Tab'] },
   { label: t('shortcutMiniPlayer'), keys: ['S'] },
   { label: t('shortcutExitMini'), keys: ['Esc'] },
 ]
@@ -384,6 +385,7 @@ function openLink(url: string) {
           <div class="tabs-foot"><span class="dot on"></span>{{ t('applied') }}</div>
         </nav>
 
+        <!-- 通用 -->
         <section v-if="tab === 'general'" class="panel" role="tabpanel">
           <section class="section">
             <h3>{{ t('language') }}</h3>
@@ -456,6 +458,7 @@ function openLink(url: string) {
 
         </section>
 
+        <!-- 账号 -->
         <section v-else-if="tab === 'account'" class="panel" role="tabpanel">
           <section class="section">
             <h3>{{ t('accountSection') }}</h3>
@@ -558,6 +561,7 @@ function openLink(url: string) {
           </section>
         </section>
 
+        <!-- 开发 -->
         <section v-else-if="tab === 'developer'" class="panel" role="tabpanel">
           <section class="section">
             <h3>{{ t('devTools') }}</h3>
@@ -597,6 +601,7 @@ function openLink(url: string) {
           </section>
         </section>
 
+        <!-- 外观 -->
         <section v-else-if="tab === 'window'" class="panel" role="tabpanel">
           <section class="section">
             <h3>{{ t('theme') }}</h3>
@@ -696,6 +701,15 @@ function openLink(url: string) {
             <h3>{{ t('window') }}</h3>
             <h4 class="sub-title">{{ t('windowMode') }}</h4>
             <p class="note">{{ t('windowModeNote') }}</p>
+            <div v-if="pendingMode" class="confirm" role="alertdialog" :aria-label="t('confirmSwitch')">
+              <span>{{ t('switchConfirm') }}</span>
+              <span class="confirm-actions">
+                <button type="button" class="btn secondary" @click="pendingMode = null">{{ t('cancel') }}</button>
+                <button type="button" class="btn primary" @click="doSwitch(pendingMode!)">{{ t('switch') }}</button>
+              </span>
+            </div>
+            <p v-if="switching" class="status">{{ t('switching') }}</p>
+            <p v-if="modeError" class="error">{{ modeError }}</p>
             <div class="mode-grid">
               <label class="mode-card" :class="{ selected: shownMode === 'single', disabled: switching }">
                 <input
@@ -732,15 +746,6 @@ function openLink(url: string) {
                 <span class="mode-desc">{{ t('multiWindowDesc') }}</span>
               </label>
             </div>
-            <div v-if="pendingMode" class="confirm" role="alertdialog" :aria-label="t('confirmSwitch')">
-              <span>{{ t('switchConfirm') }}</span>
-              <span class="confirm-actions">
-                <button type="button" class="btn secondary" @click="pendingMode = null">{{ t('cancel') }}</button>
-                <button type="button" class="btn primary" @click="doSwitch(pendingMode!)">{{ t('switch') }}</button>
-              </span>
-            </div>
-            <p v-if="switching" class="status">{{ t('switching') }}</p>
-            <p v-if="modeError" class="error">{{ modeError }}</p>
 
             <div class="row zoom-row">
               <div class="row-text">
@@ -774,6 +779,7 @@ function openLink(url: string) {
 
         </section>
 
+        <!-- 网络 -->
         <section v-else-if="tab === 'network'" class="panel" role="tabpanel">
           <section class="section">
             <h3>{{ t('proxy') }}</h3>
@@ -816,6 +822,7 @@ function openLink(url: string) {
           </section>
         </section>
 
+        <!-- 快捷键 -->
         <section v-else-if="tab === 'shortcuts'" class="panel" role="tabpanel">
           <section class="section">
             <h3>{{ t('mainShortcuts') }}</h3>
@@ -838,6 +845,7 @@ function openLink(url: string) {
           <p class="note">{{ t('shortcutNote') }}</p>
         </section>
 
+        <!-- 关于 -->
         <section v-else class="panel" role="tabpanel">
           <div class="hero">
             <span class="hero-mark" aria-hidden="true">

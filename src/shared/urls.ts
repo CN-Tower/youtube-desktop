@@ -28,12 +28,15 @@ const VIDEO_ID_RE = /^[\w-]{6,20}$/
 /** 视频页需要保留的查询参数 */
 const KEEP_PARAMS = ['list', 'index', 't', 'start', 'pp']
 /**
- * 站内只做客户端跳转（meta refresh + `location.href`）到站外的页面（按路径第一段），按站外地址处理。
- * 例：左侧导航底部的"广告"（`/ads/`）返回 200 的空白页，再由脚本跳到 business.google.com。
- * 服务器端没有重定向，`will-redirect` 拦不到；如果按站内页面放行，主窗口会先提交这个空白文档，
- * 之后的站外跳转虽然被拦下交给内置浏览器，主窗口却停在空白页上（关闭浏览器页后看到黑屏，docs 17.8）。
+ * 站内不属于 YouTube 应用的页面（没有 `ytd-app`，也就没有默认 header），按路径第一段，按站外地址处理，
+ * 在内置浏览器打开（docs 17.8）。主要是左侧导航底部的链接：关于、新闻、版权、联系我们、创作者、广告、
+ * 条款、隐私权、政策与安全、YouTube 的运作方式。2026-12-05 逐个请求确认过，`/new`、`/premium`、`/trust` 等是应用页面，不在其中。
+ * - 有的由服务器重定向到站外（`/about/` → about.youtube，`/t/privacy` → policies.google.com）；
+ * - `/ads/` 返回 200 的空白页，再用 meta refresh + `location.href` 跳到 business.google.com，`will-redirect` 拦不到。
+ *   如果按站内页面放行，主窗口会先提交这个空白文档，之后的站外跳转虽然被拦下，主窗口却停在空白页上（关闭浏览器页后黑屏）。
+ * 不在列表里的这类页面由主页面检测到没有 `ytd-app` 后上报（`main:non-app-page`）兜底。
  */
-const EXTERNAL_STUB_SEGMENTS = new Set(['ads'])
+const NON_APP_SEGMENTS = new Set(['about', 'ads', 'creators', 'howyoutubeworks', 'intl', 'jobs', 'kids', 'myfamily', 't', 'trends', 'yt'])
 
 /** Shorts 播放地址（/shorts/<id>）。Shorts 默认留在主窗口，不自动交给播放页（7.14）。 */
 export function isShortsUrl(raw: string): boolean {
@@ -107,8 +110,8 @@ export function classify(raw: string): ClassifiedUrl {
   const path = u.pathname
   const seg = path.split('/').filter(Boolean)
 
-  // 保留原地址：由内置浏览器加载中转页，跟随它按语言跳到对应的站外页面
-  if (seg[0] && EXTERNAL_STUB_SEGMENTS.has(seg[0].toLowerCase())) return { kind: 'external', url: u.href }
+  // 保留原地址：由内置浏览器加载，跟随它的重定向 / 跳转按语言打开对应的页面
+  if (seg[0] && NON_APP_SEGMENTS.has(seg[0].toLowerCase())) return { kind: 'external', url: u.href }
 
   if (path === '/watch') {
     const id = u.searchParams.get('v')

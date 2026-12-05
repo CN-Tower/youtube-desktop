@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { BrowserWindow, WebContentsView, shell, type WebContents, type WebPreferences } from 'electron'
+import { BrowserWindow, WebContentsView, shell, type Input, type WebContents, type WebPreferences } from 'electron'
 import type { BrowserState } from '../../shared/ipc'
 import type { WindowMode } from '../../shared/settings'
 import { appState } from '../app-state'
@@ -9,10 +9,10 @@ import { allowLocalPage, push, pushWindowState, registerContents } from '../ipc-
 import { log } from '../log'
 import { openExternal } from '../nav-guard'
 import { PARTITION } from '../session'
-import { resolveMainTheme, themeBackground } from '../theme'
+import { effectivePlayerTheme, themeBackground } from '../theme'
 import { scaleMinSize, scaleTrafficLight, setZoomTipTarget, zoomFactor } from '../zoom'
 import { LoadingView } from './loading-view'
-import { getMainWindow, setMainCovered, showMainWindow } from './main-window'
+import { getMainWindow, mainContents, setMainCovered, showMainWindow } from './main-window'
 import {
   BROWSER_TRAFFIC_LIGHT,
   initTrafficLight,
@@ -58,7 +58,34 @@ function isHttpUrl(raw: string) {
   }
 }
 
+/** 窗口切换快捷键（docs 7.11）：Ctrl+Tab，或不带修饰键的 B */
+function switchKey(input: Input): 'ctrl-tab' | 'b' | null {
+  if (input.type !== 'keyDown' || input.isAutoRepeat || input.isComposing) return null
+  if (input.key === 'Tab' && input.control && !input.alt && !input.meta && !input.shift) return 'ctrl-tab'
+  if ((input.key === 'b' || input.key === 'B') && !input.control && !input.alt && !input.meta && !input.shift) return 'b'
+  return null
+}
+
+/** 检查焦点是否在可输入的位置，在独立的 world 里执行，网页脚本改不了 document.activeElement */
+const EDITING_WORLD_ID = 1801
+const EDITING_CHECK = `(() => {
+  if (document.designMode === 'on') return true
+  let el = document.activeElement
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement
+  if (!el) return false
+  if (el.isContentEditable || el.getAttribute('role') === 'textbox') return true
+  const tag = el.tagName
+  // 焦点在 iframe 里时看不到里面的元素（可能是跨域的输入框），按输入处理
+  if (tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'IFRAME' || tag === 'FRAME' || tag === 'EMBED' || tag === 'OBJECT') return true
+  if (tag === 'INPUT') return !['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'].includes(el.type)
+  return false
+})()`
+
 export interface BrowserCallbacks {
+  /** 单窗口模式：浏览器页盖到主窗口上（打开、切回来），下面的播放页暂停（docs 9.3） */
+  shownInMain(): void
+  /** B / Ctrl+Tab：切到下一个打开着的页面（docs 7.11） */
+  switchWindow(): void
   /** 单窗口模式：浏览器页关闭后恢复主窗口的遮罩、交通灯和焦点 */
   restoreMain(): void
   /** 设置按钮：切到主界面并打开设置 modal */
@@ -78,7 +105,8 @@ export class BrowserHost {
   /** 单窗口模式下的 header 视图（多窗口模式用窗口自己的页面） */
   private shell: WebContentsView | null = null
   private content: WebContentsView | null = null
-  private loading = new LoadingView(resolveMainTheme)
+  /** 加载图、header、窗口底色都使用播放窗口主题设置（docs 8.10、17.8） */
+  private loading = new LoadingView(effectivePlayerTheme)
   private opened = false
   private shown = false
   private title = ''
@@ -95,6 +123,11 @@ export class BrowserHost {
 
   isOpen() {
     return this.opened
+  }
+
+  /** 推送给主页面，控制右下角"打开浏览器"按钮（docs 7.10） */
+  private pushMainState() {
+    push(mainContents(), 'browser:main-state', { opened: this.opened })
   }
 
   /** 浏览器页当前是否盖在主窗口上（单窗口模式）；主窗口的焦点钩子用它判断要不要抢焦点 */
@@ -153,6 +186,7 @@ export class BrowserHost {
     presentWindow(win)
     view.webContents.focus()
     this.pushState()
+    this.pushMainState()
     log.info(`[browser] open (multi, ${reason})`)
   }
 
@@ -170,7 +204,7 @@ export class BrowserHost {
       show: false,
       titleBarStyle: 'hidden',
       ...(IS_MAC ? { trafficLightPosition: scaleTrafficLight(BROWSER_TRAFFIC_LIGHT) } : {}),
-      backgroundColor: themeBackground(resolveMainTheme()),
+      backgroundColor: themeBackground(effectivePlayerTheme()),
       webPreferences: webPreferences('browser'),
     })
     this.win = win
@@ -223,19 +257,21 @@ export class BrowserHost {
     this.attach(main, view)
     setMainCovered(true)
     setTrafficLight(main, BROWSER_TRAFFIC_LIGHT)
+    this.cb.shownInMain()
     showMainWindow()
     this.beginLoading()
     this.layout()
     void view.webContents.loadURL(url)
     view.webContents.focus()
     this.pushState()
+    this.pushMainState()
     log.info(`[browser] open (single, ${reason})`)
   }
 
   private ensureShell(): WebContentsView {
     if (this.shell && !this.shell.webContents.isDestroyed()) return this.shell
     const view = new WebContentsView({ webPreferences: webPreferences('browser') })
-    view.setBackgroundColor(themeBackground(resolveMainTheme()))
+    view.setBackgroundColor(themeBackground(effectivePlayerTheme()))
     this.shell = view
     registerContents(view.webContents, 'browser', () => getMainWindow())
     this.setupShell(view.webContents)
@@ -302,6 +338,12 @@ export class BrowserHost {
   }
 
   private setupShell(wc: WebContents) {
+    // header 里没有输入框：B、Ctrl+Tab 都直接切换
+    wc.on('before-input-event', (e, input) => {
+      if (!switchKey(input)) return
+      e.preventDefault()
+      this.cb.switchWindow()
+    })
     wc.on('dom-ready', () => {
       this.pushState()
       this.pushTheme()
@@ -312,6 +354,15 @@ export class BrowserHost {
   }
 
   private setupContent(wc: WebContents) {
+    // 窗口切换快捷键（docs 7.11）。Ctrl+Tab 是浏览器级快捷键，网页收不到，直接拦截；
+    // B 不拦截（照常交给网页，输入框里要能打字），再查一次焦点，不在输入位置才切换
+    wc.on('before-input-event', (e, input) => {
+      const key = switchKey(input)
+      if (key === 'ctrl-tab') {
+        e.preventDefault()
+        this.cb.switchWindow()
+      } else if (key === 'b') void this.switchIfNotEditing(wc)
+    })
     wc.on('did-start-loading', () => this.pushState())
     wc.on('did-stop-loading', () => this.pushState())
     wc.on('did-start-navigation', (details) => {
@@ -357,6 +408,13 @@ export class BrowserHost {
       else if (url.startsWith('mailto:')) openExternal(url)
       return { action: 'deny' }
     })
+  }
+
+  private async switchIfNotEditing(wc: WebContents) {
+    const editing = await wc.executeJavaScriptInIsolatedWorld(EDITING_WORLD_ID, [{ code: EDITING_CHECK }]).catch(() => true)
+    // 检查期间页面关闭或换了内容视图：不再切换
+    if (editing !== false || !this.opened || wc.isDestroyed() || wc !== this.contents()) return
+    this.cb.switchWindow()
   }
 
   // ---- 布局 ----
@@ -435,7 +493,7 @@ export class BrowserHost {
 
   private pushTheme() {
     const shellWc = this.shellContents()
-    if (shellWc) push(shellWc, 'browser:theme', resolveMainTheme())
+    if (shellWc) push(shellWc, 'browser:theme', effectivePlayerTheme())
   }
 
   private applyWindowTitle() {
@@ -443,11 +501,13 @@ export class BrowserHost {
   }
 
   private reset() {
+    const wasOpen = this.opened
     this.opened = false
     this.shown = false
     this.title = ''
     this.url = ''
     this.pushState()
+    if (wasOpen) this.pushMainState()
   }
 
   // ---- 对外操作 ----
@@ -471,6 +531,59 @@ export class BrowserHost {
       return
     }
     void this.closePage()
+  }
+
+  /**
+   * 显示浏览器页：主界面"打开浏览器"按钮、B / Ctrl+Tab 切换（docs 7.10、7.11）。
+   * 多窗口模式把浏览器窗口显示到前面；单窗口模式把收起的浏览器页重新盖到主窗口上。
+   */
+  showPage() {
+    if (!this.opened) return
+    if (this.mode === 'multi') {
+      const win = this.win
+      if (!win || win.isDestroyed()) return
+      presentWindow(win)
+      this.focus()
+      return
+    }
+    const main = getMainWindow()
+    const shellView = this.shell
+    const view = this.content
+    if (!main || !shellView || !view || view.webContents.isDestroyed()) return
+    if (!this.shown) {
+      this.attach(main, shellView)
+      this.attach(main, view)
+      this.shown = true
+      setMainCovered(true)
+      setTrafficLight(main, BROWSER_TRAFFIC_LIGHT)
+      this.layout()
+      view.webContents.invalidate()
+      this.cb.shownInMain()
+      log.info('[browser] shown (single)')
+    }
+    showMainWindow()
+    this.focus()
+  }
+
+  /**
+   * 单窗口模式收起浏览器页（B / Ctrl+Tab 切到别的页面）：两个视图从主窗口移除，网页保留，
+   * 之后可以再切回来，或点主界面右下角"打开浏览器"。关闭浏览器页（header 的关闭、打开主页面）仍然销毁内容视图。
+   */
+  hideFromMain() {
+    if (this.mode !== 'single' || !this.opened || !this.shown) return
+    const main = getMainWindow()
+    this.endLoading()
+    for (const view of [this.shell, this.content]) {
+      if (!main || !view) continue
+      try {
+        main.contentView.removeChildView(view)
+      } catch {
+        // 未挂载
+      }
+    }
+    this.shown = false
+    this.cb.restoreMain()
+    log.info('[browser] hidden (single)')
   }
 
   back() {
@@ -547,8 +660,10 @@ export class BrowserHost {
     if (this.isShownInMain()) this.focus()
   }
 
-  setTheme(theme: 'dark' | 'light') {
+  /** 播放窗口主题设置、或跟随模式下主界面主题变化：更新 header、窗口 / 视图底色和加载图 */
+  setTheme(theme: 'dark' | 'light' = effectivePlayerTheme()) {
     if (this.win && !this.win.isDestroyed()) this.win.setBackgroundColor(themeBackground(theme))
+    if (this.shell && !this.shell.webContents.isDestroyed()) this.shell.setBackgroundColor(themeBackground(theme))
     this.loading.setTheme()
     this.pushTheme()
   }
