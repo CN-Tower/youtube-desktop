@@ -1,8 +1,9 @@
 node_modules/
-out/
+app/
 dist/
 release/
 test-results/
 playwright-report/
 .DS_Store
 *.log
+build/icons.iconset

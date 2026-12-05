@@ -192,7 +192,7 @@ flowchart LR
 youtube-desktop/
 ├─ docs/youtube-desktop.md
 ├─ electron.vite.config.ts
-├─ electron-builder.yml
+├─ electron-builder.js
 ├─ src/
 │  ├─ main/
 │  │  ├─ index.ts                 # 生命周期、单实例、session 初始化
@@ -1535,7 +1535,7 @@ sequenceDiagram
 pnpm install
 pnpm dev             # electron-vite dev（不监听文件；需要修改后自动重启用 pnpm dev:watch）
 pnpm typecheck       # tsc（主进程）+ vue-tsc（render / preload jsb）
-pnpm build           # 构建到 out/
+pnpm build           # 构建到 app/
 pnpm dist            # electron-builder 打包
 pnpm test            # Playwright：目前只有 URL 分类、设置校验的单元测试（tests/unit）
 ```
@@ -1565,8 +1565,8 @@ electron-vite 三个构建目标：
 
 | 目标 | 入口 | 产物 | 说明 |
 | --- | --- | --- | --- |
-| main | `src/main/index.ts` | `out/main/index.js`（ESM） | electron-store 12 只提供 ESM |
-| preload | `src/preload/main.ts`、`src/preload/player.ts` | `out/preload/main.cjs`、`player.cjs` | 只创建 IPC jsb；CommonJS 单文件，render 页面代码和 Vue 一起打进对应入口；sandbox 下 preload 不能 `require` 本地文件 |
+| main | `src/main/index.ts` | `app/main/index.js`（ESM） | electron-store 12 只提供 ESM |
+| preload | `src/preload/main.ts`、`src/preload/player.ts` | `app/preload/main.cjs`、`player.cjs` | 只创建 IPC jsb；CommonJS 单文件，render 页面代码和 Vue 一起打进对应入口；sandbox 下 preload 不能 `require` 本地文件 |
 | 样式 | `src/render/shared/css/*.css` | 以字符串打进 preload | `import css from './main.css?inline'`，再交给 `insertCSS` 或 `adoptedStyleSheets` |
 
 构建配置（`electron.vite.config.ts`）的实现细节：
@@ -1585,7 +1585,7 @@ electron-vite 三个构建目标：
 - Windows：NSIS 安装包（x64），代码签名。未签名的安装包会被 SmartScreen 拦截提示。
 - `appId`、产品名、图标在立项时确定，注意 16.1 中的品牌风险。
 - **已定（2026-12-04）**：产品名 `Tube Desktop`，`appId` 暂用 `dev.tubedesktop.app`，图标为自绘占位图标（靛蓝渐变圆角方块 + 白色圆形 + 播放三角，`scripts/make-icons.mjs` 生成 `build/icon.png` 1024px、`build/tray.png` 32px）。不使用 YouTube 的名称和 logo，避免 16.1 的品牌风险；正式图标、`appId` 发布前替换。`package.json` 的 `name` 仍为 `youtube-desktop`（只是 npm 包名，不对用户展示）；`userData` 目录随 `productName` 为 `~/Library/Application Support/Tube Desktop`。
-- 签名、公证不写进仓库：`electron-builder.yml` 里 `notarize: false`，证书和 Apple ID 在 CI 用环境变量提供；`publish: null`，更新源确定前 electron-updater 不检查更新（设置"关于"里显示"未配置更新源"）。
+- 签名、公证不写进仓库：`electron-builder.js` 里 `notarize: false`，证书和 Apple ID 在 CI 用环境变量提供；`publish: null`，更新源确定前 electron-updater 不检查更新（设置"关于"里显示"未配置更新源"）。
 
 ### 13.4 更新
 
