@@ -132,7 +132,10 @@ export class MiniStateKeeper extends WindowStateKeeper {
 
 export const MAIN_WINDOW = { defaultWidth: 1280, defaultHeight: 800, minWidth: 1000, minHeight: 640 }
 export const PLAYER_WINDOW = { defaultWidth: 1086, defaultHeight: 660, minWidth: 640, minHeight: 400 }
+/** 内置浏览器窗口（多窗口模式），内容区比主窗口更宽裕 */
+export const BROWSER_WINDOW = { defaultWidth: 1100, defaultHeight: 720, minWidth: 720, minHeight: 480 }
 
 export const mainWindowState = new WindowStateKeeper('main', { width: MAIN_WINDOW.defaultWidth, height: MAIN_WINDOW.defaultHeight })
 export const playerWindowState = new WindowStateKeeper('player', { width: PLAYER_WINDOW.defaultWidth, height: PLAYER_WINDOW.defaultHeight })
+export const browserWindowState = new WindowStateKeeper('browser', { width: BROWSER_WINDOW.defaultWidth, height: BROWSER_WINDOW.defaultHeight })
 export const miniWindowState = new MiniStateKeeper()

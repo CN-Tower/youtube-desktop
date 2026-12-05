@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:" />
+    <title>Tube Desktop</title>
+    <style>
+      /* 首帧底色：preload 会把 html[dark] 设置好，下面的客户端样式随后注入 */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #f8f8f8;
+      }
+      html[dark],
+      html[dark] body {
+        background: #1a1a1a;
+      }
+    </style>
+  </head>
+  <body></body>
+</html>

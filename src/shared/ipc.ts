@@ -5,7 +5,7 @@
  */
 import type { Settings, SettingsPatch, WindowMode } from './settings'
 
-export type Role = 'main' | 'player'
+export type Role = 'main' | 'player' | 'browser'
 export type Platform = 'darwin' | 'win32' | 'linux'
 /** 设置 modal 的分组 */
 export type SettingsTab = 'general' | 'window' | 'network' | 'shortcuts' | 'about'
@@ -36,6 +36,17 @@ export interface PlayerPageState {
 export interface HoverState {
   inWindow: boolean
   inBar: boolean
+}
+
+/** 内置浏览器 header 的状态（docs 17.8） */
+export interface BrowserState {
+  /** 单窗口模式：浏览器页嵌在主窗口里，显示"关闭当前页" */
+  embedded: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+  loading: boolean
+  title: string
+  url: string
 }
 
 /** 主界面右下角悬浮按钮的状态 */
@@ -111,6 +122,14 @@ export interface SendChannels {
   'player:float-drag': { phase: FloatDragPhase }
   /** 小窗悬浮条是否显示，macOS 交通灯随之显示 / 隐藏 */
   'player:bar-visible': boolean
+  /** 内置浏览器 header：打开主页面 / 前进 / 后退 / 刷新 / 关闭 / 默认浏览器打开 / 设置 */
+  'browser:go-main': void
+  'browser:back': void
+  'browser:forward': void
+  'browser:reload': void
+  'browser:close': void
+  'browser:open-external': void
+  'browser:open-settings': void
   'app:theme': 'dark' | 'light'
   'app:log': { level: LogLevel; message: string }
 }
@@ -140,6 +159,10 @@ export interface PushChannels {
   'zoom:changed': number
   /** 快捷键调整缩放后的轻提示 */
   'zoom:tip': ZoomTip
+  /** 内置浏览器 header 的状态 */
+  'browser:state': BrowserState
+  /** 内置浏览器 header 的主题 */
+  'browser:theme': 'dark' | 'light'
   'window-mode:switching': boolean
   'update:status': UpdateStatus
   /** 主进程请求主页面打开设置 modal（应用菜单"设置…"、播放页设置按钮） */
@@ -150,17 +173,19 @@ export type SendChannel = keyof SendChannels
 export type InvokeChannel = keyof InvokeChannels
 export type PushChannel = keyof PushChannels
 
+const ALL: readonly Role[] = ['main', 'player', 'browser']
 const BOTH: readonly Role[] = ['main', 'player']
 const MAIN: readonly Role[] = ['main']
 const PLAYER: readonly Role[] = ['player']
+const BROWSER: readonly Role[] = ['browser']
 
 /** 每个通道允许的调用方（docs 10 "调用方" 列） */
 export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
-  'window:minimize': BOTH,
-  'window:toggle-maximize': BOTH,
-  'window:close': BOTH,
-  'window:titlebar-dblclick': BOTH,
-  'window:switch': BOTH,
+  'window:minimize': ALL,
+  'window:toggle-maximize': ALL,
+  'window:close': ALL,
+  'window:titlebar-dblclick': ALL,
+  'window:switch': ['main', 'player'],
   'settings:visible': MAIN,
   'nav:back': BOTH,
   'nav:forward': BOTH,
@@ -180,8 +205,15 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   'player:video-ratio': PLAYER,
   'player:float-drag': PLAYER,
   'player:bar-visible': PLAYER,
+  'browser:go-main': BROWSER,
+  'browser:back': BROWSER,
+  'browser:forward': BROWSER,
+  'browser:reload': BROWSER,
+  'browser:close': BROWSER,
+  'browser:open-external': BROWSER,
+  'browser:open-settings': BROWSER,
   'app:theme': BOTH,
-  'app:log': BOTH,
+  'app:log': ALL,
 }
 
 export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {

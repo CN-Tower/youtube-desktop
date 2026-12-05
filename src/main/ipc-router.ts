@@ -64,7 +64,8 @@ function check(channel: string, allowed: readonly Role[], event: IpcMainEvent | 
   if (!entry) return deny('unregistered sender')
   if (!allowed.includes(entry.role)) return deny(`role ${entry.role} not allowed`)
   if (!frame || frame.parent) return deny('not top-level frame')
-  const urlOk = isYouTubePageUrl(frame.url) || (entry.role === 'main' && isAllowedLocalPage(frame.url))
+  const urlOk =
+    isYouTubePageUrl(frame.url) || ((entry.role === 'main' || entry.role === 'browser') && isAllowedLocalPage(frame.url))
   if (!urlOk) return deny(`sender url not allowed (${safeOrigin(frame.url)})`)
   return { wc, role: entry.role, host: entry.host() }
 }

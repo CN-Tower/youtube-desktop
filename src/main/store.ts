@@ -10,6 +10,7 @@ export interface StoreShape {
   windowState: {
     main?: SavedBounds
     player?: SavedBounds
+    browser?: SavedBounds
     mini?: SavedBounds
     playerWasMini?: boolean
   }
