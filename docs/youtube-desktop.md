@@ -849,6 +849,7 @@ wc.on('did-navigate', (_e, url) => {
 // src/shared/i18n/index.ts
 export const LANGUAGES = [
   { id: 'zh', labelKey: 'languageChinese', accept: 'zh-CN,zh;q=0.9,en;q=0.8', hl: 'zh-CN' },
+  { id: 'zh-TW', labelKey: 'languageTraditionalChinese', accept: 'zh-TW,zh;q=0.9,en;q=0.8', hl: 'zh-TW' },
   { id: 'en', labelKey: 'languageEnglish', accept: 'en-US,en;q=0.9', hl: 'en' },
 ]
 export type MessageKey = keyof typeof zh // 以 zh.json 的 key 为准
@@ -864,8 +865,9 @@ export type MessageKey = keyof typeof zh // 以 zh.json 的 key 为准
 - 占位符用 `{version}` / `{error}` 形式，由 `translate(lang, key, params)` 替换。
 - 语言保存在 `Settings.language`；修改后**不需要重启客户端**：主进程更新两个分区的 `Accept-Language` 和 PREF 的 `hl`，重建应用菜单 / 托盘，重新加载主窗口和播放页（设置弹窗自动重新打开）。设置底部的"重启客户端"按钮（`app:restart`）只在禁用 GPU 加速与本次启动实际应用的值不同时显示，改回原值后隐藏。
 - YouTube 界面：启动时给主分区和播放页分区的 session 设置 `Accept-Language`，并把 PREF 的 `hl` 改成对应语言（播放页分区由 Cookie 同步复制）；主窗口和播放页的 YouTube 界面都会切换。
-- 客户端 UI：preload 在页面加载时通过同步 IPC `app:language` 读取当前语言（刷新页面即生效），页面通过 `src/render/shared/i18n.ts` 的 `t(key, params?)` 取文案（key 为英文 camelCase，词表在 `src/shared/i18n/zh.json` / `en.json`；缺失 key 回退 `zh.json`）。已经覆盖设置弹窗、masthead 按钮、右下角悬浮按钮、播放页 header / 悬浮条、Windows 三键、托盘、macOS 应用菜单、登录被拒弹框和更新提示。
-- 本地启动页 / 网络错误提示页的静态 HTML 还没有接入翻译，目前保持中文。
+- 客户端 UI：preload 在页面加载时通过同步 IPC `app:language` 读取当前语言（刷新页面即生效），页面通过 `src/render/shared/i18n.ts` 的 `t(key, params?)` 取文案（key 为英文 camelCase，词表在 `src/shared/i18n/zh.json` / `zh-TW.json` / `en.json`；缺失 key 回退 `zh.json`）。已经覆盖设置弹窗、masthead 按钮、右下角悬浮按钮、播放页 header / 悬浮条、Windows 三键、托盘、macOS 应用菜单、登录被拒弹框和更新提示。
+- 网络错误提示页 `resources/offline.html` 只有结构，文案由 `src/render/main/offline.ts` 按客户端语言填写（带 `<strong>` / `<code>` 的句子用 `tNodes` 把 `{name}` 占位符换成节点），并按语言设置 `<html lang>`；页面标题固定为 `Tube Desktop`，提示页显示时改为翻译后的标题。
+- `settings:set` 校验失败时返回的 `error` 是词表 key，由设置弹窗用 `t()` 翻译后显示。
 
 ### 7.14 Shorts
 
@@ -1415,7 +1417,7 @@ export interface Settings {
   zoom: 50 | 67 | 75 | 80 | 90 | 100 | 110 | 125 | 175 | 200  // 窗口缩放（百分比），默认 100
   launchAtLogin: boolean                     // 开机自启
   disableGpu: boolean                        // 禁用 GPU 加速，重启后生效
-  language: 'zh' | 'en'                      // 客户端语言，切换后重新加载页面
+  language: 'zh' | 'zh-TW' | 'en'            // 客户端语言，切换后重新加载页面
   proxy: { mode: 'system' | 'direct' | 'custom'; url: string }
 }
 

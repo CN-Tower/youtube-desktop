@@ -3,6 +3,7 @@
  * 主进程和 preload 都从这里引用通道名和载荷类型；每个页面 → 主进程的通道声明允许的调用方角色，
  * 主进程在 IpcRouter 统一校验。
  */
+import type { MessageKey } from './i18n'
 import type { Settings, SettingsPatch, WindowMode } from './settings'
 
 export type Role = 'main' | 'player' | 'browser'
@@ -77,7 +78,8 @@ export interface AppInfo {
 
 export type ModeSwitchResult = { ok: true } | { ok: false; reason: 'busy' | 'invalid' | 'error' }
 
-export type SettingsSetResult = { ok: true; settings: Settings } | { ok: false; error: string }
+/** error 是词表 key（见 src/shared/i18n） */
+export type SettingsSetResult = { ok: true; settings: Settings } | { ok: false; error: MessageKey }
 
 export type FloatDragPhase = 'start' | 'move' | 'end'
 

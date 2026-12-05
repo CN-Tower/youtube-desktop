@@ -17,7 +17,7 @@ export function buildMenu() {
   }
   const lang = settings().get().language
   const t = (text: MessageKey) => translate(lang, text)
-  const en = lang === 'en'
+  const withName = (text: MessageKey) => translate(lang, text, { name: app.name })
   const mainNav = (fn: (wc: Electron.WebContents) => void) => () => {
     const win = getMainWindow()
     if (win && BrowserWindow.getFocusedWindow() === win) fn(win.webContents)
@@ -26,7 +26,7 @@ export function buildMenu() {
     {
       label: app.name,
       submenu: [
-        { role: 'about', label: en ? `About ${app.name}` : `关于 ${app.name}` },
+        { role: 'about', label: withName('menuAbout') },
         { type: 'separator' },
         {
           label: t('menuSettings'),
@@ -37,11 +37,11 @@ export function buildMenu() {
           },
         },
         { type: 'separator' },
-        { role: 'hide', label: en ? `Hide ${app.name}` : `隐藏 ${app.name}` },
+        { role: 'hide', label: withName('menuHide') },
         { role: 'hideOthers', label: t('menuHideOthers') },
         { role: 'unhide', label: t('menuShowAll') },
         { type: 'separator' },
-        { role: 'quit', label: en ? `Quit ${app.name}` : `退出 ${app.name}` },
+        { role: 'quit', label: withName('menuQuit') },
       ],
     },
     {

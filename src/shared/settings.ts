@@ -1,4 +1,4 @@
-import { DEFAULT_LANGUAGE, isLanguage, type Language } from './i18n'
+import { DEFAULT_LANGUAGE, isLanguage, type Language, type MessageKey } from './i18n'
 
 export type WindowMode = 'multi' | 'single'
 export type CloseMainWindow = 'quit' | 'tray'
@@ -70,57 +70,58 @@ export function isValidProxyUrl(url: string): boolean {
   return port > 0 && port < 65536
 }
 
-export type PatchResult = { ok: true; settings: Settings } | { ok: false; error: string }
+/** error 是词表 key，由显示的地方按当前语言翻译 */
+export type PatchResult = { ok: true; settings: Settings } | { ok: false; error: MessageKey }
 
 /**
  * 按白名单合并 patch，未知字段丢弃，非法取值返回错误（docs 10 settings:set）。
  * 主进程使用；preload 也可以用来提前提示。
  */
 export function applySettingsPatch(current: Settings, patch: unknown): PatchResult {
-  if (!patch || typeof patch !== 'object') return { ok: false, error: '参数格式不正确' }
+  if (!patch || typeof patch !== 'object') return { ok: false, error: 'settingsErrorFormat' }
   const p = patch as Record<string, unknown>
   const next: Settings = { ...current, proxy: { ...current.proxy } }
 
   if ('closeMainWindow' in p) {
-    if (p.closeMainWindow !== 'quit' && p.closeMainWindow !== 'tray') return { ok: false, error: '关闭主窗口选项不正确' }
+    if (p.closeMainWindow !== 'quit' && p.closeMainWindow !== 'tray') return { ok: false, error: 'settingsErrorCloseMainWindow' }
     next.closeMainWindow = p.closeMainWindow
   }
   if ('mainTheme' in p) {
     if (p.mainTheme !== 'system' && p.mainTheme !== 'light' && p.mainTheme !== 'dark') {
-      return { ok: false, error: '主界面主题选项不正确' }
+      return { ok: false, error: 'settingsErrorMainTheme' }
     }
     next.mainTheme = p.mainTheme
   }
   if ('playerTheme' in p) {
     if (p.playerTheme !== 'follow' && p.playerTheme !== 'light' && p.playerTheme !== 'dark') {
-      return { ok: false, error: '播放页主题选项不正确' }
+      return { ok: false, error: 'settingsErrorPlayerTheme' }
     }
     next.playerTheme = p.playerTheme
   }
   if ('zoom' in p) {
-    if (!isZoomPercent(p.zoom)) return { ok: false, error: '窗口缩放选项不正确' }
+    if (!isZoomPercent(p.zoom)) return { ok: false, error: 'settingsErrorZoom' }
     next.zoom = p.zoom
   }
   if ('launchAtLogin' in p) {
-    if (typeof p.launchAtLogin !== 'boolean') return { ok: false, error: '开机自启选项不正确' }
+    if (typeof p.launchAtLogin !== 'boolean') return { ok: false, error: 'settingsErrorLaunchAtLogin' }
     next.launchAtLogin = p.launchAtLogin
   }
   if ('disableGpu' in p) {
-    if (typeof p.disableGpu !== 'boolean') return { ok: false, error: 'GPU 选项不正确' }
+    if (typeof p.disableGpu !== 'boolean') return { ok: false, error: 'settingsErrorDisableGpu' }
     next.disableGpu = p.disableGpu
   }
   if ('language' in p) {
-    if (!isLanguage(p.language)) return { ok: false, error: '语言选项不正确' }
+    if (!isLanguage(p.language)) return { ok: false, error: 'settingsErrorLanguage' }
     next.language = p.language
   }
   if ('proxy' in p) {
     const proxy = p.proxy as Record<string, unknown> | null
-    if (!proxy || typeof proxy !== 'object') return { ok: false, error: '代理设置格式不正确' }
+    if (!proxy || typeof proxy !== 'object') return { ok: false, error: 'settingsErrorProxyFormat' }
     const mode = proxy.mode ?? next.proxy.mode
-    if (mode !== 'system' && mode !== 'direct' && mode !== 'custom') return { ok: false, error: '代理模式不正确' }
+    if (mode !== 'system' && mode !== 'direct' && mode !== 'custom') return { ok: false, error: 'settingsErrorProxyMode' }
     const url = typeof proxy.url === 'string' ? proxy.url.trim() : next.proxy.url
     if (mode === 'custom' && !isValidProxyUrl(url)) {
-      return { ok: false, error: '代理地址格式不正确，示例：http://127.0.0.1:7890 或 socks5://127.0.0.1:7890' }
+      return { ok: false, error: 'invalidProxy' }
     }
     next.proxy = { mode, url }
   }

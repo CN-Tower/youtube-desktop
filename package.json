@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "YouTube 网页的第三方桌面客户端（Tube Desktop）",
+  "license": "MIT",
   "type": "module",
   "main": "app/main/index.js",
   "engines": {
@@ -17,6 +18,9 @@
     "build": "pnpm build:vite && pnpm build:pkg",
     "build:vite": "electron-vite build",
     "build:pkg": "electron-builder",
+    "build:mac": "pnpm build:vite && pnpm build:pkg:mac",
+    "build:win": "pnpm build:vite && pnpm build:pkg:win",
+    "build:linux": "pnpm build:vite && pnpm build:pkg:linux",
     "build:pkg:mac": "electron-builder --mac",
     "build:pkg:win": "electron-builder --win",
     "build:pkg:linux": "electron-builder --linux",
