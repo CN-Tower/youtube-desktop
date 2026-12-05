@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, nativeTheme, systemPreferences, type WebContents } from 'electron'
 import { LANGUAGE_CHANNEL, ZOOM_CHANNEL, type AppInfo, type SettingsTab } from '../shared/ipc'
 import type { Language } from '../shared/i18n'
-import { classify, isShortsUrl } from '../shared/urls'
+import { classify, externalRedirectTarget, isShortsUrl } from '../shared/urls'
 import { appState } from './app-state'
 import { configureLoginItem } from './autostart'
 import { INACTIVE, IS_DEV, IS_MAC, UI_PLATFORM } from './env'
@@ -15,6 +15,8 @@ import { settings } from './settings'
 import { applyThemeCookie, initTheme, resolveMainTheme, setCurrentTheme, themeBackground } from './theme'
 import { destroyTray, ensureTray, refreshTray } from './tray'
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
+import { BrowserManager } from './windows/browser-host'
+import { setLoginBrowserHandler } from './windows/login-window'
 import { applyZoomToMainWindow, createMainWindow, getMainWindow, type MainWindowHooks, loadInMain, mainContents, reloadMain, showMainWindow } from './windows/main-window'
 import { PlayerManager } from './windows/player-host'
 import { initZoom, onZoomApplied, zoomPercent } from './zoom'
@@ -51,6 +53,7 @@ try {
 }
 
 let players: PlayerManager
+let browsers: BrowserManager | null = null
 let mainHooks: MainWindowHooks | null = null
 
 /** 启动参数、第二个实例的参数里的 YouTube 地址：视频交给播放页，其它在主窗口打开（docs 13.5） */
@@ -60,12 +63,14 @@ function handleArgv(argv: string[]) {
     const c = classify(arg)
     if (c.kind === 'video' && !isShortsUrl(c.url)) void players.current.open(c.url, { reason: 'argv' })
     else if (c.kind === 'site' || (c.kind === 'video' && isShortsUrl(c.url))) loadInMain(c.url)
+    else if (c.kind === 'external' && /^https?:/i.test(c.url)) browsers?.current.open(c.url, 'argv')
   }
 }
 
 /** 主窗口关闭：macOS 隐藏（应用不退出）；Windows 按"关闭主窗口时"退出或最小化到托盘（docs 9.6、11.1） */
 function onMainCloseRequest(): boolean {
   if (appState.quitting) return false
+  browsers?.current.onMainWindowClose()
   players.current.onMainWindowClose()
   const win = getMainWindow()
   if (!win) return false
@@ -128,6 +133,30 @@ let lastMainTheme = 'light' as ReturnType<typeof resolveMainTheme>
 let settingsModalVisible = false
 let reopenSettingsTab: SettingsTab | null = null
 
+/**
+ * 显示主窗口并打开设置 modal。
+ * 单窗口模式刚移除浏览器 / 播放视图，或主窗口刚从隐藏状态显示时，等 modal 挂载后再重绘一次，
+ * 避免窗口停在旧画面 / 黑帧。
+ */
+function openSettingsInMain(tab: SettingsTab) {
+  showMainWindow()
+  // 主页面还在加载 / 正在换文档时推送可能丢失：记下待打开的 tab，dom-ready 后补发；
+  // 同时短时间重试几次，覆盖页面已就绪但消息发早的情况。
+  reopenSettingsTab = tab
+  let tries = 0
+  const send = () => {
+    push(mainContents(), 'settings:open', { tab })
+    tries++
+    if (tries < 3) {
+      setTimeout(() => {
+        if (!settingsModalVisible) send()
+      }, 300)
+    }
+  }
+  send()
+  setTimeout(() => mainContents()?.invalidate(), 120)
+}
+
 async function applyMainTheme() {
   const next = resolveMainTheme()
   if (next === lastMainTheme) return
@@ -136,6 +165,7 @@ async function applyMainTheme() {
   await applyThemeCookie(youtubeSession(), next)
   await youtubeSession().clearCache().catch(() => {})
   getMainWindow()?.setBackgroundColor(themeBackground(next))
+  browsers?.current.setTheme(next)
   if (settingsModalVisible) reopenSettingsTab = 'window'
   reloadMain()
   if (settings().get().playerTheme === 'follow') void players?.current.reloadForTheme()
@@ -165,6 +195,7 @@ function registerIpc() {
   })
   onSend('window:close', (_p, { role }) => {
     if (role === 'player') players.current.handleWindowClose()
+    else if (role === 'browser') browsers?.current.handleWindowClose()
     else closeMainWindowByUser()
   })
   onSend('window:titlebar-dblclick', (_p, { host }) => titlebarDoubleClick(host))
@@ -176,6 +207,9 @@ function registerIpc() {
   onSend('settings:visible', (v) => {
     settingsModalVisible = !!v
     if (!v) reopenSettingsTab = null
+    // modal 挂载后强制重绘一次：单窗口模式刚移除浏览器 / 播放视图，或主窗口刚从后台显示时，
+    // 窗口可能停在旧画面 / 黑帧（docs 17.8）
+    if (v) setTimeout(() => mainContents()?.invalidate(), 30)
   })
 
   // ---- 主窗口导航 ----
@@ -195,9 +229,18 @@ function registerIpc() {
   })
   onSend('main:open-url', (p) => {
     const c = classify(String(p?.url ?? ''))
+    // 播放页转来的站内 /redirect?q= 中转：站外目标直接交给内置浏览器
+    const redirected = externalRedirectTarget(c.url)
+    if (redirected) {
+      browsers?.current.open(redirected, 'player-link')
+      return
+    }
     if (c.kind === 'site' || c.kind === 'login') loadInMain(c.url)
     else if (c.kind === 'video') void players.current.open(c.url, { reason: 'player-link' })
-    else if (c.kind === 'external') openExternal(c.url)
+    else if (c.kind === 'external') {
+      if (/^https?:/i.test(c.url)) browsers?.current.open(c.url, 'player-link')
+      else openExternal(c.url)
+    }
   })
 
   // ---- 播放页 ----
@@ -211,7 +254,7 @@ function registerIpc() {
   onSend('player:restore', () => players.current.restore())
   onSend('player:open-settings', () => {
     players.current.goMain()
-    push(mainContents(), 'settings:open', { tab: 'window' })
+    openSettingsInMain('window')
   })
   onSend('player:float-exit-ready', () => players.current.floatExitReady())
   onSend('player:video-ratio', (ratio) => players.current.setVideoRatio(Number(ratio)))
@@ -219,6 +262,15 @@ function registerIpc() {
     if (p && (p.phase === 'start' || p.phase === 'move' || p.phase === 'end')) players.current.floatDrag(p.phase)
   })
   onSend('player:bar-visible', (v) => players.current.setBarVisible(!!v))
+
+  // ---- 内置浏览器 ----
+  onSend('browser:go-main', () => browsers?.current.goMain())
+  onSend('browser:back', () => browsers?.current.back())
+  onSend('browser:forward', () => browsers?.current.forward())
+  onSend('browser:reload', () => browsers?.current.reload())
+  onSend('browser:close', () => void browsers?.current.closePage())
+  onSend('browser:open-external', () => browsers?.current.openInDefaultBrowser())
+  onSend('browser:open-settings', () => browsers?.current.openSettings())
 
   // ---- 其它 ----
   onSend('app:theme', (theme, { wc, host, role }) => {
@@ -243,7 +295,11 @@ function registerIpc() {
   // ---- 设置 ----
   onInvoke('settings:get', () => settings().get())
   onInvoke('settings:set', (patch) => settings().set(patch))
-  onInvoke('window-mode:set', (mode) => players.switchMode(mode))
+  onInvoke('window-mode:set', async (mode) => {
+    const result = await players.switchMode(mode)
+    if (result.ok) browsers?.switchMode(mode)
+    return result
+  })
   onInvoke('app:check-update', () => checkForUpdates())
   onInvoke('app:install-update', () => installUpdate())
   onInvoke('app:restart', () => {
@@ -260,7 +316,12 @@ function registerIpc() {
     playerOpened: players.current.state.opened,
     disableGpuApplied,
   }))
-  onInvoke('app:open-external', (p) => openExternal(String(p?.url ?? '')))
+  onInvoke('app:open-external', (p) => {
+    // 设置里的站外链接（许可、隐私政策等）也放到内置浏览器；mailto 等仍交给系统
+    const url = String(p?.url ?? '')
+    if (/^https?:/i.test(url)) browsers?.current.open(url, 'settings-link')
+    else openExternal(url)
+  })
 }
 
 app.on('second-instance', (_e, argv) => {
@@ -283,6 +344,11 @@ app.on('activate', () => {
 })
 
 app.on('will-quit', () => destroyTray())
+
+// GPU / 网络等子进程崩溃：播放广告等重型页面后主窗口黑屏时用于排查
+app.on('child-process-gone', (_e, details) => {
+  log.error(`[process] ${details.type} gone: ${details.reason} (exit ${details.exitCode})`)
+})
 
 app.on('web-contents-created', (_e, wc) => {
   // 不允许任何页面创建 <webview>
@@ -310,9 +376,14 @@ app.whenReady().then(async () => {
     proxyInfo: () => effectiveProxy(settings().get().proxy),
     openVideo: (url, reason) => void players.current.open(url, { reason }),
     onCloseRequest: onMainCloseRequest,
-    onFocus: () => players?.current.onMainFocus(),
+    onFocus: () => {
+      if (browsers?.current.isShownInMain()) browsers.current.focus()
+      else players?.current.onMainFocus()
+    },
     playerMainState: () => ({ opened: players?.current.state.opened ?? false }),
     switchToPlayer: () => players?.current.openPageFromMain(),
+    openInBrowser: (url) => browsers?.current.open(url, 'main-link'),
+    mainCovered: () => !!browsers?.current.isShownInMain() || (players?.current.mode === 'single' && !!players.current.state.shown),
     onDomReady: () => {
       if (!reopenSettingsTab) return
       const tab = reopenSettingsTab
@@ -328,12 +399,29 @@ app.whenReady().then(async () => {
   })
   createMainWindow(mainHooks)
 
-  players = new PlayerManager(s.windowMode, { closeMainWindow: closeMainWindowByUser }, (mode) => settings().setWindowMode(mode))
+  players = new PlayerManager(
+    s.windowMode,
+    {
+      closeMainWindow: closeMainWindowByUser,
+      openInBrowser: (url) => browsers?.current.open(url, 'player-link'),
+    },
+    (mode) => settings().setWindowMode(mode),
+  )
   players.onSwitching((v) => push(mainContents(), 'window-mode:switching', v))
+  setLoginBrowserHandler((url) => browsers?.current.open(url, 'login-link'))
+  browsers = new BrowserManager(s.windowMode, {
+    restoreMain: () => players.restoreAfterBrowser(),
+    openSettings: () => {
+      players.current.goMain()
+      openSettingsInMain('window')
+    },
+    closeMainWindow: closeMainWindowByUser,
+  })
   // 缩放时窗口最小尺寸、macOS 交通灯位置跟着换算（页面本身的缩放由 zoom 模块处理）
   onZoomApplied(() => {
     applyZoomToMainWindow()
     players.current.onZoomChanged()
+    browsers?.current.onZoomChanged()
   })
 
   settings().onChange((next, prev) => {

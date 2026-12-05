@@ -26,6 +26,11 @@
   opacity: 1;
   transform: translate(-50%, 0);
 }
+/* 内置浏览器：网页视图盖住 header 以下的区域，提示放在 header 里（docs 17.8） */
+html.ytdc-browser-shell #ytdc-zoom-tip {
+  top: 9px;
+  bottom: auto;
+}
 /* 小窗、悬浮窗内容隐藏，提示没有意义 */
 html.ytdc-mini #ytdc-zoom-tip,
 html.ytdc-float #ytdc-zoom-tip {

@@ -62,6 +62,7 @@ export default defineConfig(({ mode }) => ({
         input: {
           main: r('src/preload/main.ts'),
           player: r('src/preload/player.ts'),
+          browser: r('src/preload/browser.ts'),
         },
         output: {
           format: 'cjs',

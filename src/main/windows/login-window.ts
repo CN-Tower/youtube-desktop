@@ -10,6 +10,22 @@ import { getMainWindow, showMainWindow } from './main-window'
 
 let loginWindow: BrowserWindow | null = null
 
+/** 登录页里的帮助、隐私政策等站外链接交给内置浏览器（docs 17.8） */
+let openInBrowser: ((url: string) => void) | null = null
+
+export function setLoginBrowserHandler(fn: (url: string) => void) {
+  openInBrowser = fn
+}
+
+function isBrowserLink(url: string) {
+  try {
+    const u = new URL(url)
+    return u.protocol === 'https:' || u.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 /** Google 判定为不安全的浏览器时跳到的页面：accounts.google.com/v3/signin/rejected、/signin/rejected */
 function isRejectedPage(url: string) {
   try {
@@ -105,12 +121,18 @@ export function openLoginWindow(url: string) {
       /* ignore */
     }
   })
+  // 登录流程（Google 登录 / 确认页、回到 YouTube）留在登录窗口；
+  // 帮助、隐私政策等站外页面交给内置浏览器（docs 17.8）
   wc.on('will-navigate', (e) => {
-    const { protocol } = new URL(e.url)
-    if (protocol !== 'https:' && protocol !== 'http:') e.preventDefault()
+    const c = classify(e.url)
+    if (c.kind === 'login' || c.kind === 'site' || c.kind === 'blank') return
+    e.preventDefault()
+    if (c.kind === 'external' && isBrowserLink(c.url)) openInBrowser?.(c.url)
+    else if (c.kind === 'external') openExternal(c.url)
   })
   wc.setWindowOpenHandler(({ url }) => {
-    openExternal(url) // 帮助、隐私政策等链接用系统浏览器打开
+    if (isBrowserLink(url)) openInBrowser?.(url)
+    else openExternal(url)
     return { action: 'deny' }
   })
   win.once('ready-to-show', () => (INACTIVE ? win.showInactive() : win.show()))

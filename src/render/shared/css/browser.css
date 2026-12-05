@@ -1,0 +1,121 @@
+/* ===== 内置浏览器 header（docs 17.8）：布局参考播放页 header ===== */
+#ytdc-browser-header {
+  --ytdc-bg: #f8f8f8;
+  --ytdc-fg: #0f0f0f;
+  --ytdc-line: rgba(0, 0, 0, 0.06);
+  --ytdc-hover: rgba(0, 0, 0, 0.05);
+  --ytdc-wc-height: 48px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  background: var(--ytdc-bg);
+  color: var(--ytdc-fg);
+  border-bottom: 1px solid var(--ytdc-line);
+  z-index: 1;
+  font-family: 'Roboto', 'Arial', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  user-select: none;
+  -webkit-app-region: drag;
+}
+html[dark] #ytdc-browser-header {
+  --ytdc-bg: #1a1a1a;
+  --ytdc-fg: #f1f1f1;
+  --ytdc-line: rgba(255, 255, 255, 0.06);
+  --ytdc-hover: rgba(255, 255, 255, 0.1);
+}
+/* 交通灯：12 + 交通灯宽度 + 8px；缩小时按 DIP 下限保留（docs 17.7、17.8） */
+html.ytdc-mac #ytdc-browser-header {
+  padding-left: max(
+    calc(12px + var(--ytdc-tl-width, 52px) + 8px),
+    calc((12px + var(--ytdc-tl-width, 52px) + 8px) / var(--ytdc-zoom, 1))
+  );
+}
+html.ytdc-win #ytdc-browser-header { padding-right: 0; }
+
+.ytdc-bh-left,
+.ytdc-bh-right {
+  display: flex;
+  align-items: center;
+  flex: none;
+  position: relative;
+  z-index: 1;
+}
+.ytdc-bh-right { margin-left: auto; }
+.ytdc-bh-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  max-width: calc(100% - 2 * var(--ytdc-title-side, 220px));
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.ytdc-bh-btn {
+  width: 36px;
+  height: 36px;
+  margin: 0 0 0 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+/* 打开主页面：和播放页 header 的按钮一致，有文字 */
+.ytdc-bh-home {
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--ytdc-hover);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.ytdc-bh-home svg { width: 22px; height: 22px; }
+.ytdc-bh-home:hover { filter: brightness(0.95); }
+html[dark] .ytdc-bh-home:hover { filter: brightness(1.3); }
+.ytdc-bh-home:focus-visible { box-shadow: none; outline: none; }
+
+/* 单窗口模式：关闭浏览器页。放在 .ytdc-bh-btn 之后覆盖 display */
+#ytdc-browser-header .ytdc-bh-close {
+  display: none;
+  margin-left: 4px;
+}
+html.ytdc-browser-embedded #ytdc-browser-header .ytdc-bh-close { display: inline-flex; }
+.ytdc-bh-btn svg { width: 22px; height: 22px; transition: transform 0.15s; }
+.ytdc-bh-btn:hover { background: var(--ytdc-hover); }
+.ytdc-bh-nav { margin-left: 4px; }
+.ytdc-bh-btn:disabled { opacity: 0.35; cursor: default; }
+.ytdc-bh-btn.ytdc-loading svg { animation: ytdc-spin 0.9s linear infinite; }
+@keyframes ytdc-spin { to { transform: rotate(360deg); } }
+.ytdc-bh-btn:focus-visible { box-shadow: none; outline: none; }
+
+.ytdc-bh-sep {
+  width: 1px;
+  height: 16px;
+  margin-left: 20px;
+  background: var(--ytdc-line);
+}
+#ytdc-browser-header #ytdc-window-controls { height: 48px; }

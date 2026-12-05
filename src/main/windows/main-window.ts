@@ -40,6 +40,10 @@ export interface MainWindowHooks {
   playerMainState(): PlayerMainState
   /** Ctrl+Tab：切到播放页（docs 7.11） */
   switchToPlayer(): void
+  /** 站外地址：交给内置浏览器窗口（docs 17.8） */
+  openInBrowser(url: string, reason: string): void
+  /** 主页面当前是否被播放视图 / 浏览器页盖住：dom-ready 时重新下发，页面重新加载后状态不丢 */
+  mainCovered(): boolean
   /** 主页面 dom-ready：主界面主题切换后可能需要重新打开设置 modal（7.12） */
   onDomReady(): void
 }
@@ -52,6 +56,57 @@ export function getMainWindow(): BrowserWindow | null {
 
 export function mainContents(): WebContents | null {
   return getMainWindow()?.webContents ?? null
+}
+
+/** 主页面当前是否被嵌入视图盖住，用来只在真正恢复时做一次重绘兜底 */
+let mainCoveredState = false
+
+/**
+ * macOS 的合成器在移除 WebContentsView 后可能保留旧的 surface，窗口会黑屏，
+ * 直到窗口尺寸变化重新分配 surface。用 1px 的尺寸变化强制重新合成（最大化 / 全屏时触发一次 resize）。
+ */
+export function nudgeMainWindowRepaint() {
+  const win = getMainWindow()
+  if (!win || win.isDestroyed() || win.isMinimized()) return
+  const wc = win.webContents
+  if (wc.isDestroyed()) return
+  wc.invalidate()
+  void wc.executeJavaScript('window.dispatchEvent(new Event("resize"))').catch(() => {})
+  if (win.isFullScreen()) {
+    const { width, height } = win.getContentBounds()
+    win.setContentSize(width, height)
+    return
+  }
+  const { width, height } = win.getContentBounds()
+  // 最大化时高度已经贴住屏幕工作区，加 1px 会被裁掉，改用减 1px 再恢复
+  const delta = win.isMaximized() ? -1 : 1
+  win.setContentSize(width, height + delta)
+  setTimeout(() => {
+    if (win.isDestroyed()) return
+    win.setContentSize(width, height)
+    if (!wc.isDestroyed()) wc.invalidate()
+  }, 60)
+}
+
+/**
+ * 主页面被播放视图 / 内置浏览器视图盖住时：清掉拖拽区域（docs 9.3、9.7 第 1、2 条）。
+ * 单窗口模式的两个宿主共用。
+ *
+ * 覆盖期间关闭主页面后台节流，保持渲染；恢复时**不重新打开节流**，否则被盖住期间停止出帧的
+ * 页面会丢掉最后一张画面。恢复时再做一次窗口级重绘（移除 WebContentsView 后 macOS 合成器
+ * 可能停留在黑帧）。
+ */
+export function setMainCovered(covered: boolean) {
+  const wasCovered = mainCoveredState
+  mainCoveredState = covered
+  const wc = mainContents()
+  if (!wc) return
+  push(wc, 'main:covered', covered)
+  if (covered) {
+    wc.setBackgroundThrottling(false)
+    return
+  }
+  if (wasCovered) nudgeMainWindowRepaint()
 }
 
 /** 主窗口被隐藏（macOS 关闭、Windows 托盘）时重新显示；最小化时 restore（docs 8.4） */
@@ -127,10 +182,12 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
   // 主窗口永远不需要声音，作为禁止播放的最后一道保险（docs 7.9）
   wc.setAudioMuted(true)
 
+
   attachNavGuard(wc, 'main', {
     openVideo: (url, reason) => hooks.openVideo(url, reason),
     openInMain: (url) => void wc.loadURL(url),
     openLogin: (url) => openLoginWindow(url),
+    openInBrowser: (url) => hooks.openInBrowser(url, 'main-link'),
   })
 
   // 第三层兜底（docs 7.8）：命中说明前两层漏了入口，打日志
@@ -157,6 +214,12 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
       log.warn('[nav] fallback did-navigate hit (main → video)')
       hooks.openVideo(c.url, 'fallback-load')
       void wc.loadURL(YOUTUBE_HOME)
+    } else if (c.kind === 'external') {
+      // 兜底：非 YouTube 页面一律交给内置浏览器，主窗口退回（docs 17.8）
+      log.warn('[nav] fallback did-navigate hit (main → external)')
+      hooks.openInBrowser(c.url, 'fallback-did-navigate')
+      if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+      else void wc.loadURL(YOUTUBE_HOME)
     }
   })
 
@@ -222,6 +285,8 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
     pushNavState(wc)
     pushWindowState(win)
     push(wc, 'player:main-state', hooks.playerMainState())
+    // 页面重新加载后恢复被盖住的状态（拖拽区域、固定按钮、背景节流）
+    setMainCovered(hooks.mainCovered())
     hooks.onDomReady()
   })
 

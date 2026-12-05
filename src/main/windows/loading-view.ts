@@ -16,12 +16,15 @@ export class LoadingView {
   private attached = false
   private timer: NodeJS.Timeout | null = null
 
+  /** theme：加载页底色（播放页默认跟随播放页主题，内置浏览器使用主界面主题） */
+  constructor(private readonly theme: () => 'dark' | 'light' = effectivePlayerTheme) {}
+
   private ensureView(): WebContentsView {
     if (this.view && !this.view.webContents.isDestroyed()) return this.view
     const view = new WebContentsView({
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     })
-    view.setBackgroundColor(themeBackground(effectivePlayerTheme()))
+    view.setBackgroundColor(themeBackground(this.theme()))
     view.webContents.on('render-process-gone', (_e, d) => {
       log.warn('[player] loading page gone:', d.reason)
     })
@@ -47,7 +50,7 @@ export class LoadingView {
       }
     }
     view.setBounds(bounds)
-    view.setBackgroundColor(themeBackground(effectivePlayerTheme()))
+    view.setBackgroundColor(themeBackground(this.theme()))
     this.restartTimer()
   }
 
@@ -81,7 +84,7 @@ export class LoadingView {
 
   setTheme() {
     if (this.view && !this.view.webContents.isDestroyed()) {
-      this.view.setBackgroundColor(themeBackground(effectivePlayerTheme()))
+      this.view.setBackgroundColor(themeBackground(this.theme()))
     }
   }
 

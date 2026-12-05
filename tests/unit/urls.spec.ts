@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test'
-import { classify, isShortsUrl, withStartTime } from '../../src/shared/urls'
+import { classify, externalRedirectTarget, isShortsUrl, withStartTime } from '../../src/shared/urls'
+
+test('externalRedirectTarget (YouTube /redirect 中转)', () => {
+  const target = 'https://policies.google.com/terms?hl=zh-CN'
+  expect(externalRedirectTarget(`https://www.youtube.com/redirect?event=guide&q=${encodeURIComponent(target)}`)).toBe(target)
+  // 指回 YouTube 的中转不拦截
+  expect(externalRedirectTarget(`https://www.youtube.com/redirect?q=${encodeURIComponent('https://www.youtube.com/t/terms')}`)).toBeNull()
+  expect(externalRedirectTarget('https://www.youtube.com/watch?v=jNQXAC9IVRw')).toBeNull()
+  expect(externalRedirectTarget('https://policies.google.com/terms')).toBeNull()
+  expect(externalRedirectTarget('not a url')).toBeNull()
+})
 
 test.describe('classify (docs 7.8 URL 分类)', () => {
   const cases: [string, string, string?][] = [

@@ -11,7 +11,7 @@ import { syncPlayerSession } from '../player-session'
 import { getStore } from '../store'
 import { effectivePlayerTheme, themeBackground } from '../theme'
 import { scaleMinSize, scaleTrafficLight } from '../zoom'
-import { getMainWindow, loadInMain, mainContents, showMainWindow } from './main-window'
+import { getMainWindow, loadInMain, mainContents, setMainCovered, showMainWindow } from './main-window'
 import { initTrafficLight, MAIN_TRAFFIC_LIGHT, PLAYER_TRAFFIC_LIGHT, reapplyTrafficLight, setTrafficLight, setTrafficLightVisible } from './traffic-light'
 import {
   MAIN_WINDOW,
@@ -44,6 +44,8 @@ export interface ResumeInfo {
 export interface HostCallbacks {
   /** 单窗口模式下播放页 header 的 ✕（Windows）：关闭播放页后按"关闭主窗口时"处理主窗口 */
   closeMainWindow(): void
+  /** 站外链接：内置浏览器窗口（docs 17.8） */
+  openInBrowser(url: string): void
 }
 
 const FLOAT = { width: 368, height: 207, margin: 24, minTop: 64 }
@@ -170,6 +172,13 @@ export abstract class PlayerHost {
   openPageFromMain(): void {}
   /** 单窗口悬浮窗恢复铺满：页面已完成完整布局的渲染（docs 9.7 第 4 条） */
   floatExitReady(): void {}
+  /** 内置浏览器页关闭 / 设置切回主界面后，按当前播放状态恢复主窗口交通灯 */
+  restoreTrafficLight(): void {
+    if (this.mode !== 'single') return
+    const win = this.hostWindow()
+    if (!win) return
+    setTrafficLight(win, this.state.shown || this.state.mini ? PLAYER_TRAFFIC_LIGHT : MAIN_TRAFFIC_LIGHT)
+  }
   /** 主题变化：单窗口更新播放视图底色，避免浅色主题下页面加载前是黑屏 */
   setTheme(_theme: 'dark' | 'light'): void {}
 
@@ -233,6 +242,7 @@ export abstract class PlayerHost {
       openVideo: (url) => void wc.loadURL(url),
       openInMain: (url) => loadInMain(url),
       openLogin: (url) => openLoginWindow(url),
+      openInBrowser: (url) => this.cb.openInBrowser(url),
     })
     // Ctrl+Tab：Chromium 把它当作浏览器级快捷键，页面收不到，在主进程处理（docs 7.11）
     wc.on('before-input-event', (e, input) => {
@@ -262,6 +272,15 @@ export abstract class PlayerHost {
     for (const evt of ['did-navigate', 'did-start-loading', 'did-stop-loading'] as const) {
       wc.on(evt as 'did-start-loading', () => pushNavState(wc))
     }
+    // 兜底：播放页落到了站外页面，交给内置浏览器，播放页回退
+    wc.on('did-navigate', (_e, url) => {
+      if (!this.state.opened) return
+      const c = classify(url)
+      if (c.kind !== 'external') return
+      log.warn('[nav] fallback did-navigate hit (player → external)')
+      this.cb.openInBrowser(c.url)
+      if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+    })
     // 兜底（docs 8.7）：播放页跳到了非视频页面，交给主窗口，播放页回退
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (!isMainFrame) return
@@ -684,10 +703,7 @@ export class SingleWindowHost extends PlayerHost {
 
   /** coverMain：主页面清掉拖拽区域、保持渲染（docs 9.3、9.7 第 1、2 条） */
   private coverMain(covered: boolean) {
-    const wc = mainContents()
-    if (!wc) return
-    push(wc, 'main:covered', covered)
-    wc.setBackgroundThrottling(!covered)
+    setMainCovered(covered)
   }
 
   async open(url: string, opts: OpenOptions) {
@@ -875,6 +891,7 @@ export class SingleWindowHost extends PlayerHost {
     this.coverMain(false)
     setTrafficLight(main, MAIN_TRAFFIC_LIGHT)
     main.webContents.focus()
+    main.webContents.invalidate() // 移除视图后重绘主页面
     this.syncMainState()
     log.info('[player] closed (single)')
   }
@@ -1007,6 +1024,23 @@ export class PlayerManager {
 
   onZoomChanged() {
     this.host.onZoomChanged()
+  }
+
+  /** 单窗口模式：内置浏览器页关闭后恢复主窗口的遮罩、交通灯和焦点（docs 17.8） */
+  restoreAfterBrowser() {
+    if (this.host.mode !== 'single') return
+    const main = getMainWindow()
+    if (!main) return
+    this.host.restoreTrafficLight()
+    setMainCovered(this.host.state.shown)
+    this.host.onMainFocus()
+    // 视图移除后强制重绘被盖住的页面，否则可能停留在黑屏 / 旧画面
+    const revealed = this.host.state.shown ? (this.host.contents() ?? main.webContents) : main.webContents
+    if (!this.host.state.shown) revealed.focus()
+    revealed.invalidate()
+    setTimeout(() => {
+      if (!revealed.isDestroyed()) revealed.invalidate()
+    }, 50)
   }
 
   onSwitching(fn: (switching: boolean) => void) {

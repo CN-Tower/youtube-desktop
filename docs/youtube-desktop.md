@@ -199,9 +199,9 @@ youtube-desktop/
 │  │  ├─ session.ts               # 分区、UA、权限、代理
 │  │  ├─ windows/
 │  │  │  ├─ main-window.ts        # 主窗口创建与事件
-│  │  │  ├─ player-window.ts      # 多窗口模式的播放窗口
 │  │  │  ├─ player-host.ts        # 播放页承载：多窗口 / 单窗口 / 小窗 / 悬浮窗
-│  │  │  ├─ window-state.ts       # 位置、尺寸、最大化记忆（正常 / 小窗两份）
+│  │  │  ├─ browser-host.ts       # 内置浏览器：多窗口 / 单窗口嵌入、内容视图、加载图
+│  │  │  ├─ window-state.ts       # 位置、尺寸、最大化记忆（正常 / 小窗 / 浏览器）
 │  │  │  └─ traffic-light.ts      # macOS 交通灯位置常量与切换
 │  │  ├─ nav-guard.ts             # will-navigate、window.open、外链
 │  │  ├─ ipc-router.ts            # 通道注册与调用方校验
@@ -216,7 +216,8 @@ youtube-desktop/
 │  ├─ preload/                    # 只放 IPC jsb，不含页面逻辑
 │  │  ├─ jsb.ts                   # send / invoke / on / log / insertCSS / executeInMainWorld
 │  │  ├─ main.ts                  # 主窗口入口：创建 jsb → startMainPage()
-│  │  └─ player.ts                # 播放页入口：创建 jsb → startPlayerPage()
+│  │  ├─ player.ts                # 播放页入口：创建 jsb → startPlayerPage()
+│  │  └─ browser.ts               # 内置浏览器壳页入口：创建 jsb → startBrowserPage()
 │  ├─ render/                     # 页面代码，打包进 preload（main.cjs / player.cjs）
 │  │  ├─ main/                    # 主窗口页面
 │  │  │  ├─ index.ts              # startMainPage：注入流程
@@ -232,6 +233,7 @@ youtube-desktop/
 │  │  │  ├─ nav-split.ts          # 播放页内站内跳转分流
 │  │  │  ├─ title.ts              # 标题同步
 │  │  │  └─ to-top.ts             # 右下角"回到顶部"
+│  │  ├─ browser/                 # 内置浏览器壳页：48px header
 │  │  ├─ settings/                # Vue 3 设置 modal
 │  │  └─ shared/
 │  │     ├─ jsb.ts                # jsb 类型与渲染进程访问入口
@@ -1276,7 +1278,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 `coverMain(covered)`：
 
 - 向主页面发送 `main:covered`，主页面给 `<html>` 加 / 去掉 `ytdc-main-covered`，期间所有元素 `-webkit-app-region: no-drag`；
-- `covered` 为 true 时调用主页面 `setBackgroundThrottling(false)`，回到主界面后再恢复（9.7 第 1、2 条）。
+- 覆盖期间关闭主页面后台节流并保持渲染；恢复时不再重新打开节流（恢复节流会丢弃被盖住期间停止出帧的最后一帧）。同时做一次窗口级重绘兜底：在 macOS 上移除 `WebContentsView` 后合成器可能保留旧 surface 导致黑屏，用 1px 的尺寸变化强制重新分配（最大化 / 全屏时用一次同尺寸 resize），并派发页面 resize、调用 `invalidate()`（9.7 第 1、2 条）。
 
 ### 9.4 回到主界面与悬浮窗
 
@@ -1370,6 +1372,13 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `player:state` | 主进程 → 页面 | `{ embedded, pinned, mini, float, startPaused }` | - | 变化时推送 |
 | `player:main-state` | 主进程 → 页面 | `{ opened }` | - | 主界面右下角悬浮按钮的状态 |
 | `player:hover` | 主进程 → 页面 | `{ inWindow, inBar }` | - | 小窗期间的鼠标位置 |
+| `browser:go-main` | 页面 → 主进程 | - | browser | 打开主页面：多窗口切到主窗口，单窗口关闭浏览器页 |
+| `browser:back` / `browser:forward` / `browser:reload` | 页面 → 主进程 | - | browser | 内置浏览器 header，作用于内容视图 |
+| `browser:close` | 页面 → 主进程 | - | browser | 单窗口模式关闭浏览器页；多窗口模式隐藏窗口 |
+| `browser:open-external` | 页面 → 主进程 | - | browser | 用默认浏览器打开内容页当前地址 |
+| `browser:open-settings` | 页面 → 主进程 | - | browser | 切到主窗口打开设置；单窗口模式先关闭浏览器页 |
+| `browser:state` | 主进程 → 页面 | `{ embedded, canGoBack, canGoForward, loading, title, url }` | - | 内置浏览器 header 状态（17.8） |
+| `browser:theme` | 主进程 → 页面 | `'dark' \| 'light'` | - | 内置浏览器 header 主题 |
 | `settings:get` | 页面 → 主进程 | - | main | 返回完整设置 |
 | `settings:set` | 页面 → 主进程 | `Partial<Settings>` | main | 按 schema 校验，未知字段丢弃；不能修改 `windowMode` |
 | `settings:changed` | 主进程 → 页面 | `Settings` | - | 广播给主页面 |
@@ -1631,6 +1640,7 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 9. 右下角悬浮按钮：页面下滑超过 100px 出现"回到顶部"，点击回到顶部后隐藏；打开视频后出现播放中的动态图标按钮，点击能回到播放页，关闭播放页后按钮消失；"打开播放页"固定在"回到顶部"上方、回到顶部隐藏时不下移；单窗口悬浮窗默认在按钮左侧、不遮挡按钮；浅色 / 深色主题颜色正确。
 10. 窗口切换快捷键：主界面按 B 或 Ctrl+Tab 切到播放页（单窗口为恢复悬浮窗）；播放页按 B 或 Ctrl+Tab 回到主界面；在主界面搜索框、设置 modal 输入框里输入 B 不触发切换；设置 modal 中焦点在按钮、单选项等非输入位置时按 B 能切换窗口；输入框里按 Ctrl+Tab 仍切换。
 11. 窗口缩放：外观设置里选择各档位后，主窗口和播放页的文字、界面立即变化并持久化；Ctrl（macOS 为 ⌘）+ `=` / `-` / `0` 放大、缩小、恢复 100%，窗口下方居中显示提示；到达 200% / 50% 只提示不再变化；macOS 交通灯在放大、缩小时仍在 header 内、不压住页面按钮；Windows 三键跟随页面缩放。
+12. 内置浏览器：主界面 / 播放页点击站外链接或 `window.open` 打开内置浏览器；登录窗口里的帮助 / 隐私政策链接、设置里的站外链接也走内置浏览器；多窗口模式为独立窗口，单窗口模式嵌在主窗口内（左侧显示关闭按钮）；内容页的所有链接（含 `target=_blank`）都在同一视图打开；打开时显示加载图，页面开始渲染后消失；header 的打开主页面、后退 / 前进 / 刷新、默认浏览器打开、设置和 Windows 三键可用；缩放跟随设置；与主窗口共享 YouTube 登录态。
 
 **播放页**
 
@@ -1831,6 +1841,22 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 - 窗口最小尺寸按比例换算（`scaleMinSize`）：页面 CSS 视口不小于 1000×640（主窗口）、640×400（播放窗口）；换算后的值按所在屏幕工作区收窄，避免大比例下窗口放不进屏幕。
 - macOS 交通灯按 DIP 定位、页面 header 按 CSS 缩放：交通灯位置以按钮组中心为基准换算（`scaleTrafficLight`），放大时随预留区域右移、保持垂直居中，缩小时水平位置不变；页面 header / 抽屉 / 小窗悬浮条按 DIP 下限预留空间（`--ytdc-zoom`，`max(基础值, 基础值 / 缩放系数)`），50% 时交通灯也不会压住页面按钮。Windows 三键在页面 DOM 里，跟随页面缩放，不需要额外处理。
 - 页面首帧的 `--ytdc-zoom` 由 preload 通过同步 IPC `app:zoom` 读取（完整导航后仍是最新比例），之后跟随 `zoom:changed` 推送更新。
+
+### 17.8 内置浏览器窗口（2026-12-05）
+
+非 YouTube 页面（http/https 站外链接）改为在内置浏览器中打开，不再直接交给系统浏览器。实现参考 bilibili-electron 的 universal 窗口，但按用户要求**不做多 partition / 安全域隔离**：内容视图和主界面共用 `persist:youtube` 分区，直接共享 YouTube 登录态。
+
+- 入口：主窗口、播放页的站外链接（`will-navigate`、`window.open`）统一走 `BrowserManager.open`；启动参数里的站外 http(s) 地址、登录窗口里的帮助 / 隐私政策链接、设置里的站外链接也在内置浏览器打开。Google 登录流程（accounts.google.*、consent.*、回到 YouTube）仍留在独立登录窗口，mailto 等仍交给系统浏览器。
+- 跳转识别：YouTube 的 `/redirect?q=` 中转（`externalRedirectTarget`）、服务器 302（`will-redirect`）、`target=_blank` / `window.open` 都在 `nav-guard` 里分流到内置浏览器，不让主窗口 / 播放页加载中转页或跟随重定向离开 YouTube；`did-navigate` 另有兜底，页面落到站外时交给浏览器并退回。
+- 单实例：`BrowserManager` 只维护一个 `BrowserHost`；重复打开时复用窗口/视图并加载新地址。
+- 多窗口模式：独立 `BrowserWindow`（记住位置、尺寸、最大化），窗口页面是壳页 `resources/browser.html`（`src/render/browser`），48px header；内容用 `WebContentsView` 放在 header 下方。Windows 三键在 header 右侧，macOS 交通灯为 `{ x: 12, y: 16/17 }`。
+- 单窗口模式：header 和内容都是主窗口上的 `WebContentsView`，header 左侧多一个"关闭当前页"按钮。打开时主页面进入 covered 状态；关闭后恢复遮罩、交通灯和焦点（和播放页共用 `setMainCovered`、`PlayerHost.restoreTrafficLight`）。
+- header：左侧"打开主页面"、后退 / 前进 / 刷新（单窗口模式再加关闭），中间页面标题，右侧"在默认浏览器打开"和设置。"打开主页面"在多窗口模式把主窗口显示到前面（浏览器窗口保留），单窗口模式关闭浏览器页回到主页面。设置按钮在多窗口模式切到主窗口打开设置；单窗口模式先关闭浏览器页再切到主界面（不保留浏览器页）。
+- 内容视图：不加载客户端 preload；所有 http(s) 链接（含 `target=_blank`、`window.open`）都在同一个视图打开，其它协议交给系统浏览器或拦截。**禁用 WebGL**：广告等页面会创建 WebGL 上下文，移除内容视图后残留的 GPU 合成状态会让主窗口黑屏；条款、帮助等文档页面不受影响。
+- 关闭时直接移除并销毁内容视图（释放 GPU 状态、停止播放），header 壳页和窗口保留复用，下次打开重新创建内容视图。回到主界面时做 `invalidate` 和 1px 尺寸变化，尝试让合成器重新嵌入 webContents surface。
+- 加载图：打开时显示在 header 下方，内容页 `dom-ready` 后等两帧隐藏。
+- 缩放：壳页和内容视图都由 `src/main/zoom.ts` 统一设置；内容视图的 `y = round(48 × 缩放系数)`，缩放变化时重新布局。壳页的缩放提示显示在 header 内（网页视图会盖住 header 以下区域）。
+- 窗口模式切换：浏览器页会关闭，视图不跨模式迁移。
 
 ## 附录 A：YouTube 选择器
 

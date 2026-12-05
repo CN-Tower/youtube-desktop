@@ -9,7 +9,8 @@ import { TRAFFIC_LIGHT_WIDTH } from './traffic-light'
 /** YouTube 是远程页面：隔离、沙箱、无 Node（docs 6.1） */
 export function webPreferences(role: Role): WebPreferences {
   return {
-    partition: role === 'player' ? PARTITION_PLAYER : PARTITION, // 播放页独立分区，打开前同步主分区 Cookie（8.10）
+    // 播放页独立分区，打开前同步主分区 Cookie（8.10）；内置浏览器与主界面同一分区，共享登录态（17.8）
+    partition: role === 'player' ? PARTITION_PLAYER : PARTITION,
     contextIsolation: true,
     sandbox: true,
     nodeIntegration: false,

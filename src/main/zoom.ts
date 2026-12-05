@@ -15,7 +15,15 @@ import { settings } from './settings'
 let percent: ZoomPercent = 100
 const tracked = new WeakSet<WebContents>()
 const listeners = new Set<() => void>()
+/** 提示目标：内置浏览器的网页视图没有 preload，提示改发到同一窗口的壳页面（docs 17.8） */
+const tipTargets = new WeakMap<WebContents, WebContents>()
 let started = false
+
+/** 登记某个页面的缩放提示改由另一个页面显示（target 为 null 时取消） */
+export function setZoomTipTarget(origin: WebContents, target: WebContents | null) {
+  if (target && !target.isDestroyed()) tipTargets.set(origin, target)
+  else tipTargets.delete(origin)
+}
 
 export function zoomPercent(): ZoomPercent {
   return percent
@@ -113,7 +121,8 @@ export function stepZoom(direction: ZoomDirection, origin?: WebContents) {
     else target = next
   }
   if (target !== current) settings().set({ zoom: target })
-  if (origin && !origin.isDestroyed()) push(origin, 'zoom:tip', { scale: target, limit })
+  const tip = origin ? (tipTargets.get(origin) ?? origin) : null
+  if (tip && !tip.isDestroyed()) push(tip, 'zoom:tip', { scale: target, limit })
   return target
 }
 

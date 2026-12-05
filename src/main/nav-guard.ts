@@ -1,6 +1,6 @@
 import { shell, type WebContents } from 'electron'
 import type { Role } from '../shared/ipc'
-import { classify, isShortsUrl } from '../shared/urls'
+import { classify, externalRedirectTarget, isShortsUrl } from '../shared/urls'
 import { log } from './log'
 
 export interface NavTargets {
@@ -10,6 +10,18 @@ export interface NavTargets {
   openInMain(url: string): void
   /** Google 登录页：独立登录窗口 */
   openLogin(url: string): void
+  /** 站外 http(s) 页面：内置浏览器窗口（docs 17.8） */
+  openInBrowser(url: string): void
+}
+
+/** 站外地址中交给内置浏览器还是系统浏览器：http(s) 进内置浏览器，mailto 等交给系统 */
+function isBrowserPage(raw: string) {
+  try {
+    const u = new URL(raw)
+    return u.protocol === 'https:' || u.protocol === 'http:'
+  } catch {
+    return false
+  }
 }
 
 const EXTERNAL_PROTOCOLS = new Set(['https:', 'http:', 'mailto:'])
@@ -37,6 +49,13 @@ export function openExternal(url: string) {
  */
 export function attachNavGuard(wc: WebContents, role: Role, targets: NavTargets) {
   wc.on('will-navigate', (e) => {
+    // 站内 /redirect?q= 中转的站外目标：直接交给内置浏览器，不加载中转页
+    const redirected = externalRedirectTarget(e.url)
+    if (redirected) {
+      e.preventDefault()
+      targets.openInBrowser(redirected)
+      return
+    }
     const { kind, url } = classify(e.url)
     switch (kind) {
       case 'video':
@@ -62,24 +81,36 @@ export function attachNavGuard(wc: WebContents, role: Role, targets: NavTargets)
         return
       case 'external':
         e.preventDefault()
-        openExternal(url)
+        if (isBrowserPage(url)) targets.openInBrowser(url)
+        else openExternal(url)
         return
       default:
         e.preventDefault()
     }
   })
 
-  // 未登录时访问订阅等页面，YouTube 会服务器重定向到登录页
+  // 服务器重定向：登录页去登录窗口；站外页面交给内置浏览器（否则主窗口 / 播放页会跟着重定向离开 YouTube）
   wc.on('will-redirect', (e) => {
     if (!e.isMainFrame) return
     const c = classify(e.url)
     if (c.kind === 'login') {
       e.preventDefault()
       targets.openLogin(c.url)
+      return
+    }
+    if (c.kind === 'external') {
+      e.preventDefault()
+      if (isBrowserPage(c.url)) targets.openInBrowser(c.url)
+      else openExternal(c.url)
     }
   })
 
   wc.setWindowOpenHandler(({ url: raw }) => {
+    const redirected = externalRedirectTarget(raw)
+    if (redirected) {
+      targets.openInBrowser(redirected)
+      return { action: 'deny' }
+    }
     const { kind, url } = classify(raw)
     if (kind === 'video') {
       if (isShortsUrl(url)) {
@@ -93,7 +124,10 @@ export function attachNavGuard(wc: WebContents, role: Role, targets: NavTargets)
         // 主窗口：在主窗口内打开（相当于普通点击）
         void wc.loadURL(url)
       } else targets.openInMain(url)
-    } else if (kind === 'external') openExternal(url)
+    } else if (kind === 'external') {
+      if (isBrowserPage(url)) targets.openInBrowser(url)
+      else openExternal(url)
+    }
     return { action: 'deny' }
   })
 }

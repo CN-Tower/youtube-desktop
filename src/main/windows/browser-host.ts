@@ -1,0 +1,654 @@
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { BrowserWindow, WebContentsView, shell, type WebContents, type WebPreferences } from 'electron'
+import type { BrowserState } from '../../shared/ipc'
+import type { WindowMode } from '../../shared/settings'
+import { appState } from '../app-state'
+import { IS_MAC, UI_MAC, presentWindow } from '../env'
+import { allowLocalPage, push, pushWindowState, registerContents } from '../ipc-router'
+import { log } from '../log'
+import { openExternal } from '../nav-guard'
+import { PARTITION } from '../session'
+import { resolveMainTheme, themeBackground } from '../theme'
+import { scaleMinSize, scaleTrafficLight, setZoomTipTarget, zoomFactor } from '../zoom'
+import { LoadingView } from './loading-view'
+import { getMainWindow, setMainCovered, showMainWindow } from './main-window'
+import {
+  BROWSER_TRAFFIC_LIGHT,
+  initTrafficLight,
+  reapplyTrafficLight,
+  setTrafficLight,
+  setTrafficLightVisible,
+} from './traffic-light'
+import { BROWSER_WINDOW, browserWindowState } from './window-state'
+import { webPreferences } from './web-preferences'
+
+const SHELL_FILE = join(import.meta.dirname, '../../resources/browser.html')
+const SHELL_URL = pathToFileURL(SHELL_FILE).href
+allowLocalPage(SHELL_URL)
+
+/** 内置浏览器 header 高度（CSS px），内容视图从它下面开始（docs 17.8） */
+const HEADER_HEIGHT = 48
+
+/**
+ * 内容视图和主界面共用分区，共享 YouTube 登录态；网页本身不注入客户端 preload。
+ * 按用户要求不做 bilibili-electron 的多 partition / 安全域隔离。
+ */
+function contentPreferences(): WebPreferences {
+  return {
+    partition: PARTITION,
+    contextIsolation: true,
+    sandbox: true,
+    nodeIntegration: false,
+    webSecurity: true,
+    spellcheck: false,
+    backgroundThrottling: false,
+    // 广告等页面会创建 WebGL 上下文；移除内容视图后残留的 GPU 合成状态会让主窗口黑屏。
+    // 内置浏览器主要打开条款、帮助等文档类页面，禁用 WebGL；视频解码等不受影响（docs 17.8）。
+    webgl: false,
+  }
+}
+
+function isHttpUrl(raw: string) {
+  try {
+    const u = new URL(raw)
+    return u.protocol === 'https:' || u.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
+export interface BrowserCallbacks {
+  /** 单窗口模式：浏览器页关闭后恢复主窗口的遮罩、交通灯和焦点 */
+  restoreMain(): void
+  /** 设置按钮：切到主界面并打开设置 modal */
+  openSettings(): void
+  /** header 的 Windows ✕：关闭浏览器页后按"关闭主窗口时"处理主窗口 */
+  closeMainWindow(): void
+}
+
+/**
+ * 内置浏览器（docs 17.8）：非 YouTube 页面在这里打开。
+ * - 多窗口模式：独立 BrowserWindow，窗口页面是 header，内容用 WebContentsView 放在 header 下方；
+ * - 单窗口模式：header 和内容都是主窗口上的 WebContentsView，关闭按钮显示在 header 左侧；
+ * - 单实例复用；打开时显示加载图，内容页首次渲染后隐藏；跟随窗口缩放。
+ */
+export class BrowserHost {
+  private win: BrowserWindow | null = null
+  /** 单窗口模式下的 header 视图（多窗口模式用窗口自己的页面） */
+  private shell: WebContentsView | null = null
+  private content: WebContentsView | null = null
+  private loading = new LoadingView(resolveMainTheme)
+  private opened = false
+  private shown = false
+  private title = ''
+  private url = ''
+  private loadingToken = 0
+  private detachMain: (() => void) | null = null
+
+  constructor(
+    readonly mode: WindowMode,
+    private readonly cb: BrowserCallbacks,
+  ) {
+    if (mode === 'single') this.watchMainWindow()
+  }
+
+  isOpen() {
+    return this.opened
+  }
+
+  /** 浏览器页当前是否盖在主窗口上（单窗口模式）；主窗口的焦点钩子用它判断要不要抢焦点 */
+  isShownInMain() {
+    return this.mode === 'single' && this.opened && this.shown
+  }
+
+  contents(): WebContents | null {
+    const wc = this.content?.webContents
+    return wc && !wc.isDestroyed() ? wc : null
+  }
+
+  private shellContents(): WebContents | null {
+    const wc = this.mode === 'multi' ? this.win?.webContents : this.shell?.webContents
+    return wc && !wc.isDestroyed() ? wc : null
+  }
+
+  private hostWindow(): BrowserWindow | null {
+    if (this.mode === 'multi') return this.win && !this.win.isDestroyed() ? this.win : null
+    return getMainWindow()
+  }
+
+  private watchMainWindow() {
+    const main = getMainWindow()
+    if (!main) return
+    const relayout = () => this.layout()
+    const events = ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore'] as const
+    for (const evt of events) main.on(evt as 'resize', relayout)
+    this.detachMain = () => {
+      if (main.isDestroyed()) return
+      for (const evt of events) main.off(evt as 'resize', relayout)
+    }
+  }
+
+  async open(raw: string, reason: string) {
+    if (!isHttpUrl(raw)) {
+      log.warn(`[browser] rejected non-http url (${reason})`)
+      return
+    }
+    if (this.mode === 'multi') this.openMulti(raw, reason)
+    else this.openSingle(raw, reason)
+  }
+
+  // ---- 多窗口：独立浏览器窗口 ----
+
+  private openMulti(url: string, reason: string) {
+    const win = this.ensureWindow()
+    const view = this.ensureContent()
+    this.opened = true
+    this.url = url
+    this.title = ''
+    this.attach(win, view)
+    this.beginLoading()
+    this.layout()
+    void view.webContents.loadURL(url)
+    presentWindow(win)
+    view.webContents.focus()
+    this.pushState()
+    log.info(`[browser] open (multi, ${reason})`)
+  }
+
+  private ensureWindow(): BrowserWindow {
+    const existing = this.win && !this.win.isDestroyed() ? this.win : null
+    if (existing) return existing
+    const bounds = browserWindowState.bounds()
+    const [minWidth, minHeight] = scaleMinSize(BROWSER_WINDOW.minWidth, BROWSER_WINDOW.minHeight, bounds)
+    const win = new BrowserWindow({
+      ...bounds,
+      width: Math.max(bounds.width, minWidth),
+      height: Math.max(bounds.height, minHeight),
+      minWidth,
+      minHeight,
+      show: false,
+      titleBarStyle: 'hidden',
+      ...(IS_MAC ? { trafficLightPosition: scaleTrafficLight(BROWSER_TRAFFIC_LIGHT) } : {}),
+      backgroundColor: themeBackground(resolveMainTheme()),
+      webPreferences: webPreferences('browser'),
+    })
+    this.win = win
+    initTrafficLight(win, BROWSER_TRAFFIC_LIGHT)
+    if (!UI_MAC) setTrafficLightVisible(win, false)
+    if (browserWindowState.isMaximized()) win.maximize()
+    browserWindowState.manage(win)
+    registerContents(win.webContents, 'browser', () => this.hostWindow())
+    this.setupShell(win.webContents)
+    void win.loadFile(SHELL_FILE).catch(() => {})
+
+    for (const evt of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'focus', 'blur'] as const) {
+      win.on(evt as 'focus', () => pushWindowState(win))
+    }
+    for (const evt of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore'] as const) {
+      win.on(evt as 'resize', () => this.layout())
+    }
+    win.on('close', (e) => {
+      if (appState.quitting) return
+      e.preventDefault()
+      void this.closePage()
+    })
+    win.on('closed', () => this.onWindowClosed())
+    return win
+  }
+
+  private closeMulti() {
+    this.endLoading()
+    // 直接销毁内容视图：广告等使用 WebGL 的页面留在后台可能让 GPU 合成器状态异常，
+    // 主窗口移除视图后黑屏（docs 17.8）。下次打开重新创建，壳页面和窗口保留复用。
+    this.disposeContent()
+    const win = this.win
+    if (win && !win.isDestroyed()) win.hide()
+    this.reset()
+    log.info('[browser] closed (multi)')
+  }
+
+  // ---- 单窗口：主窗口上的两个视图 ----
+
+  private openSingle(url: string, reason: string) {
+    const main = getMainWindow()
+    if (!main) return
+    const shellView = this.ensureShell()
+    const view = this.ensureContent()
+    this.opened = true
+    this.shown = true
+    this.url = url
+    this.title = ''
+    this.attach(main, shellView)
+    this.attach(main, view)
+    setMainCovered(true)
+    setTrafficLight(main, BROWSER_TRAFFIC_LIGHT)
+    showMainWindow()
+    this.beginLoading()
+    this.layout()
+    void view.webContents.loadURL(url)
+    view.webContents.focus()
+    this.pushState()
+    log.info(`[browser] open (single, ${reason})`)
+  }
+
+  private ensureShell(): WebContentsView {
+    if (this.shell && !this.shell.webContents.isDestroyed()) return this.shell
+    const view = new WebContentsView({ webPreferences: webPreferences('browser') })
+    view.setBackgroundColor(themeBackground(resolveMainTheme()))
+    this.shell = view
+    registerContents(view.webContents, 'browser', () => getMainWindow())
+    this.setupShell(view.webContents)
+    void view.webContents.loadFile(SHELL_FILE).catch(() => {})
+    const content = this.contents()
+    if (content) setZoomTipTarget(content, view.webContents)
+    return view
+  }
+
+  private closeSingle() {
+    const main = getMainWindow()
+    this.endLoading()
+    if (main && this.shell) {
+      try {
+        main.contentView.removeChildView(this.shell)
+      } catch {
+        // 窗口销毁中
+      }
+    }
+    // 内容视图（可能用了 WebGL）直接销毁，避免残留的 GPU 合成状态让主窗口黑屏；
+    // header 壳页面保留，下次打开复用。
+    this.disposeContent()
+    this.reset()
+    this.cb.restoreMain()
+    log.info('[browser] closed (single)')
+  }
+
+  /** 从宿主窗口移除并销毁内容视图（下次打开重新创建） */
+  private disposeContent() {
+    const view = this.content
+    if (!view) return
+    const win = this.mode === 'multi' ? this.win : getMainWindow()
+    if (win && !win.isDestroyed()) {
+      try {
+        win.contentView.removeChildView(view)
+      } catch {
+        // 未挂载
+      }
+    }
+    if (!view.webContents.isDestroyed()) view.webContents.close()
+    this.content = null
+  }
+
+  // ---- 视图与事件 ----
+
+  private ensureContent(): WebContentsView {
+    if (this.content && !this.content.webContents.isDestroyed()) return this.content
+    const view = new WebContentsView({ webPreferences: contentPreferences() })
+    view.setBackgroundColor('#ffffff')
+    this.content = view
+    this.setupContent(view.webContents)
+    const shellWc = this.shellContents()
+    if (shellWc) setZoomTipTarget(view.webContents, shellWc)
+    return view
+  }
+
+  private attach(win: BrowserWindow, view: WebContentsView) {
+    try {
+      win.contentView.removeChildView(view)
+    } catch {
+      // 尚未挂载
+    }
+    win.contentView.addChildView(view)
+  }
+
+  private setupShell(wc: WebContents) {
+    wc.on('dom-ready', () => {
+      this.pushState()
+      this.pushTheme()
+      const win = this.hostWindow()
+      if (win) pushWindowState(win)
+    })
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }))
+  }
+
+  private setupContent(wc: WebContents) {
+    wc.on('did-start-loading', () => this.pushState())
+    wc.on('did-stop-loading', () => this.pushState())
+    wc.on('did-start-navigation', (details) => {
+      if (!details.isMainFrame || details.isSameDocument || details.url === 'about:blank') return
+      this.url = details.url
+    })
+    wc.on('did-navigate', (_e, url) => {
+      if (url === 'about:blank') return
+      this.url = url
+      this.pushState()
+    })
+    wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
+      if (!isMainFrame) return
+      this.url = url
+      this.pushState()
+    })
+    wc.on('page-title-updated', (_e, title) => {
+      this.title = title
+      this.applyWindowTitle()
+      this.pushState()
+    })
+    wc.on('dom-ready', () => {
+      // 关闭时加载的 about:blank 不能把下一次打开的加载图提前隐藏掉
+      if (wc.getURL() === 'about:blank') return
+      this.title = wc.getTitle()
+      this.applyWindowTitle()
+      this.endLoadingSoon()
+      this.pushState()
+    })
+    wc.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
+      if (!isMainFrame || code === -3) return
+      this.endLoading()
+      this.pushState()
+    })
+    // 所有 http(s) 链接都在这个视图里打开；其它协议交给系统或拦截
+    wc.on('will-navigate', (e) => {
+      if (isHttpUrl(e.url)) return
+      e.preventDefault()
+      if (e.url.startsWith('mailto:')) openExternal(e.url)
+    })
+    wc.setWindowOpenHandler(({ url }) => {
+      if (isHttpUrl(url)) void wc.loadURL(url)
+      else if (url.startsWith('mailto:')) openExternal(url)
+      return { action: 'deny' }
+    })
+  }
+
+  // ---- 布局 ----
+
+  private contentBounds() {
+    const win = this.hostWindow()
+    if (!win) return { x: 0, y: 0, width: 0, height: 0 }
+    const { width, height } = win.getContentBounds()
+    const y = Math.round(HEADER_HEIGHT * zoomFactor())
+    return { x: 0, y, width, height: Math.max(0, height - y) }
+  }
+
+  private layout() {
+    const win = this.hostWindow()
+    if (!win) return
+    const { width, height } = win.getContentBounds()
+    if (this.mode === 'single' && this.shell) this.shell.setBounds({ x: 0, y: 0, width, height })
+    const bounds = this.contentBounds()
+    this.content?.setBounds(bounds)
+    this.loading.setBounds(bounds)
+  }
+
+  // ---- 加载图 ----
+
+  private beginLoading() {
+    this.loadingToken++
+    const win = this.hostWindow()
+    if (!win || !this.opened) return
+    this.loading.show(win, this.contentBounds())
+    this.loading.raise()
+  }
+
+  private endLoading() {
+    this.loadingToken++
+    this.loading.hide()
+  }
+
+  /** 内容页 dom-ready 后等两帧（首帧渲染）再移除；期间又打开了新页面则作废 */
+  private endLoadingSoon() {
+    const token = this.loadingToken
+    const wc = this.contents()
+    const finish = () => {
+      if (token === this.loadingToken) this.loading.hide()
+    }
+    const timer = setTimeout(finish, 1000)
+    if (!wc) {
+      clearTimeout(timer)
+      finish()
+      return
+    }
+    void wc
+      .executeJavaScript('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))', true)
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(timer)
+        finish()
+      })
+  }
+
+  // ---- 状态 ----
+
+  private pushState() {
+    const shellWc = this.shellContents()
+    if (!shellWc) return
+    const wc = this.contents()
+    const state: BrowserState = {
+      embedded: this.mode === 'single',
+      canGoBack: !!wc && wc.navigationHistory.canGoBack(),
+      canGoForward: !!wc && wc.navigationHistory.canGoForward(),
+      loading: !!wc && wc.isLoading(),
+      title: this.title,
+      url: this.url,
+    }
+    push(shellWc, 'browser:state', state)
+  }
+
+  private pushTheme() {
+    const shellWc = this.shellContents()
+    if (shellWc) push(shellWc, 'browser:theme', resolveMainTheme())
+  }
+
+  private applyWindowTitle() {
+    if (this.win && !this.win.isDestroyed()) this.win.setTitle(this.title || 'Tube Desktop')
+  }
+
+  private reset() {
+    this.opened = false
+    this.shown = false
+    this.title = ''
+    this.url = ''
+    this.pushState()
+  }
+
+  // ---- 对外操作 ----
+
+  closePage() {
+    if (!this.opened) {
+      if (this.mode === 'multi') this.win?.hide()
+      return
+    }
+    if (this.mode === 'multi') this.closeMulti()
+    else this.closeSingle()
+  }
+
+  /**
+   * header 的"打开主页面"：多窗口模式把主窗口显示到前面（浏览器窗口保留）；
+   * 单窗口模式浏览器页盖住主窗口，关闭浏览器页回到主页面。
+   */
+  goMain() {
+    if (this.mode === 'multi') {
+      showMainWindow()
+      return
+    }
+    void this.closePage()
+  }
+
+  back() {
+    const wc = this.contents()
+    if (wc?.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+  }
+
+  forward() {
+    const wc = this.contents()
+    if (wc?.navigationHistory.canGoForward()) wc.navigationHistory.goForward()
+  }
+
+  reload() {
+    this.contents()?.reload()
+  }
+
+  /** 在默认浏览器中打开当前页面 */
+  openInDefaultBrowser() {
+    const url = this.contents()?.getURL() ?? ''
+    if (isHttpUrl(url)) void shell.openExternal(url)
+  }
+
+  /** header 的设置按钮：单窗口模式先关闭浏览器页，再切到主界面打开设置 */
+  openSettings() {
+    if (this.mode === 'single') {
+      void this.closePage()
+      // 兜底：即使 opened 状态不同步，也确保两个视图从主窗口移除，避免设置弹窗被浏览器页盖住
+      const main = getMainWindow()
+      if (main) {
+        if (this.shell) {
+          try {
+            main.contentView.removeChildView(this.shell)
+          } catch {
+            // 未挂载
+          }
+        }
+        if (this.content) {
+          try {
+            main.contentView.removeChildView(this.content)
+          } catch {
+            // 未挂载
+          }
+        }
+      }
+      this.endLoading()
+      const wc = this.contents()
+      if (wc) void wc.loadURL('about:blank')
+    }
+    this.cb.openSettings()
+  }
+
+  focus() {
+    const wc = this.contents() ?? this.shellContents()
+    wc?.focus()
+  }
+
+  /** header 的 Windows ✕（多窗口关窗口，单窗口关闭浏览器页后按"关闭主窗口时"处理） */
+  handleWindowClose() {
+    if (this.mode === 'multi') {
+      this.win?.close()
+      return
+    }
+    void this.closePage()
+    this.cb.closeMainWindow()
+  }
+
+  /** 主窗口 close：单窗口模式下先关闭浏览器页（和播放页的关闭方式一致） */
+  onMainWindowClose() {
+    if (this.mode === 'single' && this.opened) void this.closePage()
+  }
+
+  /** 主窗口获得焦点：浏览器页盖在主窗口上时把焦点还给网页 */
+  onMainFocus() {
+    if (this.isShownInMain()) this.focus()
+  }
+
+  setTheme(theme: 'dark' | 'light') {
+    if (this.win && !this.win.isDestroyed()) this.win.setBackgroundColor(themeBackground(theme))
+    this.loading.setTheme()
+    this.pushTheme()
+  }
+
+  onZoomChanged() {
+    const win = this.hostWindow()
+    if (!win) return
+    reapplyTrafficLight(win)
+    if (this.mode === 'multi') {
+      const [minWidth, minHeight] = scaleMinSize(BROWSER_WINDOW.minWidth, BROWSER_WINDOW.minHeight, win.getBounds())
+      win.setMinimumSize(minWidth, minHeight)
+      if (!win.isMaximized() && !win.isFullScreen()) {
+        const [width, height] = win.getSize()
+        if (width < minWidth || height < minHeight) {
+          win.setSize(Math.max(width, minWidth), Math.max(height, minHeight))
+        }
+      }
+    } else if (this.shown) {
+      setTrafficLight(win, BROWSER_TRAFFIC_LIGHT)
+    }
+    this.layout()
+  }
+
+  destroy() {
+    this.endLoading()
+    this.loading.destroy()
+    if (this.mode === 'multi') {
+      const win = this.win
+      const wasOpen = this.opened
+      this.win = null
+      this.closeViews()
+      browserWindowState.unmanage()
+      if (win && !win.isDestroyed()) win.destroy()
+      this.reset()
+      if (wasOpen) log.info('[browser] destroyed (multi)')
+      return
+    }
+    const main = getMainWindow()
+    if (main) {
+      if (this.shell) {
+        try {
+          main.contentView.removeChildView(this.shell)
+        } catch {
+          // ignore
+        }
+      }
+      if (this.content) {
+        try {
+          main.contentView.removeChildView(this.content)
+        } catch {
+          // ignore
+        }
+      }
+    }
+    const wasShown = this.isShownInMain()
+    this.closeViews()
+    this.detachMain?.()
+    this.detachMain = null
+    this.reset()
+    if (wasShown) this.cb.restoreMain()
+  }
+
+  private closeViews() {
+    const content = this.content?.webContents
+    if (content && !content.isDestroyed()) content.close()
+    const shellWc = this.mode === 'single' ? this.shell?.webContents : null
+    if (shellWc && !shellWc.isDestroyed()) shellWc.close()
+    this.content = null
+    this.shell = null
+  }
+
+  private onWindowClosed() {
+    this.endLoading()
+    this.loading.destroy()
+    this.closeViews()
+    this.win = null
+    this.reset()
+  }
+}
+
+/** 单实例的内置浏览器：窗口模式切换时按新模式重建（打开的页面会关闭） */
+export class BrowserManager {
+  private host: BrowserHost
+
+  constructor(mode: WindowMode, private readonly cb: BrowserCallbacks) {
+    this.host = new BrowserHost(mode, cb)
+  }
+
+  get current() {
+    return this.host
+  }
+
+  open(url: string, reason: string) {
+    void this.host.open(url, reason)
+  }
+
+  switchMode(mode: WindowMode) {
+    if (mode === this.host.mode) return
+    if (this.host.isOpen()) log.info('[browser] closed on window mode switch')
+    this.host.destroy()
+    this.host = new BrowserHost(mode, this.cb)
+  }
+}

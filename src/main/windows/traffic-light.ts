@@ -21,6 +21,8 @@ export const TRAFFIC_LIGHT_WIDTH = LARGE_BUTTONS ? 60 : 52
 export const MAIN_TRAFFIC_LIGHT: Point = { x: 16, y: 28 }
 /** 播放页：48px header（docs 8.1）。圆心落在 24pt。 */
 export const PLAYER_TRAFFIC_LIGHT: Point = { x: 12, y: LARGE_BUTTONS ? 17 : 16 }
+/** 内置浏览器：同样是 48px header（docs 17.8）。 */
+export const BROWSER_TRAFFIC_LIGHT: Point = { x: 12, y: LARGE_BUTTONS ? 17 : 16 }
 
 /** 每个窗口当前应有的交通灯位置 */
 const positions = new WeakMap<BrowserWindow, Point>()

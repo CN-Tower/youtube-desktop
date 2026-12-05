@@ -116,6 +116,27 @@ export function classify(raw: string): ClassifiedUrl {
   return { kind: 'site', url: `${YOUTUBE_ORIGIN}${path}${u.search}${u.hash}` }
 }
 
+/**
+ * YouTube 的站内跳转端点 `/redirect?q=…` 里的站外目标。
+ * 主窗口 / 播放页的页面内链接（如左侧导航底部的条款、隐私政策）会先跳到这里再 302 到目标站，
+ * 这些目标应交给内置浏览器，而不是让 YouTube 页面跟随重定向离开（docs 17.8）。
+ */
+export function externalRedirectTarget(raw: string): string | null {
+  try {
+    const u = new URL(raw)
+    if (!YT_HOSTS.has(u.hostname.toLowerCase()) || u.pathname !== '/redirect') return null
+    const q = u.searchParams.get('q')
+    if (!q) return null
+    const target = new URL(q)
+    if (target.protocol !== 'https:' && target.protocol !== 'http:') return null
+    // 指向 YouTube 自己的中转交给 YouTube 处理
+    if (YT_HOSTS.has(target.hostname.toLowerCase())) return null
+    return target.toString()
+  } catch {
+    return null
+  }
+}
+
 /** 给视频地址设置起播时间（窗口模式切换时恢复进度，9.1 第 6 步） */
 export function withStartTime(url: string, seconds: number): string {
   try {
