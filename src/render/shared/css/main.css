@@ -44,15 +44,19 @@ html.ytdc-mac tp-yt-app-drawer#guide #header {
   padding-left: calc(16px + var(--ytdc-tl-space)) !important;
 }
 
-/* 浮层抽屉宽 240px，右移后放不下菜单按钮 + logo，加宽抽屉 */
-html.ytdc-mac tp-yt-app-drawer#guide {
+/*
+ * 浮层抽屉宽 240px，右移后放不下菜单按钮 + logo，加宽抽屉。
+ * 只加宽浮层抽屉：宽窗口下的常驻侧栏（带 persistent 属性）不显示自己的 header，
+ * 页面内容按 240px 留出左侧空间，侧栏背景透明，加宽后右侧会和页面内容重叠、内容透出来。
+ */
+html.ytdc-mac tp-yt-app-drawer#guide:not([persistent]) {
   --app-drawer-width: calc(240px + var(--ytdc-tl-space)) !important;
 }
-html.ytdc-mac tp-yt-app-drawer#guide #contentContainer {
+html.ytdc-mac tp-yt-app-drawer#guide:not([persistent]) #contentContainer {
   width: calc(240px + var(--ytdc-tl-space)) !important;
 }
 /* 抽屉里的菜单列表固定 240px，加宽后跟着铺满，分隔线不会只画一半 */
-html.ytdc-mac tp-yt-app-drawer#guide ytd-guide-renderer#guide-renderer {
+html.ytdc-mac tp-yt-app-drawer#guide:not([persistent]) ytd-guide-renderer#guide-renderer {
   width: 100% !important;
 }
 

@@ -27,6 +27,13 @@ const LOGIN_HOST_RE = /^(accounts\.google\.[a-z.]+|accounts\.youtube\.com|consen
 const VIDEO_ID_RE = /^[\w-]{6,20}$/
 /** 视频页需要保留的查询参数 */
 const KEEP_PARAMS = ['list', 'index', 't', 'start', 'pp']
+/**
+ * 站内只做客户端跳转（meta refresh + `location.href`）到站外的页面（按路径第一段），按站外地址处理。
+ * 例：左侧导航底部的"广告"（`/ads/`）返回 200 的空白页，再由脚本跳到 business.google.com。
+ * 服务器端没有重定向，`will-redirect` 拦不到；如果按站内页面放行，主窗口会先提交这个空白文档，
+ * 之后的站外跳转虽然被拦下交给内置浏览器，主窗口却停在空白页上（关闭浏览器页后看到黑屏，docs 17.8）。
+ */
+const EXTERNAL_STUB_SEGMENTS = new Set(['ads'])
 
 /** Shorts 播放地址（/shorts/<id>）。Shorts 默认留在主窗口，不自动交给播放页（7.14）。 */
 export function isShortsUrl(raw: string): boolean {
@@ -99,6 +106,9 @@ export function classify(raw: string): ClassifiedUrl {
   // 统一到 https://www.youtube.com
   const path = u.pathname
   const seg = path.split('/').filter(Boolean)
+
+  // 保留原地址：由内置浏览器加载中转页，跟随它按语言跳到对应的站外页面
+  if (seg[0] && EXTERNAL_STUB_SEGMENTS.has(seg[0].toLowerCase())) return { kind: 'external', url: u.href }
 
   if (path === '/watch') {
     const id = u.searchParams.get('v')
