@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:" />
-    <title>无法连接到 YouTube</title>
+    <title>Tube Desktop</title>
     <style>
       /* 颜色跟随 html[dark]：preload 按记住的主题（electron-store）在首帧之前设置，
          不再使用 prefers-color-scheme，避免应用主题与系统主题不一致时页面和窗口底色不同 */
@@ -110,28 +110,17 @@
   </head>
   <body>
     <!-- 顶部 56px 的 header（拖拽区域、四个按钮、Windows 三键）由主窗口 preload 挂上。启动页（state=loading）只有 header -->
+    <!-- 文案由 src/render/main/offline.ts 按客户端语言填写，填好后再去掉 hidden -->
     <main id="ytdc-card" hidden>
       <div class="card">
-        <h1>无法连接到 YouTube</h1>
-        <p id="ytdc-reason">网络连接失败。</p>
-        <p id="ytdc-hint-system" hidden>
-          当前代理设置为<strong>跟随系统</strong>，但系统代理没有开启或无法使用。YouTube 在部分地区不能直连，可以在
-          <strong>客户端设置 → 网络</strong> 里改为<strong>自定义</strong>，填写本机代理地址，例如
-          <code>http://127.0.0.1:7890</code>。
-        </p>
-        <p id="ytdc-hint-custom" hidden>
-          当前使用自定义代理 <code id="ytdc-proxy-url"></code>。请确认代理程序正在运行，或在
-          <strong>客户端设置 → 网络</strong> 里修改代理地址。
-        </p>
-        <p id="ytdc-hint-direct" hidden>
-          当前代理设置为<strong>不使用代理</strong>。如果所在网络不能直连 YouTube，请在
-          <strong>客户端设置 → 网络</strong> 里改为跟随系统或自定义代理。
-        </p>
+        <h1 id="ytdc-title"></h1>
+        <p id="ytdc-reason"></p>
+        <p id="ytdc-hint"></p>
         <div class="actions">
-          <button id="ytdc-open-network" class="primary" type="button">打开网络设置</button>
-          <button id="ytdc-retry" type="button">重试</button>
+          <button id="ytdc-open-network" class="primary" type="button"></button>
+          <button id="ytdc-retry" type="button"></button>
         </div>
-        <div class="detail">错误：<code id="ytdc-error">-</code></div>
+        <div id="ytdc-detail" class="detail"></div>
       </div>
     </main>
   </body>

@@ -14,3 +14,10 @@ export function language(): Language {
 export function t(key: MessageKey, params?: Record<string, string | number>): string {
   return translate(language(), key, params)
 }
+
+/** 带格式的句子：{name} 占位符替换成节点（如 <strong>、<code>），返回值直接传给 append */
+export function tNodes(key: MessageKey, parts: Record<string, Node | string>): (Node | string)[] {
+  return t(key)
+    .split(/\{(\w+)\}/)
+    .map((s, i) => (i % 2 ? (parts[s] ?? '') : s))
+}

@@ -187,7 +187,7 @@ async function saveProxy() {
   if (r.ok) {
     applySettings(r.settings)
     proxySaved.value = true
-  } else proxyError.value = r.error
+  } else proxyError.value = t(r.error)
 }
 
 // ---- 关于 ----

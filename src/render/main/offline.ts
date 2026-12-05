@@ -1,7 +1,8 @@
+import { languageDef } from '../../shared/i18n'
 import { classify, YOUTUBE_HOME } from '../../shared/urls'
 import youtubeLogo from '../assets/img/youtube.png?inline'
-import { onReady, whenRoot } from '../shared/dom'
-import { t } from '../shared/i18n'
+import { h, onReady, whenRoot } from '../shared/dom'
+import { language, t, tNodes } from '../shared/i18n'
 import type { SettingsTab } from '../settings/api'
 
 export function isOfflinePage() {
@@ -30,6 +31,10 @@ function showLoading() {
  */
 export function initOfflinePage(openSettings: (tab: SettingsTab, from: HTMLElement) => void) {
   const q = new URLSearchParams(location.search)
+  // 页面语言按客户端语言设置，中文简繁体按 lang 选字形
+  whenRoot(() => {
+    document.documentElement.lang = languageDef(language()).hl
+  })
 
   // 页面颜色使用记住的主题：startMainPage 在 whenRoot 里按 jsb.platform.theme 设置 html[dark]，
   // offline.html 的颜色变量也按 html[dark] 切换（11.3）
@@ -45,18 +50,36 @@ export function initOfflinePage(openSettings: (tab: SettingsTab, from: HTMLEleme
 
   onReady(() => {
     const $ = (id: string) => document.getElementById(id)
-    const desc = q.get('desc') || '网络错误'
     const code = q.get('code') ?? ''
-    $('ytdc-reason')!.textContent = code === 'TIMEOUT' ? '连接 YouTube 超时。' : `网络连接失败（${desc}）。`
-    $('ytdc-error')!.textContent = code ? `${desc} (${code})` : desc
-    const hint = $(`ytdc-hint-${mode === 'custom' ? 'custom' : mode === 'direct' ? 'direct' : 'system'}`)
-    hint?.removeAttribute('hidden')
-    const proxyEl = $('ytdc-proxy-url')
-    if (proxyEl) proxyEl.textContent = q.get('proxy') ?? ''
+    // 主进程传来的 desc 是 Chromium 的错误名（ERR_*），超时由客户端自己判断，显示翻译后的文案
+    const desc = code === 'TIMEOUT' ? t('offlineTimeoutDesc') : q.get('desc') || t('offlineNetworkError')
+    const strong = (text: string) => h('strong', {}, text)
+    const mono = (text: string) => h('code', {}, text)
+    const path = () => strong(`${t('clientSettings')} → ${t('tabNetwork')}`)
 
-    const networkBtn = $('ytdc-open-network')
-    networkBtn?.addEventListener('click', () => openSettings('network', networkBtn))
-    $('ytdc-retry')?.addEventListener('click', () => {
+    document.title = t('offlineTitle')
+    $('ytdc-title')!.textContent = t('offlineTitle')
+    $('ytdc-reason')!.textContent = code === 'TIMEOUT' ? t('offlineReasonTimeout') : t('offlineReasonFailed', { desc })
+    $('ytdc-hint')!.append(
+      ...(mode === 'custom'
+        ? tNodes('offlineHintCustom', { proxy: mono(q.get('proxy') ?? ''), path: path() })
+        : mode === 'direct'
+          ? tNodes('offlineHintDirect', { mode: strong(t('noProxy')), path: path() })
+          : tNodes('offlineHintSystem', {
+              mode: strong(t('followSystem')),
+              path: path(),
+              custom: strong(t('custom')),
+              example: mono('http://127.0.0.1:7890'),
+            })),
+    )
+    $('ytdc-detail')!.append(...tNodes('offlineErrorDetail', { error: mono(code ? `${desc} (${code})` : desc) }))
+
+    const networkBtn = $('ytdc-open-network')!
+    networkBtn.textContent = t('offlineOpenNetwork')
+    networkBtn.addEventListener('click', () => openSettings('network', networkBtn))
+    const retryBtn = $('ytdc-retry')!
+    retryBtn.textContent = t('offlineRetry')
+    retryBtn.addEventListener('click', () => {
       location.href = retryUrl
     })
     $('ytdc-card')?.removeAttribute('hidden')

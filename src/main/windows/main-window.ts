@@ -249,7 +249,7 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
     commitTimer = setTimeout(() => {
       commitTimer = null
       wc.stop()
-      showOffline(details.url, 'TIMEOUT', '连接超时')
+      showOffline(details.url, 'TIMEOUT', 'connection timed out')
     }, COMMIT_TIMEOUT)
   })
   /**

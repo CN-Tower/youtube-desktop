@@ -1,0 +1,318 @@
+<div align="center">
+
+<img src="build/icon.png" width="128" alt="Tube Desktop" />
+
+# Tube Desktop
+
+**把 YouTube 搬上桌面：主畫面專心逛，播放頁獨立看，小視窗一直在。**
+
+仿 B 站的 YouTube 第三方桌面用戶端，以 Electron 打造
+
+<p>
+  <a href="https://github.com/CN-Tower/youtube-desktop/releases/latest"><img src="https://img.shields.io/github/package-json/v/CN-Tower/youtube-desktop?style=flat-square&color=ff0033&label=version" alt="版本" /></a>
+  <a href="https://github.com/CN-Tower/youtube-desktop/releases"><img src="https://img.shields.io/github/downloads/CN-Tower/youtube-desktop/total?style=flat-square&color=2ea44f" alt="下載次數" /></a>
+  <a href="https://github.com/CN-Tower/youtube-desktop/stargazers"><img src="https://img.shields.io/github/stars/CN-Tower/youtube-desktop?style=flat-square&color=f5c518" alt="Stars" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat-square" alt="平台" />
+</p>
+<p>
+  <img src="https://img.shields.io/badge/Electron-45-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron 45" />
+  <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white" alt="Vue 3" />
+  <img src="https://img.shields.io/badge/pnpm-10-F69220?style=flat-square&logo=pnpm&logoColor=white" alt="pnpm" />
+</p>
+
+<p>
+  <a href="https://github.com/CN-Tower/youtube-desktop/releases/latest"><img src="https://img.shields.io/badge/macOS-%E4%B8%8B%E8%BC%89-000000?style=for-the-badge&logo=apple&logoColor=white" alt="下載 macOS 版" /></a>
+  <a href="https://github.com/CN-Tower/youtube-desktop/releases/latest"><img src="https://img.shields.io/badge/Windows-%E4%B8%8B%E8%BC%89-0078D4?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgxMS40djExLjRIMHpNMTIuNiAwSDI0djExLjRIMTIuNnpNMCAxMi42aDExLjRWMjRIMHpNMTIuNiAxMi42SDI0VjI0SDEyLjZ6Ii8%2BPC9zdmc%2B" alt="下載 Windows 版" /></a>
+  <a href="https://github.com/CN-Tower/youtube-desktop/releases/latest"><img src="https://img.shields.io/badge/Linux-%E4%B8%8B%E8%BC%89-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="下載 Linux 版" /></a>
+</p>
+
+[简体中文](README.md) · [English](README_en-us.md) · **繁體中文**
+
+[功能特色](#功能特色) · [下載安裝](#下載安裝) · [快速鍵](#快速鍵) · [常見問題](#常見問題) · [參與開發](#參與開發) · [路線圖](#路線圖)
+
+</div>
+
+---
+
+> [!NOTE]
+> 用戶端介面目前提供簡體中文與英文，繁體中文介面還在規劃中。下文提到的設定名稱以繁體中文對應描述，例如「設定 → 網路」在簡體中文介面中顯示為「设置 → 网络」。歡迎協助翻譯，詳見[參與開發](#參與開發)。
+
+## 簡介
+
+Tube Desktop 直接載入 YouTube 官方網頁，不替換播放器，不更動影片和廣告，也不呼叫 YouTube API。它在網頁之上補齊桌面應用程式該有的體驗：
+
+- **瀏覽和播放分開**：主畫面只負責逛，點開影片就進入獨立的播放頁，主畫面不會被滑鼠懸停預覽和自動播放打擾。
+- **邊看邊逛**：回到主畫面時，正在播放的影片自動縮成右下角的浮動視窗，繼續播放。
+- **置頂小視窗**：一鍵把播放頁縮成鎖定比例的置頂小視窗，寫程式、開會時也能看。
+- **像原生應用程式一樣**：macOS 紅綠燈、Windows 視窗按鈕、可拖曳的標題列、系統匣、開機自動啟動、完整的快速鍵。
+
+## 功能特色
+
+### 視窗與介面
+
+| | 功能 | 說明 |
+| :---: | --- | --- |
+| 🪟 | 原生標題列 | macOS 保留紅綠燈，YouTube 頂端列自動讓位；Windows 和 Linux 自行繪製最小化、最大化、關閉按鈕。頂端列空白處可以拖曳視窗 |
+| 🧭 | 頂端列導覽按鈕 | logo 右側依序是上一頁、下一頁、重新整理、設定、主題切換 |
+| 🎯 | 主畫面不搶播放 | 點擊影片會在播放頁開啟；主畫面不播放懸停預覽和頻道預告片。Shorts 例外，預設在主畫面裡滑，也可以一鍵移到播放頁 |
+| 🔗 | 內建瀏覽器 | 站外連結在內建瀏覽器中開啟，附上一頁、下一頁、重新整理和「在預設瀏覽器開啟」 |
+| 💾 | 記住視窗 | 各視窗的位置、大小和最大化狀態都會記住，外接螢幕拔掉後自動回到主螢幕 |
+
+### 兩種視窗模式
+
+| 單視窗模式（預設） | 多視窗模式 |
+| --- | --- |
+| 播放頁填滿主視窗，頂端列多一個「關閉目前頁面」按鈕 | 主視窗和播放視窗彼此獨立，可以分割畫面擺放 |
+| 回到主畫面後，播放頁縮成右下角 368×207 的浮動視窗繼續播放，可以拖曳位置 | 回到主畫面只是把主視窗切到最前面，播放視窗照常播放 |
+| 小視窗播放時，整個主視窗縮成小視窗 | 小視窗播放時，播放視窗縮成小視窗；在小視窗狀態下關閉，下次開啟仍是小視窗 |
+
+可以隨時在設定中切換。正在播放的影片會依原本的進度在新模式中繼續，暫停狀態也會保留。
+
+### 播放
+
+- **固定（置頂）**：播放視窗保持在所有視窗之上。
+- **小視窗播放**：縮成置頂小視窗，鎖定影片長寬比，直式 Shorts 也適用；滑鼠移入時顯示標題列。
+- **播放頁內跳轉**：推薦影片、播放清單、自動播放在目前的播放頁切換；點選頻道、主題標籤等非影片頁面會在主畫面開啟，播放不中斷。
+
+### 個人化與系統整合
+
+- **主題**：主畫面跟隨系統、淺色或深色；播放頁可以另外設定主題。
+- **介面語言**：簡體中文、English。切換後頁面自動重新載入，不需要重新啟動。
+- **視窗縮放**：50% 到 200%，共十段，可用快速鍵即時調整。
+- **網路代理伺服器**：使用系統設定、不使用代理伺服器、自訂（HTTP / HTTPS / SOCKS5）。連不上 YouTube 時會顯示網路錯誤頁，可以直接在那裡修改代理伺服器。
+- **系統整合**：開機自動啟動；關閉主視窗時隱藏到系統匣或結束用戶端；遇到黑畫面、閃爍可以停用 GPU 加速。
+
+### 安全與隱私
+
+- 網頁在 `contextIsolation` + `sandbox` 中執行，不對網頁公開任何 Node.js 或 Electron 介面。
+- 主程序依照頁面角色、frame 和來源網址驗證每一次 IPC 呼叫；帶有網址的請求會重新分類，只接受 YouTube 影片網址。
+- 只允許全螢幕、剪貼簿寫入和 DRM 三項網頁權限，通知、定位、相機、麥克風一律拒絕。
+- 用戶端本身不蒐集、不上傳任何使用資料。設定、Cookie 和記錄檔都只儲存在本機。
+
+## 下載安裝
+
+前往 [Releases](https://github.com/CN-Tower/youtube-desktop/releases/latest) 下載對應平台的安裝檔：
+
+| 平台 | 架構 | 安裝檔 | 狀態 |
+| --- | --- | --- | --- |
+| macOS 12 以上 | Apple 晶片（arm64）/ Intel（x64） | `TubeDesktop-v<版本>-<架構>.dmg`，另有 `.zip` | ✅ 已測試 |
+| Windows 10 / 11 | x64 / arm64 | `TubeDesktop-v<版本>-<架構>.exe`（NSIS 安裝程式，可選擇安裝位置） | 🧪 尚未實機測試 |
+| Linux | x64 | `TubeDesktop-v<版本>-x86_64.AppImage`、`TubeDesktop-v<版本>-amd64.deb` | 🧪 尚未實機測試 |
+
+<details>
+<summary><b>macOS 顯示「已損毀，無法打開」或「無法驗證開發者」</b></summary>
+
+安裝檔目前尚未簽署和公證，macOS 會阻擋。把 App 拖進「應用程式」後，在終端機執行：
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Tube Desktop.app"
+```
+
+也可以在「系統設定 → 隱私權與安全性」中按一下「強制打開」。
+
+</details>
+
+<details>
+<summary><b>Windows 顯示「Windows 已保護您的電腦」</b></summary>
+
+安裝程式目前沒有程式碼簽章，會被 SmartScreen 攔下。按一下「其他資訊 → 仍要執行」即可。
+
+</details>
+
+<details>
+<summary><b>Linux 安裝方式</b></summary>
+
+```bash
+# AppImage
+chmod +x TubeDesktop-v*-x86_64.AppImage
+./TubeDesktop-v*-x86_64.AppImage
+
+# deb（Debian / Ubuntu）
+sudo apt install ./TubeDesktop-v*-amd64.deb
+```
+
+</details>
+
+## 快速鍵
+
+| 位置 | 功能 | macOS | Windows |
+| --- | --- | --- | --- |
+| 主畫面 | 切換到播放頁 | <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
+| 主畫面 | 上一頁 / 下一頁 | <kbd>⌘</kbd>+<kbd>[</kbd> / <kbd>⌘</kbd>+<kbd>]</kbd> | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> |
+| 主畫面 | 重新整理 | <kbd>⌘</kbd>+<kbd>R</kbd> | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> |
+| 主畫面 | 開啟設定 | <kbd>⌘</kbd>+<kbd>,</kbd> | 頂端列的設定按鈕 |
+| 播放頁 | 回到主畫面 | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
+| 播放頁 | 小視窗播放 / 還原 | <kbd>S</kbd> | <kbd>S</kbd> |
+| 播放頁 | 離開小視窗 | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
+| 所有視窗 | 放大 / 縮小 / 恢復 100% | <kbd>⌘</kbd>+<kbd>=</kbd> / <kbd>⌘</kbd>+<kbd>-</kbd> / <kbd>⌘</kbd>+<kbd>0</kbd> | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> |
+
+- 在搜尋框、留言框中輸入時，單一字母的快速鍵不會作用。播放器全螢幕時，<kbd>Esc</kbd> 交給 YouTube 離開全螢幕。
+- Linux 的快速鍵與 Windows 相同，但目前還不支援上一頁、下一頁和重新整理快速鍵，可以改用頂端列的按鈕。
+
+## 常見問題
+
+<details>
+<summary><b>可以登入 YouTube 帳號嗎？</b></summary>
+
+目前不行。Google 不允許在內嵌瀏覽器中登入，會顯示「這個瀏覽器或應用程式可能不安全」。用戶端偵測到後會說明原因，你可以選擇繼續以未登入狀態瀏覽、搜尋和播放，或是在系統瀏覽器中開啟 YouTube。訂閱內容、觀看記錄、會員等需要帳號的功能，請在瀏覽器中使用。本專案不會嘗試繞過 Google 的安全檢查。
+
+</details>
+
+<details>
+<summary><b>一直在載入，或顯示網路錯誤頁</b></summary>
+
+用戶端預設使用系統的代理伺服器設定。如果系統沒有啟用代理伺服器，或你需要指定代理伺服器，請開啟「設定 → 網路」，選擇「自訂」並填寫位址，例如 `http://127.0.0.1:7890` 或 `socks5://127.0.0.1:7890`。連線 20 秒沒有回應時，用戶端會顯示網路錯誤頁，頁面上可以直接開啟網路設定並重試。
+
+</details>
+
+<details>
+<summary><b>會擋廣告嗎？可以下載影片嗎？</b></summary>
+
+不會。Tube Desktop 不修改廣告、不提供下載，也不處理付費或 DRM 內容。它只是 YouTube 網頁的桌面外殼。
+
+</details>
+
+<details>
+<summary><b>畫面變黑、閃爍或播放卡頓</b></summary>
+
+開啟「設定 → 一般」，勾選「停用 GPU 加速」，依照提示重新啟動用戶端。如果問題仍然存在，歡迎附上記錄檔[回報問題](https://github.com/CN-Tower/youtube-desktop/issues)。
+
+</details>
+
+<details>
+<summary><b>資料存在哪裡？要怎麼完全刪除？</b></summary>
+
+設定、視窗位置、Cookie 和快取都儲存在本機的資料夾中，記錄檔位於其中的 `logs/main.log`：
+
+| 平台 | 資料夾 |
+| --- | --- |
+| macOS | `~/Library/Application Support/Tube Desktop` |
+| Windows | `%APPDATA%\Tube Desktop` |
+| Linux | `~/.config/Tube Desktop` |
+
+解除安裝後刪除這個資料夾，就能清除全部資料。
+
+</details>
+
+<details>
+<summary><b>為什麼叫 Tube Desktop，而不是 YouTube Desktop？</b></summary>
+
+YouTube 是 Google LLC 的商標。為了避免讓人誤以為這是官方產品，用戶端採用中性的名稱 Tube Desktop。本專案與 YouTube、Google 沒有任何關聯。
+
+</details>
+
+## 參與開發
+
+### 環境需求
+
+- Node.js `^20.19.0` 或 `>=22.12.0`
+- pnpm 10（可以用 `corepack enable` 啟用）
+
+### 在本機執行
+
+```bash
+git clone https://github.com/CN-Tower/youtube-desktop.git
+cd youtube-desktop
+pnpm install
+pnpm dev
+```
+
+如果所在網路無法連上 YouTube，且系統沒有啟用代理伺服器，可以臨時指定：
+
+```bash
+YTDC_PROXY=http://127.0.0.1:7890 pnpm dev
+```
+
+第一次執行時 Electron 會下載執行檔。下載太慢可以用 `ELECTRON_MIRROR` 指定鏡像站。
+
+### 常用指令
+
+| 指令 | 作用 |
+| --- | --- |
+| `pnpm dev` | 啟動開發環境 |
+| `pnpm dev:watch` | 啟動開發環境，主程序程式碼修改後自動重新啟動 |
+| `pnpm typecheck` | 型別檢查（主程序、preload、頁面程式碼） |
+| `pnpm test` | 執行單元測試 |
+| `pnpm build` | 建置並打包目前作業系統的安裝檔，輸出到 `dist/` |
+| `pnpm build:mac` / `build:win` / `build:linux` | 建置並打包指定平台 |
+
+### 運作原理
+
+```mermaid
+flowchart LR
+    Main["主程序<br/>視窗編排 · 導覽分流 · IPC 驗證 · 工作階段與設定"]
+    MainPage["主畫面<br/>youtube.com"]
+    Player["播放頁<br/>youtube.com/watch"]
+    Browser["內建瀏覽器<br/>站外頁面"]
+    Main -->|"preload 注入頂端列、按鈕、設定"| MainPage
+    Main -->|"preload 注入播放頁頂端列、小視窗"| Player
+    Main --> Browser
+    MainPage -->|"jsb · IPC"| Main
+    Player -->|"jsb · IPC"| Main
+```
+
+```text
+src/
+├─ main/      主程序：視窗與檢視、導覽分流、IPC 驗證、工作階段、設定、更新
+├─ preload/   只建立 IPC 橋接（jsb），再啟動對應頁面的程式碼
+├─ render/    注入 YouTube 頁面的程式碼，以及用 Vue 撰寫的設定介面
+└─ shared/    主程序和頁面共用：IPC 合約、網址分類、設定結構、多語系
+resources/    本機頁面：啟動頁、網路錯誤頁、載入畫面、內建瀏覽器頂端列
+docs/         架構文件與技術方案
+```
+
+想深入了解，請閱讀[架構文件](docs/architecture.md)和[技術方案](docs/youtube-desktop.md)（簡體中文）。
+
+### 貢獻程式碼
+
+歡迎提交 Issue 和 Pull Request。
+
+1. Fork 本儲存庫，從 `master` 建立新分支。
+2. 修改後執行 `pnpm typecheck` 和 `pnpm test`。
+3. 提交 Pull Request，說明修改內容和驗證方式。涉及介面的修改，請附上螢幕截圖。
+
+YouTube 改版造成按鈕錯位、影片沒有被攔截時，通常要修改 `src/render/shared/selectors.ts` 中的選擇器或 `src/render/shared/css/` 中的樣式，排查方式請見[架構文件第 13.3 節](docs/architecture.md#133-适配-youtube-改版)。回報問題時附上記錄檔（`logs/main.log`）能幫助更快找到原因，提交前請確認其中沒有個人資訊。
+
+想協助繁體中文介面翻譯：在 `src/shared/i18n/` 新增詞彙表，並依照 `src/shared/i18n/index.ts` 開頭的說明註冊新語言即可。
+
+## 路線圖
+
+- [x] 單視窗 / 多視窗模式，切換時保留播放進度
+- [x] 置頂、小視窗播放、浮動視窗
+- [x] 內建瀏覽器
+- [x] 主題、介面語言、視窗縮放、網路代理伺服器
+- [x] macOS、Windows、Linux 安裝檔
+- [ ] Windows、Linux 實機測試
+- [ ] macOS 簽署與公證、Windows 程式碼簽章
+- [ ] 自動更新
+- [ ] 端對端自動化測試
+- [ ] 繁體中文介面
+- [ ] Linux 上一頁、下一頁、重新整理快速鍵
+
+## Star History
+
+<a href="https://star-history.com/#CN-Tower/youtube-desktop&Date">
+  <img src="https://api.star-history.com/svg?repos=CN-Tower/youtube-desktop&type=Date" alt="Star History Chart" width="600" />
+</a>
+
+## 貢獻者
+
+<a href="https://github.com/CN-Tower/youtube-desktop/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=CN-Tower/youtube-desktop" alt="Contributors" />
+</a>
+
+## 致謝
+
+Tube Desktop 建立在這些優秀的開源專案之上：[Electron](https://www.electronjs.org/)、[electron-vite](https://electron-vite.org/)、[Vue](https://vuejs.org/)、[electron-builder](https://www.electron.build/)、[electron-updater](https://www.electron.build/auto-update)、[electron-store](https://github.com/sindresorhus/electron-store)、[electron-log](https://github.com/megahertz/electron-log)、[Material Icons](https://fonts.google.com/icons)。
+
+## 免責聲明
+
+Tube Desktop 是第三方開源專案，與 YouTube、Google LLC 沒有任何關聯，也未獲得其認可或贊助。YouTube 是 Google LLC 的商標，YouTube 及相關內容的著作權歸 Google LLC 及各內容創作者所有。
+
+本專案的授權條款只適用於本專案的原始碼，不適用於透過本用戶端存取的任何內容。使用時請遵守 [YouTube 服務條款](https://www.youtube.com/t/terms)。因使用本專案產生的任何問題（包括但不限於帳號受限），維護者概不負責。如有不妥之處，請透過 [Issue](https://github.com/CN-Tower/youtube-desktop/issues) 聯絡。
+
+## 授權條款
+
+[MIT](LICENSE) © 2026 CN-Tower

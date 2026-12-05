@@ -1,5 +1,6 @@
 import en from './en.json' with { type: 'json' }
 import zh from './zh.json' with { type: 'json' }
+import zhTW from './zh-TW.json' with { type: 'json' }
 
 /**
  * 客户端语言。新增语言：
@@ -7,7 +8,7 @@ import zh from './zh.json' with { type: 'json' }
  * 2. 在 i18n 目录下加一份 JSON 词表；
  * 3. 在 MESSAGES 里注册。
  */
-export type Language = 'zh' | 'en'
+export type Language = 'zh' | 'zh-TW' | 'en'
 
 export type MessageKey = keyof typeof zh
 
@@ -23,6 +24,7 @@ export interface LanguageDef {
 
 export const LANGUAGES: LanguageDef[] = [
   { id: 'zh', labelKey: 'languageChinese', accept: 'zh-CN,zh;q=0.9,en;q=0.8', hl: 'zh-CN' },
+  { id: 'zh-TW', labelKey: 'languageTraditionalChinese', accept: 'zh-TW,zh;q=0.9,en;q=0.8', hl: 'zh-TW' },
   { id: 'en', labelKey: 'languageEnglish', accept: 'en-US,en;q=0.9', hl: 'en' },
 ]
 
@@ -30,11 +32,12 @@ export const DEFAULT_LANGUAGE: Language = 'zh'
 
 const MESSAGES: Record<Language, Record<MessageKey, string>> = {
   zh,
+  'zh-TW': zhTW as Record<MessageKey, string>,
   en: en as Record<MessageKey, string>,
 }
 
 export function isLanguage(v: unknown): v is Language {
-  return v === 'zh' || v === 'en'
+  return LANGUAGES.some((l) => l.id === v)
 }
 
 export function languageDef(id: Language): LanguageDef {
