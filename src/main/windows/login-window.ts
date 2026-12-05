@@ -2,6 +2,7 @@ import { BrowserWindow, dialog } from 'electron'
 import { translate, type MessageKey } from '../../shared/i18n'
 import { classify, isYouTubeHost, YOUTUBE_HOME } from '../../shared/urls'
 import { findLoginBrowser } from '../account/browsers'
+import { track } from '../analytics'
 import { INACTIVE, presentWindow } from '../env'
 import { log } from '../log'
 import { openExternal } from '../nav-guard'
@@ -132,6 +133,7 @@ export function openLoginWindow(url: string) {
   wc.on('did-navigate', (_e, url) => {
     if (isRejectedPage(url)) {
       log.warn('[login] rejected by Google (embedded browser not allowed)')
+      track('sign_in_rejected')
       void explainRejected(win)
       return
     }

@@ -86,7 +86,7 @@ Switch modes in Settings at any time. The current video continues from the same 
 - Web pages run with `contextIsolation` and `sandbox`. No Node.js or Electron API is exposed to them.
 - The main process checks every IPC call against the page's role, frame and origin. Requests that carry a URL are re-classified, and only YouTube video URLs are accepted.
 - Only three web permissions are granted: fullscreen, clipboard write and DRM. Notifications, location, camera and microphone are always denied.
-- The client itself collects and uploads no usage data. Settings, cookies and logs stay on your machine.
+- Settings, cookies and logs stay on your machine.
 
 ## Download
 

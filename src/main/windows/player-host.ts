@@ -25,6 +25,7 @@ import {
 } from './window-state'
 import { webPreferences } from './web-preferences'
 import { openLoginWindow } from './login-window'
+import { track } from '../analytics'
 import { LoadingView } from './loading-view'
 
 export interface OpenOptions {
@@ -571,6 +572,8 @@ export class MultiWindowHost extends PlayerHost {
     if (!already) {
       this.beginLoading()
       void wc.loadURL(url)
+      // 只统计入口和窗口模式，不带视频地址（docs/ga-analytics.md）
+      track('open_player', { reason: opts.reason, window_mode: this.mode })
     }
     const wasHidden = !win.isVisible()
     this.state.opened = true
@@ -751,6 +754,8 @@ export class SingleWindowHost extends PlayerHost {
     if (!already) {
       this.beginLoading()
       void wc.loadURL(url)
+      // 只统计入口和窗口模式，不带视频地址（docs/ga-analytics.md）
+      track('open_player', { reason: opts.reason, window_mode: this.mode })
     }
     this.state.opened = true
     showMainWindow()
@@ -1129,6 +1134,7 @@ export class PlayerManager {
         }
       }
       log.info(`[mode] switched ${from} → ${mode}${resume ? ` (resume t=${resume.t}s paused=${resume.paused})` : ''}`)
+      track('switch_window_mode', { window_mode: mode })
       return { ok: true }
     } catch (e) {
       log.error('[mode] switch failed', e)

@@ -8,6 +8,8 @@ import { log } from './log'
 export const PARTITION = 'persist:youtube'
 /** 播放页使用独立分区，PREF 主题可以和主窗口不同；打开前从主分区同步 Cookie（docs 8.10） */
 export const PARTITION_PLAYER = 'persist:youtube-player'
+/** 使用统计（Google Analytics）的隐藏页面：独立分区，拿不到 YouTube 的 Cookie（docs/ga-analytics.md） */
+export const PARTITION_ANALYTICS = 'persist:analytics'
 
 /**
  * UA：使用 Electron 默认的 UA（Chromium 实际版本 + Electron 标识），与 Client Hints（Chromium 品牌）一致。
@@ -29,6 +31,10 @@ export function youtubeSession(): Session {
 
 export function playerSession(): Session {
   return session.fromPartition(PARTITION_PLAYER)
+}
+
+export function analyticsSession(): Session {
+  return session.fromPartition(PARTITION_ANALYTICS)
 }
 
 function setupPermissions(ses: Session) {
@@ -89,7 +95,8 @@ export function proxyConfig(proxy: ProxySettings): ProxyConfig {
 export async function applyProxy(proxy: ProxySettings) {
   // 开发时可以用 YTDC_PROXY 临时指定代理，不写入用户设置（docs 13.1）
   const devProxy = IS_DEV ? process.env.YTDC_PROXY : undefined
-  for (const ses of [youtubeSession(), playerSession()]) {
+  // 统计页面也走客户端的代理，否则在不能直连 Google 的网络里发不出去
+  for (const ses of [youtubeSession(), playerSession(), analyticsSession()]) {
     await ses.setProxy(proxyConfig(proxy))
     await ses.closeAllConnections()
   }

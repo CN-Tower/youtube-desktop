@@ -11,6 +11,7 @@ import { openExternal } from '../nav-guard'
 import { PARTITION } from '../session'
 import { effectivePlayerTheme, themeBackground } from '../theme'
 import { scaleMinSize, scaleTrafficLight, setZoomTipTarget, zoomFactor } from '../zoom'
+import { track } from '../analytics'
 import { LoadingView } from './loading-view'
 import { getMainWindow, mainContents, setMainCovered, showMainWindow } from './main-window'
 import {
@@ -169,6 +170,8 @@ export class BrowserHost {
     }
     if (this.mode === 'multi') this.openMulti(raw, reason)
     else this.openSingle(raw, reason)
+    // 只统计入口和窗口模式，不带网址（docs/ga-analytics.md）
+    track('open_browser', { reason, window_mode: this.mode })
   }
 
   // ---- 多窗口：独立浏览器窗口 ----
