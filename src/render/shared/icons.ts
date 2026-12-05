@@ -20,9 +20,9 @@ export const ICONS = {
   pin: 'M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z',
   mini: 'M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z',
   expand: 'M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z',
-  // Windows 三键的 SVG 后备（系统没有 Segoe Fluent Icons / Segoe MDL2 Assets 时使用，如在 mac 上预览）
-  winMinimize: 'M4 11.5h16v1H4z',
-  winMaximize: 'M5 5h14v14H5V5zm1 1v12h12V6H6z',
-  winRestore: 'M7 4h13v13h-3v3H4V7h3V4zm1 3h9v9h2V5H8v2zM5 8v11h11V8H5z',
-  winClose: 'M5.7 5 12 11.3 18.3 5l.7.7-6.3 6.3 6.3 6.3-.7.7-6.3-6.3L5.7 19l-.7-.7 6.3-6.3L5 5.7z',
+  // Windows 三键（docs 7.4）：描边图标，用 strokeIcon 渲染；线宽由 window-controls.ts 按图标换算
+  winMinimize: 'M5 12h14',
+  winMaximize: 'M6 6h12v12H6z',
+  winRestore: 'M9 5h10v10h-4M5 9h10v10H5z',
+  winClose: 'M6 6l12 12M18 6L6 18',
 } as const

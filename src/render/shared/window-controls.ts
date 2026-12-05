@@ -1,36 +1,33 @@
-import { h, icon } from './dom'
+import { h, strokeIcon } from './dom'
 import { t } from './i18n'
 import { ICONS } from './icons'
 import { jsb } from './jsb'
 
-/** Segoe Fluent Icons（Windows 11）/ Segoe MDL2 Assets（Windows 10）字形（docs 7.4） */
-const GLYPH = { minimize: '\uE921', maximize: '\uE922', restore: '\uE923', close: '\uE8BB' }
+/**
+ * 三键图标尺寸（CSS px）。24 / 20 与 24×24 viewBox 的缩放比是 1 和 5/6：
+ * 图形边缘和描边都落在整数像素上，1x 屏幕不会因为抗锯齿发虚（22px 是 11/12，线条会糊）。
+ */
+const ICON_SIZE = { fixed: 24, inline: 20 } as const
 
-function hasIconFont() {
-  try {
-    return document.fonts.check('10px "Segoe Fluent Icons"') || document.fonts.check('10px "Segoe MDL2 Assets"')
-  } catch {
-    return false
-  }
-}
+/** 描边宽度（按钮上的 CSS px）：线条和方框都用 2px；换算成 viewBox 单位后仍落在整数像素边界 */
+const STROKE_PX = 2
 
 /**
- * Windows 三键：主窗口挂在 body 下固定定位（variant 'fixed'），播放页放进 header 右侧（variant 'inline'）。
+ * Windows 三键：主窗口挂在 body 下固定定位（variant 'fixed'），播放页 / 内置浏览器放进 header 右侧（variant 'inline'）。
+ * 图形用描边 SVG，按钮尺寸、圆角和悬停底色跟随所在 header 的客户端按钮（docs 7.4）。
  * 最大化状态来自主进程推送的 window:state。
  */
 export function buildWindowControls(variant: 'fixed' | 'inline') {
-  // document.fonts.check 对本机不存在的字体也会返回 true，所以同时要求是 Windows
-  const useFont = hasIconFont() && navigator.userAgent.includes('Windows')
-  const glyph = (key: keyof typeof GLYPH, svgPath: string, btn: HTMLButtonElement) => {
-    btn.replaceChildren(useFont ? document.createTextNode(GLYPH[key]) : icon(svgPath, 16))
-  }
+  const size = ICON_SIZE[variant]
+  const glyph = (svgPath: string, btn: HTMLButtonElement) =>
+    btn.replaceChildren(strokeIcon(svgPath, size, (STROKE_PX * 24) / size))
   const mk = (cls: string, title: string) => h('button', { class: `ytdc-wc-btn ${cls}`, type: 'button', title, 'aria-label': title, tabindex: -1 })
   const min = mk('ytdc-wc-min', t('minimize'))
   const max = mk('ytdc-wc-max', t('maximize'))
   const close = mk('ytdc-wc-close', t('close'))
-  glyph('minimize', ICONS.winMinimize, min)
-  glyph('maximize', ICONS.winMaximize, max)
-  glyph('close', ICONS.winClose, close)
+  glyph(ICONS.winMinimize, min)
+  glyph(ICONS.winMaximize, max)
+  glyph(ICONS.winClose, close)
 
   min.addEventListener('click', (e) => {
     e.stopPropagation()
@@ -49,8 +46,7 @@ export function buildWindowControls(variant: 'fixed' | 'inline') {
     const title = t(s.maximized ? 'restoreWindow' : 'maximize')
     max.title = title
     max.setAttribute('aria-label', title)
-    if (s.maximized) glyph('restore', ICONS.winRestore, max)
-    else glyph('maximize', ICONS.winMaximize, max)
+    glyph(s.maximized ? ICONS.winRestore : ICONS.winMaximize, max)
   })
 
   const root = h('div', { id: 'ytdc-window-controls', class: variant === 'fixed' ? 'ytdc-wc-fixed' : 'ytdc-wc-inline' }, min, max, close)

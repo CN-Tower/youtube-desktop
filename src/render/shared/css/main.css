@@ -68,7 +68,7 @@ html.ytdc-mac.ytdc-fullscreen tp-yt-app-drawer#guide #header {
   padding-left: 16px !important;
 }
 
-html.ytdc-win { --ytdc-wc-space: 147px; } /* 三键 46 × 3 = 138px，加 1px 分隔线和 8px 间距 */
+html.ytdc-win { --ytdc-wc-space: 136px; } /* 三键 40 × 3 = 120px，加两个 4px 间距和 8px 右留白 */
 html.ytdc-win ytd-masthead #container {
   padding-right: calc(16px + var(--ytdc-wc-space)) !important;
 }

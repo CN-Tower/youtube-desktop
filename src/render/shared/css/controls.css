@@ -1,48 +1,71 @@
-/* Windows 三键（docs 7.4）：宽 46px、高与 header 相同，系统图标字体 */
+/* Windows 三键（docs 7.4）：尺寸、圆角、悬停底色跟随所在 header 的客户端按钮 */
 #ytdc-window-controls {
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 4px;
   height: var(--ytdc-wc-height, 56px);
   -webkit-app-region: no-drag;
   user-select: none;
 }
+/* 主窗口：固定在右上角，跟 masthead 的 8px 下移对齐；按钮和左侧 40px 圆形导航按钮一致 */
 #ytdc-window-controls.ytdc-wc-fixed {
   position: fixed;
-  top: 0;
+  top: 8px;
   right: 0;
+  height: 56px;
+  padding-right: 8px;
   z-index: 2147483000; /* 高于 YouTube 的抽屉遮罩（2030）和对话框 */
+  --ytdc-wc-size: 40px;
+  --ytdc-wc-radius: 50%;
 }
-#ytdc-window-controls.ytdc-wc-fixed::before {
+/*
+ * YouTube 的 masthead 是拖拽区域（-webkit-app-region: drag）。三键是 fixed 元素、画在 masthead
+ * 所在图层之外，Chromium 不会把它的 no-drag 从 masthead 的拖拽区域里减掉：那一块会继续当标题栏，
+ * 没有 hover、按下变成拖动窗口（Windows 三键点不了）。在 masthead 里挖一块同尺寸的 no-drag 洞，
+ * 它和拖拽区域在同一个绘制过程里，才能真正把这块从标题栏里排除掉。
+ * 洞不接收指针事件，点击仍然落到上面的三键上。
+ */
+html.ytdc-win ytd-masthead #container::after {
   content: '';
-  align-self: center;
-  width: 1px;
-  height: 16px;
-  margin-right: 8px;
-  background: rgba(0, 0, 0, 0.1);
+  position: fixed;
+  top: 8px;
+  right: 0;
+  width: var(--ytdc-wc-space, 136px);
+  height: var(--ytdc-wc-height, 56px);
+  -webkit-app-region: no-drag;
+  pointer-events: none;
 }
-html[dark] #ytdc-window-controls.ytdc-wc-fixed::before { background: rgba(255, 255, 255, 0.1); }
+/* 本地页面（启动页、网络错误提示页）的拖拽区域是 preload 挂上去的浮动 header，同样挖一个洞 */
+html.ytdc-win #ytdc-header::after {
+  content: '';
+  position: fixed;
+  top: 8px;
+  right: 0;
+  width: var(--ytdc-wc-space, 136px);
+  height: var(--ytdc-wc-height, 56px);
+  -webkit-app-region: no-drag;
+  pointer-events: none;
+}
 .ytdc-wc-btn {
-  width: 46px;
-  height: 100%;
+  width: var(--ytdc-wc-size, 36px);
+  height: var(--ytdc-wc-size, 36px);
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--ytdc-wc-radius, 4px);
   background: transparent;
   color: var(--ytdc-wc-fg, #0f0f0f);
-  font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets';
-  font-size: 10px;
-  line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: default;
+  cursor: pointer;
   outline: none;
   -webkit-app-region: no-drag;
 }
 html[dark] .ytdc-wc-btn { --ytdc-wc-fg: #f1f1f1; }
-.ytdc-wc-btn svg { width: 16px; height: 16px; }
-.ytdc-wc-btn:hover { background: rgba(0, 0, 0, 0.06); }
-html[dark] .ytdc-wc-btn:hover { background: rgba(255, 255, 255, 0.08); }
+.ytdc-wc-btn svg { width: 20px; height: 20px; }
+#ytdc-window-controls.ytdc-wc-fixed .ytdc-wc-btn svg { width: 24px; height: 24px; }
+.ytdc-wc-btn:hover { background: var(--ytdc-hover, rgba(0, 0, 0, 0.1)); }
+html[dark] .ytdc-wc-btn:hover { background: rgba(255, 255, 255, 0.1); }
 .ytdc-wc-btn.ytdc-wc-close:hover { background: #c42b1c; color: #fff; }
 .ytdc-wc-btn:active { opacity: 0.8; }

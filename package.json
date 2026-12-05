@@ -13,7 +13,7 @@
   },
   "packageManager": "pnpm@10.12.1",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "electron-vite dev --ignoreConfigWarning",
     "start": "electron-vite preview",
     "build": "pnpm build:vite && pnpm build:pkg",
     "build:vite": "electron-vite build",
@@ -25,7 +25,7 @@
     "build:pkg:win": "electron-builder --win",
     "build:pkg:linux": "electron-builder --linux",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && vue-tsc --noEmit -p tsconfig.web.json",
-    "dev:watch": "electron-vite dev --watch",
+    "dev:watch": "electron-vite dev --watch --ignoreConfigWarning",
     "icons": "node scripts/make-icons.mjs",
     "test": "playwright test",
     "install:electron": "node node_modules/electron/install.js"
@@ -49,6 +49,7 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
+      "electron",
       "electron-winstaller"
     ]
   }

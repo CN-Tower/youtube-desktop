@@ -399,7 +399,7 @@ mainWindow.once('ready-to-show', () => mainWindow.show())
    - 创建五个按钮（含主题切换），先放进浮动 header `#ytdc-header`（`position: fixed`，按钮组的位置与正式 header 里相同：16px + 交通灯让位 + 菜单按钮 40px + logo 129px），页面加载中也能后退、前进、刷新、打开设置；
    - 每 100ms 检查一次，`ytd-masthead #start #logo` 出现后把按钮组挪到 logo 之后，移除浮动 header；`DOMContentLoaded` 15s 后还没有 logo 就打日志，按钮留在浮动 header 里；
    - YouTube 页面上浮动 header 不拦截点击、不作拖拽区域（拖拽由骨架或正式 masthead 提供），选择器失效时不会挡住搜索框；
-   - Windows 下插入三键（放在 `<html>` 下，`<body>` 还没解析到时也能显示）；
+   - Windows 下插入三键（挂到 `<body>` 下：画在 masthead 拖拽区域之外时会被当成标题栏，见 7.4）；
    - 设置 modal 首次打开时才挂载 Vue 应用，挂载点放在 `<body>` 下，`<body>` 还没有时放在 `<html>` 下。
    YouTube 首屏 HTML 先输出骨架 masthead（`ytd-masthead.shell`，`position: fixed`，菜单图标在最左边），`<head>` 有几百 KB，网络慢时骨架阶段会持续十几秒。`main.css` 给骨架 masthead 同样做交通灯 / 三键让位，并设为拖拽区域。
 5. `DOMContentLoaded` 后：
@@ -485,17 +485,18 @@ html.ytdc-mac.ytdc-fullscreen tp-yt-app-drawer#guide #header {
 - `#container` 的右内边距加上三键宽度，`#end`（通知、头像）整体左移：
 
 ```css
-html.ytdc-win { --ytdc-wc-space: 147px; }   /* 三键 46 × 3 = 138px，加 1px 分隔线和 8px 间距 */
+html.ytdc-win { --ytdc-wc-space: 136px; }   /* 三键 40 × 3 = 120px，加两个 4px 间距和 8px 右留白 */
 
 html.ytdc-win ytd-masthead #container {
   padding-right: calc(16px + var(--ytdc-wc-space)) !important;
 }
 ```
 
-- 三键挂在 `document.body` 下的固定定位容器中，宽 46px、高与 header 相同（主窗口 56px，播放页 48px）。
-- 图标用系统字体 `Segoe Fluent Icons`（Windows 10 回退 `Segoe MDL2 Assets`）的字形：最小化 `U+E921`、最大化 `U+E922`、还原 `U+E923`、关闭 `U+E8BB`。通过 `textContent` 写入（如 `btn.textContent = '\uE921'`），不需要 SVG，外观与系统一致。
-- 关闭按钮悬停为 `#c42b1c` 底、白色图标；其余悬停为浅灰（暗色主题为 `rgba(255,255,255,0.08)`）。
+- 三键挂在 `document.body` 下的固定定位容器中，按钮与所在 header 的客户端按钮同尺寸、同圆角、同悬停底色：主窗口 40×40 圆形（对齐左侧五个 40px 圆形导航按钮，`top: 8px` 与 masthead 下移一致），播放页 / 内置浏览器 36×36、圆角 4px（对齐 `#ytdc-player-header` / `#ytdc-browser-header` 的按钮）。
+- 图标是描边 SVG，线宽统一 2px（按按钮上的 CSS px 换算回 viewBox）；图标尺寸取 24 / 20px——和 24×24 viewBox 的缩放比是 1 和 5/6，图形边缘落在整数像素上，1x 屏幕没有抗锯齿造成的发虚（22px 是 11/12，会糊）。主窗口 24px、播放页 / 内置浏览器 20px，视觉粗细和左右的 Material 图标一致；不再依赖 `Segoe Fluent Icons` 字体字形。
+- 关闭按钮悬停为 `#c42b1c` 底、白色图标；其余悬停用所在 header 的 `--ytdc-hover`（主窗口 `rgba(0,0,0,0.1)`）。
 - `z-index` 设为 2147483000，高于 YouTube 的抽屉遮罩（2030）和对话框，任何时候都能点到。
+- 三键所在区域必须从 masthead 的 `-webkit-app-region: drag` 拖拽区域里减掉，否则会被当成标题栏（没有 hover、按下变拖动窗口）。Chromium 不会减掉画在 masthead 图层之外的 fixed 元素的 no-drag，所以 `controls.css` 在 `ytd-masthead #container` 和本地页面的 `#ytdc-header` 上用 `::after` 挖了一块同尺寸的 no-drag 洞（`pointer-events: none`），三键挂载位置改为 `document.body`。
 - 最大化状态由主进程在 `maximize` / `unmaximize` 时通过 `window:state` 推送，用于切换最大化 / 还原图标。
 - 点击关闭按钮调用 `window:close`，按设置"关闭主窗口时"处理（11.1）。
 
@@ -978,7 +979,7 @@ Windows
 | 关闭当前页 | 36×36 图标按钮（图标 22px），位于"打开主界面"右侧，只在单窗口模式显示 |
 | 标题 | 居中，单行省略，左右各留 80px |
 | 固定、小窗、设置 | 36×36（图标 22px），圆角 4px，左间距 10px；默认针尖朝左下，固定后针尖朝下。设置在小窗右边，点击切到主窗口并打开设置 modal 的"窗口"分组 |
-| Windows 三键 | 前面 1×16px 分隔线（左间距 20px），按钮宽 46px、高 48px，与主窗口三键同一实现 |
+| Windows 三键 | 前面 1×16px 分隔线（左间距 20px），按钮 36×36、圆角 4px（图标 20px），与左侧图标按钮一致；主窗口为 40×40 圆形 |
 
 颜色按 `html[dark]` 切换：
 
@@ -1769,7 +1770,7 @@ M0 原型和 M1~M3 的主要功能已经实现，本节记录实现时补充的�
 | 小窗位置 | 上次的位置，按新尺寸限制在所在屏幕的工作区内 | 横竖切换后尺寸变了，原位置可能超出屏幕 |
 | 单窗口模式的小窗入口 | 只能从铺满的播放页进入，悬浮窗状态下不能进入 | 与 9.4 最后一条一致 |
 | 播放页 header 标题宽度 | 左右留白 = 两侧按钮组中较宽的一侧 + 80px，用 `ResizeObserver` 动态计算 | 8.3 要求标题居中、左右各留 80px，按钮组宽度随平台和单窗口模式变化 |
-| Windows 三键图标 | 优先用 `Segoe Fluent Icons` / `Segoe MDL2 Assets` 字形，非 Windows（开发预览）回退为 SVG | 7.4 的字形只在 Windows 上有 |
+| Windows 三键图标 | 统一用描边 SVG（线宽 2px；主窗口 24px、播放页 / 内置浏览器 20px，缩放比 1 和 5/6，1x 下不发虚），与左边的 Material 图标同一视觉粗细 | 不再依赖系统图标字体（Segoe Fluent Icons），跨平台一致 |
 | 窗口模式切换确认 | 设置 modal 里用 popover 浮在所选卡片上方，显示"切换后将重新打开当前视频"及取消 / 切换按钮，不弹原生对话框。popover 在顶层渲染，不被面板滚动裁剪，用 CSS anchor positioning 跟着卡片，卡片滚出可见区域时隐藏；底边有指向卡片的小箭头。上方放不下时放到下方、箭头朝上：由 `App.vue` 按卡片位置和弹框高度计算后写到 `data-side`（构建用的 lightningcss 不支持 `@container anchored()`，CSS 判断不了浏览器有没有自动翻转）。popover 打开期间改 `position-area`，Chromium 不会重新定位，换边时要关掉再打开一次；Esc、点击其它位置、再点当前模式的卡片、切换分组、关闭设置都会取消 | 焦点和键盘拦截都留在 modal 内；Esc 先关 popover，不关闭设置 |
 | 自定义代理 | 选"自定义"后填写地址、点"应用"才保存；格式不合法时不保存并提示 | 7.7 要求"格式不合法时不保存并提示"，边输边存会在输入过程中反复切代理 |
 | 设置 modal 的"关于" | 版本、Electron、Chromium 版本；检查更新；开源许可；免责声明（许可范围、YouTube 版权、使用风险、联系方式）；"与 YouTube、Google 没有关联"的说明 | 13.4、16.1 |

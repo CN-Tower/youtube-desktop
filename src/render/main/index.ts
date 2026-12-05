@@ -1,5 +1,5 @@
 import { isYouTubeHost } from '../../shared/urls'
-import { htmlClass, isEditable, onReady, whenRoot } from '../shared/dom'
+import { htmlClass, isEditable, onReady, whenBody, whenRoot } from '../shared/dom'
 import { jsb } from '../shared/jsb'
 import { installNavHook, randomToken } from '../shared/main-world-hook'
 import { currentTheme, watchTheme } from '../shared/theme'
@@ -99,7 +99,9 @@ export function startMainPage() {
   whenRoot(() => {
     // 本地页面（启动页、网络错误提示页）使用主界面主题，首帧、窗口底色一致（docs 11.3）
     if (onLocalPage) document.documentElement.toggleAttribute('dark', platform.theme === 'dark')
-    if (platform.hasWindowControls) document.documentElement.append(buildWindowControls('fixed'))
+    // 三键要挂在 body 里：挂在 <html> 下（body 之外）时 Chromium 不会把它的 no-drag 从 masthead
+    // 拖拽区域里减掉，按钮会被当成标题栏，没有 hover、点击变成拖动窗口（Windows 三键点不了）
+    if (platform.hasWindowControls) whenBody(() => document.body.append(buildWindowControls('fixed')))
     // 主题按钮的图标跟随当前主题
     watchTheme((t) => nav.setTheme(t))
     nav.setTheme(currentTheme())
