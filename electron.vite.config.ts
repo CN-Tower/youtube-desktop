@@ -1,3 +1,4 @@
+import { cpSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from 'electron-vite'
 import vue from '@vitejs/plugin-vue'
@@ -29,11 +30,30 @@ function vueForPreload(): Plugin {
   return plugin
 }
 
+/**
+ * 主进程静态资源（托盘图标等）原样复制到 app/main/assets，主进程用 import.meta.dirname 定位，开发和打包后路径一致。
+ * 不用 electron-vite 的 `?asset` 导入：它输出的文件名带 hash，macOS 的 `Template` 后缀和 `@2x` 查找都会失效。
+ */
+function copyMainAssets(): Plugin {
+  return {
+    name: 'copy-main-assets',
+    writeBundle() {
+      const dest = r('app/main/assets')
+      rmSync(dest, { recursive: true, force: true })
+      cpSync(r('src/main/assets'), dest, {
+        recursive: true,
+        filter: (src) => !src.endsWith('.DS_Store'),
+      })
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => ({
   // 构建输出放在 app/（默认是 out/），package.json 的 main 和 electron-builder.js 的 files 跟着改。
   // 主进程：package.json 为 "type": "module"，electron-vite 默认输出 ESM（app/main/index.js）。
   // electron-store 12 只提供 ESM，所以主进程必须是 ESM；dependencies 默认外置，运行时从 node_modules 加载。
   main: {
+    plugins: [copyMainAssets()],
     build: {
       outDir: 'app/main',
       rolldownOptions: {
