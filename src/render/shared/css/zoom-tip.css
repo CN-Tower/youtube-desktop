@@ -1,0 +1,33 @@
+/* ===== 缩放提示（docs 17.7）===== */
+#ytdc-zoom-tip {
+  position: fixed;
+  left: 50%;
+  bottom: 40px;
+  transform: translate(-50%, 8px);
+  z-index: 2147483100;
+  max-width: calc(100vw - 48px);
+  box-sizing: border-box;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+  font-family: 'Roboto', 'Arial', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s, transform 0.15s;
+  -webkit-app-region: no-drag;
+}
+#ytdc-zoom-tip.ytdc-zoom-tip-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+/* 小窗、悬浮窗内容隐藏，提示没有意义 */
+html.ytdc-mini #ytdc-zoom-tip,
+html.ytdc-float #ytdc-zoom-tip {
+  display: none !important;
+}

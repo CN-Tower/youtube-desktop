@@ -56,8 +56,16 @@ html[dark] #ytdc-player-header {
   --ytdc-line: rgba(255, 255, 255, 0.06);
   --ytdc-hover: rgba(255, 255, 255, 0.1);
 }
-/* 交通灯 x: 12 + 交通灯宽度 + 8px 间距（macOS 15 及以前 72px，macOS 26 起 80px） */
-html.ytdc-mac #ytdc-player-header { padding-left: calc(12px + var(--ytdc-tl-width, 52px) + 8px); }
+/*
+ * 交通灯 x: 12 + 交通灯宽度 + 8px 间距（macOS 15 及以前 72px，macOS 26 起 80px）。
+ * 缩小时按 DIP 下限保留，避免页面按比例变小后压到交通灯上（docs 17.7）。
+ */
+html.ytdc-mac #ytdc-player-header {
+  padding-left: max(
+    calc(12px + var(--ytdc-tl-width, 52px) + 8px),
+    calc((12px + var(--ytdc-tl-width, 52px) + 8px) / var(--ytdc-zoom, 1))
+  );
+}
 html.ytdc-mac.ytdc-fullscreen #ytdc-player-header { padding-left: 12px; }
 html.ytdc-win #ytdc-player-header { padding-right: 0; }
 
@@ -86,27 +94,27 @@ html.ytdc-win #ytdc-player-header { padding-right: 0; }
 }
 
 .ytdc-ph-home {
-  height: 32px;
-  padding: 0 12px;
+  height: 34px;
+  padding: 0 14px;
   border: 0;
   border-radius: 4px;
   background: var(--ytdc-hover);
   color: inherit;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
-.ytdc-ph-home svg { width: 20px; height: 20px; }
+.ytdc-ph-home svg { width: 22px; height: 22px; }
 .ytdc-ph-home:hover { filter: brightness(0.95); }
 html[dark] .ytdc-ph-home:hover { filter: brightness(1.3); }
 
 .ytdc-ph-btn {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   margin: 0 0 0 10px;
   padding: 0;
   border: 0;
@@ -119,7 +127,7 @@ html[dark] .ytdc-ph-home:hover { filter: brightness(1.3); }
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
-.ytdc-ph-btn svg { width: 20px; height: 20px; transition: transform 0.15s; }
+.ytdc-ph-btn svg { width: 22px; height: 22px; transition: transform 0.15s; }
 .ytdc-ph-btn:hover,
 .ytdc-ph-btn.ytdc-active { background: var(--ytdc-hover); }
 .ytdc-ph-pin svg { transform: rotate(45deg); }
@@ -243,8 +251,13 @@ html.ytdc-float-exiting body { opacity: 0 !important; }
 html.ytdc-mini #ytdc-mini-bar,
 html.ytdc-float #ytdc-mini-bar { display: flex; }
 html.ytdc-mini #ytdc-mini-bar { -webkit-app-region: drag; }
-/* 给交通灯留位：12 + 交通灯宽度 + 16（macOS 15 及以前 80px，与 docs 一致） */
-html.ytdc-mac.ytdc-mini #ytdc-mini-bar { padding-left: calc(12px + var(--ytdc-tl-width, 52px) + 16px); }
+/* 给交通灯留位：12 + 交通灯宽度 + 16（macOS 15 及以前 80px，与 docs 一致）；缩小时按 DIP 下限保留 */
+html.ytdc-mac.ytdc-mini #ytdc-mini-bar {
+  padding-left: max(
+    calc(12px + var(--ytdc-tl-width, 52px) + 16px),
+    calc((12px + var(--ytdc-tl-width, 52px) + 16px) / var(--ytdc-zoom, 1))
+  );
+}
 #ytdc-mini-bar.ytdc-visible { opacity: 1; pointer-events: auto; }
 html.ytdc-mini #ytdc-mini-bar:not(.ytdc-visible) { -webkit-app-region: no-drag; }
 .ytdc-mb-title {

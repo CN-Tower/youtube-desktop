@@ -20,6 +20,8 @@ export interface JsbPlatform {
   theme: 'dark' | 'light'
   /** 客户端语言（启动时确定，切换后需要重启） */
   language: Language
+  /** 页面加载时的窗口缩放比例（百分比），首帧用于交通灯预留 */
+  zoom: number
   /** 写入 --ytdc-tl-width 的样式 */
   css: string
 }

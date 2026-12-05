@@ -2,7 +2,7 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isLanguage, LANGUAGES, type MessageKey } from '../../shared/i18n'
 import type { AppInfo, UpdateStatus } from '../../shared/ipc'
-import { isValidProxyUrl, type MainTheme, type PlayerTheme, type ProxyMode, type Settings, type WindowMode } from '../../shared/settings'
+import { isValidProxyUrl, ZOOM_STEPS, type MainTheme, type PlayerTheme, type ProxyMode, type Settings, type WindowMode } from '../../shared/settings'
 import { t } from '../shared/i18n'
 import { jsb } from '../shared/jsb'
 import { MODAL_API, type SettingsTab } from './api'
@@ -31,12 +31,10 @@ const mainShortcuts: ShortcutItem[] = [
   { label: t('shortcutSwitchWindow'), keys: ['B', 'Ctrl+Tab'] },
   { label: t('shortcutBackForward'), keys: isMacUi ? ['⌘[', '⌘]'] : ['Alt+←', 'Alt+→'] },
   { label: t('shortcutReload'), keys: isMacUi ? ['⌘R'] : ['Ctrl+R', 'F5'] },
-  ...(isMacUi
-    ? [
-        { label: t('shortcutOpenSettings'), keys: ['⌘,'] },
-        { label: t('shortcutMainWindow'), keys: ['⌘0'] },
-      ]
-    : []),
+  { label: t('shortcutZoomOut'), keys: isMacUi ? ['⌘ + -'] : ['Ctrl + -'] },
+  { label: t('shortcutZoomIn'), keys: isMacUi ? ['⌘ + +'] : ['Ctrl + +'] },
+  { label: t('shortcutZoomReset'), keys: isMacUi ? ['⌘ + 0'] : ['Ctrl + 0'] },
+  ...(isMacUi ? [{ label: t('shortcutOpenSettings'), keys: ['⌘,'] }] : []),
 ]
 const playerShortcuts: ShortcutItem[] = [
   { label: t('shortcutBackToMain'), keys: ['A', 'B', 'Ctrl+Tab'] },
@@ -130,6 +128,13 @@ async function setPlayerTheme(mode: PlayerTheme) {
 function onPlayerThemeChange(e: Event) {
   const v = (e.target as HTMLSelectElement).value
   if (v === 'follow' || v === 'light' || v === 'dark') void setPlayerTheme(v)
+}
+
+// ---- 窗口缩放 ----
+async function setZoom(scale: number) {
+  if (!settings.value || settings.value.zoom === scale) return
+  const r = await jsb.invoke('settings:set', { zoom: scale as Settings['zoom'] })
+  if (r.ok) applySettings(r.settings)
 }
 
 // ---- 关闭主窗口时（仅 Windows）----
@@ -373,33 +378,6 @@ function openLink(url: string) {
                 <span class="row-desc">{{ t('mainThemeDesc') }}</span>
               </div>
               <div class="theme-grid" role="radiogroup" :aria-label="t('mainTheme')">
-              <label class="theme-card" :class="{ selected: (settings?.mainTheme ?? 'system') === 'system' }">
-                <input
-                  type="radio"
-                  name="ytdc-main-theme"
-                  value="system"
-                  :checked="(settings?.mainTheme ?? 'system') === 'system'"
-                  @change="setMainTheme('system')"
-                />
-                <span class="theme-preview system" aria-hidden="true">
-                  <span class="tp-half light">
-                    <span class="tp-side"></span>
-                    <span class="tp-main">
-                      <i class="tp-line w1"></i><i class="tp-line w2"></i><i class="tp-line accent"></i><i class="tp-pill"></i>
-                    </span>
-                  </span>
-                  <span class="tp-half dark">
-                    <span class="tp-side"></span>
-                    <span class="tp-main">
-                      <i class="tp-line w1"></i><i class="tp-line w2"></i><i class="tp-line accent"></i><i class="tp-pill"></i>
-                    </span>
-                  </span>
-                </span>
-                <span class="theme-name">{{ t('followSystem') }}</span>
-                <span class="check">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10" /></svg>
-                </span>
-              </label>
               <label class="theme-card" :class="{ selected: settings?.mainTheme === 'light' }">
                 <input
                   type="radio"
@@ -438,6 +416,33 @@ function openLink(url: string) {
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10" /></svg>
                 </span>
               </label>
+              <label class="theme-card" :class="{ selected: (settings?.mainTheme ?? 'system') === 'system' }">
+                <input
+                  type="radio"
+                  name="ytdc-main-theme"
+                  value="system"
+                  :checked="(settings?.mainTheme ?? 'system') === 'system'"
+                  @change="setMainTheme('system')"
+                />
+                <span class="theme-preview system" aria-hidden="true">
+                  <span class="tp-half light">
+                    <span class="tp-side"></span>
+                    <span class="tp-main">
+                      <i class="tp-line w1"></i><i class="tp-line w2"></i><i class="tp-line accent"></i><i class="tp-pill"></i>
+                    </span>
+                  </span>
+                  <span class="tp-half dark">
+                    <span class="tp-side"></span>
+                    <span class="tp-main">
+                      <i class="tp-line w1"></i><i class="tp-line w2"></i><i class="tp-line accent"></i><i class="tp-pill"></i>
+                    </span>
+                  </span>
+                </span>
+                <span class="theme-name">{{ t('followSystem') }}</span>
+                <span class="check">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10" /></svg>
+                </span>
+              </label>
               </div>
             </div>
 
@@ -460,26 +465,10 @@ function openLink(url: string) {
           </section>
 
           <section class="section">
-            <h3>{{ t('windowMode') }}</h3>
+            <h3>{{ t('window') }}</h3>
+            <h4 class="sub-title">{{ t('windowMode') }}</h4>
             <p class="note">{{ t('windowModeNote') }}</p>
             <div class="mode-grid">
-              <label class="mode-card" :class="{ selected: shownMode === 'multi', disabled: switching }">
-                <input
-                  type="radio"
-                  name="ytdc-mode"
-                  value="multi"
-                  :checked="shownMode === 'multi'"
-                  :disabled="switching"
-                  @change="chooseMode('multi')"
-                />
-                <span class="mode-head">
-                  <strong>{{ t('multiWindow') }}</strong>
-                  <span class="check" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10" /></svg>
-                  </span>
-                </span>
-                <span class="mode-desc">{{ t('multiWindowDesc') }}</span>
-              </label>
               <label class="mode-card" :class="{ selected: shownMode === 'single', disabled: switching }">
                 <input
                   type="radio"
@@ -497,6 +486,23 @@ function openLink(url: string) {
                 </span>
                 <span class="mode-desc">{{ t('singleWindowDesc') }}</span>
               </label>
+              <label class="mode-card" :class="{ selected: shownMode === 'multi', disabled: switching }">
+                <input
+                  type="radio"
+                  name="ytdc-mode"
+                  value="multi"
+                  :checked="shownMode === 'multi'"
+                  :disabled="switching"
+                  @change="chooseMode('multi')"
+                />
+                <span class="mode-head">
+                  <strong>{{ t('multiWindow') }}</strong>
+                  <span class="check" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10" /></svg>
+                  </span>
+                </span>
+                <span class="mode-desc">{{ t('multiWindowDesc') }}</span>
+              </label>
             </div>
             <div v-if="pendingMode" class="confirm" role="alertdialog" :aria-label="t('confirmSwitch')">
               <span>{{ t('switchConfirm') }}</span>
@@ -507,6 +513,35 @@ function openLink(url: string) {
             </div>
             <p v-if="switching" class="status">{{ t('switching') }}</p>
             <p v-if="modeError" class="error">{{ modeError }}</p>
+
+            <div class="row zoom-row">
+              <div class="row-text">
+                <span class="row-title">{{ t('windowZoom') }}</span>
+                <span class="row-desc">
+                  {{ t('windowZoomDesc', { mod: isMacUi ? '⌘' : 'Ctrl' }) }} <strong>{{ t('zoomShortcutKeys') }}</strong>
+                </span>
+              </div>
+              <div class="row-actions">
+                <select
+                  class="select"
+                  :value="String(settings?.zoom ?? 100)"
+                  :aria-label="t('windowZoom')"
+                  @change="setZoom(Number(($event.target as HTMLSelectElement).value))"
+                >
+                  <option v-for="n in ZOOM_STEPS" :key="n" :value="String(n)">
+                    {{ n }}%{{ n === 100 ? t('zoomDefaultSuffix') : '' }}
+                  </option>
+                </select>
+                <button
+                  type="button"
+                  class="btn secondary"
+                  :disabled="(settings?.zoom ?? 100) === 100"
+                  @click="setZoom(100)"
+                >
+                  {{ t('resetZoom') }}
+                </button>
+              </div>
+            </div>
           </section>
 
         </section>

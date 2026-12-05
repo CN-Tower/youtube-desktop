@@ -23,9 +23,18 @@ test('invalid custom proxy is rejected', () => {
   expect(r.ok).toBe(false)
 })
 
+test('zoom only accepts supported steps', () => {
+  const ok = applySettingsPatch(DEFAULT_SETTINGS, { zoom: 125 })
+  expect(ok.ok).toBe(true)
+  if (ok.ok) expect(ok.settings.zoom).toBe(125)
+  expect(applySettingsPatch(DEFAULT_SETTINGS, { zoom: 130 }).ok).toBe(false)
+  expect(applySettingsPatch(DEFAULT_SETTINGS, { zoom: '125' }).ok).toBe(false)
+})
+
 test('normalizeSettings resets invalid values', () => {
-  const { settings, fixed } = normalizeSettings({ windowMode: 'weird', proxy: { mode: 'custom', url: 'bad' } })
+  const { settings, fixed } = normalizeSettings({ windowMode: 'weird', zoom: 130, proxy: { mode: 'custom', url: 'bad' } })
   expect(settings.windowMode).toBe('single')
+  expect(settings.zoom).toBe(100)
   expect(settings.proxy.mode).toBe('system')
-  expect(fixed).toEqual(['windowMode', 'proxy'])
+  expect(fixed).toEqual(['windowMode', 'zoom', 'proxy'])
 })

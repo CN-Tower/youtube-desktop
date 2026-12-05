@@ -8,6 +8,14 @@ export type MainTheme = 'system' | 'light' | 'dark'
 /** 播放页主题：跟随主窗口（默认）、固定浅色 / 深色 */
 export type PlayerTheme = 'follow' | 'light' | 'dark'
 
+/** 窗口缩放档位（百分比），100 为默认 */
+export const ZOOM_STEPS = [50, 67, 75, 80, 90, 100, 110, 125, 175, 200] as const
+export type ZoomPercent = (typeof ZOOM_STEPS)[number]
+
+export function isZoomPercent(v: unknown): v is ZoomPercent {
+  return typeof v === 'number' && (ZOOM_STEPS as readonly number[]).includes(v)
+}
+
 export interface ProxySettings {
   mode: ProxyMode
   url: string
@@ -23,6 +31,8 @@ export interface Settings {
   mainTheme: MainTheme
   /** 播放页可以单独设置主题，默认跟随主窗口 */
   playerTheme: PlayerTheme
+  /** 窗口缩放（百分比），默认 100 */
+  zoom: ZoomPercent
   /** 登录系统后自动启动 */
   launchAtLogin: boolean
   /** 禁用 GPU 硬件加速，重启客户端后生效 */
@@ -38,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   closeMainWindow: 'quit',
   mainTheme: 'system',
   playerTheme: 'follow',
+  zoom: 100,
   launchAtLogin: false,
   disableGpu: false,
   language: DEFAULT_LANGUAGE,
@@ -46,7 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /** 设置 modal 可以通过 settings:set 修改的字段。windowMode 只能走 window-mode:set（docs 10）。 */
 export type SettingsPatch = Partial<
-  Pick<Settings, 'closeMainWindow' | 'mainTheme' | 'playerTheme' | 'launchAtLogin' | 'disableGpu' | 'language' | 'proxy'>
+  Pick<Settings, 'closeMainWindow' | 'mainTheme' | 'playerTheme' | 'zoom' | 'launchAtLogin' | 'disableGpu' | 'language' | 'proxy'>
 >
 
 const PROXY_RE = /^(https?|socks5?):\/\/(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+):(\d{1,5})$/
@@ -85,6 +96,10 @@ export function applySettingsPatch(current: Settings, patch: unknown): PatchResu
       return { ok: false, error: '播放页主题选项不正确' }
     }
     next.playerTheme = p.playerTheme
+  }
+  if ('zoom' in p) {
+    if (!isZoomPercent(p.zoom)) return { ok: false, error: '窗口缩放选项不正确' }
+    next.zoom = p.zoom
   }
   if ('launchAtLogin' in p) {
     if (typeof p.launchAtLogin !== 'boolean') return { ok: false, error: '开机自启选项不正确' }
@@ -125,6 +140,8 @@ export function normalizeSettings(raw: unknown): { settings: Settings; fixed: st
   else if (r.mainTheme !== undefined) fixed.push('mainTheme')
   if (r.playerTheme === 'follow' || r.playerTheme === 'light' || r.playerTheme === 'dark') s.playerTheme = r.playerTheme
   else if (r.playerTheme !== undefined) fixed.push('playerTheme')
+  if (isZoomPercent(r.zoom)) s.zoom = r.zoom
+  else if (r.zoom !== undefined) fixed.push('zoom')
   if (typeof r.launchAtLogin === 'boolean') s.launchAtLogin = r.launchAtLogin
   else if (r.launchAtLogin !== undefined) fixed.push('launchAtLogin')
   if (typeof r.disableGpu === 'boolean') s.disableGpu = r.disableGpu

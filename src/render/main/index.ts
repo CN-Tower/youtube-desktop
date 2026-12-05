@@ -7,6 +7,9 @@ import { buildWindowControls } from '../shared/window-controls'
 import controlsCss from '../shared/css/controls.css?inline'
 import fixedButtonsCss from '../shared/css/fixed-buttons.css?inline'
 import mainCss from '../shared/css/main.css?inline'
+import zoomTipCss from '../shared/css/zoom-tip.css?inline'
+import { initZoom } from '../shared/zoom'
+import { initZoomTip } from '../shared/zoom-tip'
 import { initFixedButtons } from './fixed-buttons'
 import { initNav } from './masthead'
 import { initMediaBlock } from './media-block'
@@ -32,11 +35,14 @@ export function startMainPage() {
   // 2. 样式：顶层 insertCSS 即可生效，首帧就是让位后的布局
   jsb.insertCSS(mainCss)
   jsb.insertCSS(fixedButtonsCss)
+  jsb.insertCSS(zoomTipCss)
   jsb.insertCSS(platform.css)
   if (platform.hasWindowControls) jsb.insertCSS(controlsCss)
 
-  // 3. 平台类名
+  // 3. 平台类名；窗口缩放（docs 17.7）：--ytdc-zoom 与缩放提示
   htmlClass(platform.isMacUi ? 'ytdc-mac' : 'ytdc-win', true)
+  initZoom()
+  initZoomTip()
 
   jsb.on('window:state', (s) => htmlClass('ytdc-fullscreen', s.fullscreen))
   jsb.on('main:covered', (covered) => htmlClass('ytdc-main-covered', covered))
