@@ -206,6 +206,7 @@ youtube-desktop/
 │  │  ├─ nav-guard.ts             # will-navigate、window.open、外链
 │  │  ├─ ipc-router.ts            # 通道注册与调用方校验
 │  │  ├─ settings.ts              # 设置读写、校验、广播
+│  │  ├─ zoom.ts                  # 窗口缩放：比例、快捷键、最小尺寸 / 交通灯换算
 │  │  ├─ theme.ts                 # 主题内存 / 持久化、PREF
 │  │  ├─ cookies.ts               # Cookie 写回（hostOnly / domain）
 │  │  ├─ player-session.ts        # 播放页分区 Cookie 同步
@@ -241,6 +242,8 @@ youtube-desktop/
 │  │     ├─ theme.ts              # YouTube 页面 html[dark] 监听
 │  │     ├─ i18n.ts               # t()：按 MessageKey 取客户端 UI 文案
 │  │     ├─ window-controls.ts    # Windows 三键
+│  │     ├─ zoom.ts               # --ytdc-zoom：交通灯预留按 DIP 下限
+│  │     ├─ zoom-tip.ts           # 缩放轻提示
 │  │     └─ css/                  # 以 ?inline 导入的样式
 │  └─ shared/
 │     ├─ ipc.ts                   # 通道、载荷类型、允许的调用方
@@ -873,7 +876,7 @@ Shorts 默认在主窗口内浏览和播放：
 
 设置 modal → 快捷键，只读展示主界面和播放页的快捷键；按键提示按平台显示（macOS 用 `⌘`，Windows 用 `Alt` / `Ctrl`）：
 
-- 主界面：B / Ctrl+Tab 切换主窗口与播放页；后退 / 前进（macOS `⌘[` / `⌘]`，Windows `Alt+←` / `Alt+→`）；刷新（macOS `⌘R`，Windows `Ctrl+R` / `F5`）；macOS 另有 `⌘,` 打开设置、`⌘0` 回到主界面。
+- 主界面：B / Ctrl+Tab 切换主窗口与播放页；后退 / 前进（macOS `⌘[` / `⌘]`，Windows `Alt+←` / `Alt+→`）；刷新（macOS `⌘R`，Windows `Ctrl+R` / `F5`）；macOS 另有 `⌘,` 打开设置；窗口缩放：Ctrl（macOS 为 `⌘`）+ `-` / `+` / `0` 缩小、放大、恢复 100%。
 - 播放页：A / B / Ctrl+Tab 回到主界面；S 小窗播放 / 恢复；Esc 退出小窗（播放器全屏时交给 YouTube）。
 - 输入框、搜索框内不响应单字母快捷键；Ctrl+Tab 由主进程处理，输入时也生效（7.11、8.9）。
 
@@ -959,11 +962,11 @@ Windows
 | --- | --- |
 | header | 高 48px，左右内边距 12px，`position: fixed; top: 0`，可拖拽 |
 | macOS 左侧留白 | 65px，对应交通灯 `{ x: 12, y: 16 }` |
-| 打开主界面 | 高 32px，左右内边距 12px，圆角 4px，图标 20px + 文字，有底色 |
-| 后退 / 前进 / 刷新 | 32×32 图标按钮，左间距 10px；位于“打开主界面”右边（单窗口模式在“关闭当前页”右边），后退 / 前进无历史时禁用，刷新时图标旋转 |
-| 关闭当前页 | 32×32 图标按钮，位于"打开主界面"右侧，只在单窗口模式显示 |
+| 打开主界面 | 高 34px，左右内边距 14px，圆角 4px，图标 22px + 14px 文字，有底色 |
+| 后退 / 前进 / 刷新 | 36×36 图标按钮（图标 22px），左间距 10px；位于“打开主界面”右边（单窗口模式在“关闭当前页”右边），后退 / 前进无历史时禁用，刷新时图标旋转 |
+| 关闭当前页 | 36×36 图标按钮（图标 22px），位于"打开主界面"右侧，只在单窗口模式显示 |
 | 标题 | 居中，单行省略，左右各留 80px |
-| 固定、小窗、设置 | 32×32，圆角 4px，左间距 10px；默认针尖朝左下，固定后针尖朝下。设置在小窗右边，点击切到主窗口并打开设置 modal 的"窗口"分组 |
+| 固定、小窗、设置 | 36×36（图标 22px），圆角 4px，左间距 10px；默认针尖朝左下，固定后针尖朝下。设置在小窗右边，点击切到主窗口并打开设置 modal 的"窗口"分组 |
 | Windows 三键 | 前面 1×16px 分隔线（左间距 20px），按钮宽 46px、高 48px，与主窗口三键同一实现 |
 
 颜色按 `html[dark]` 切换：
@@ -1370,6 +1373,8 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `settings:get` | 页面 → 主进程 | - | main | 返回完整设置 |
 | `settings:set` | 页面 → 主进程 | `Partial<Settings>` | main | 按 schema 校验，未知字段丢弃；不能修改 `windowMode` |
 | `settings:changed` | 主进程 → 页面 | `Settings` | - | 广播给主页面 |
+| `zoom:changed` | 主进程 → 页面 | `number` | - | 窗口缩放变化（百分比）：主界面、播放页更新 `--ytdc-zoom` |
+| `zoom:tip` | 主进程 → 页面 | `{ scale, limit? }` | - | 快捷键调整缩放后的轻提示（17.7） |
 | `settings:open` | 主进程 → 页面 | `{ tab?: 'general' \| 'window' \| 'network' \| 'shortcuts' \| 'about' }` | - | 打开设置 modal；应用菜单传 `general`，播放页设置按钮传 `window`（界面标签为“外观”） |
 | `window-mode:set` | 页面 → 主进程 | `'multi' \| 'single'` | main | 9.1，返回 `{ ok, reason? }` |
 | `window-mode:switching` | 主进程 → 页面 | `boolean` | - | 发给主页面 |
@@ -1381,6 +1386,8 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 单窗口模式下，播放视图的 webContents 登记为 `player` 角色，宿主窗口为主窗口。窗口类通道用"登记的宿主窗口"而不是 `BrowserWindow.fromWebContents` 查找作用对象：视图被移除（关闭播放页）后后者会返回 null。
 
 `app:language` 是同步 IPC（`ipcRenderer.sendSync`），不在 `InvokeChannels` 里：preload 在每次页面加载时读取当前语言，所以切换语言后刷新页面就能拿到新文案，不需要重建 webContents。
+
+`app:zoom` 是同步 IPC（`ipcRenderer.sendSync`），不在 `InvokeChannels` 里：preload 在每次页面加载时读取当前缩放比例，首帧就能设置 `--ytdc-zoom`。不能用 `additionalArguments`：它是窗口创建时的固定值，页面完整导航后会读到旧比例。运行中变化走 `zoom:changed` 推送。
 
 ## 11. 配置与存储
 
@@ -1394,6 +1401,7 @@ export interface Settings {
   closeMainWindow: 'quit' | 'tray'           // 退出客户端 / 隐藏到托盘
   mainTheme: 'system' | 'light' | 'dark'     // 主界面主题（整个主窗口），默认跟随系统
   playerTheme: 'follow' | 'light' | 'dark'   // 播放页单独主题，默认跟随主窗口
+  zoom: 50 | 67 | 75 | 80 | 90 | 100 | 110 | 125 | 175 | 200  // 窗口缩放（百分比），默认 100
   launchAtLogin: boolean                     // 开机自启
   disableGpu: boolean                        // 禁用 GPU 加速，重启后生效
   language: 'zh' | 'en'                      // 客户端语言，切换后重新加载页面
@@ -1406,6 +1414,7 @@ export const DEFAULT_SETTINGS: Settings = {
   closeMainWindow: 'quit',
   mainTheme: 'system',
   playerTheme: 'follow',
+  zoom: 100,
   launchAtLogin: false,
   disableGpu: false,
   language: 'zh',
@@ -1418,6 +1427,7 @@ export const DEFAULT_SETTINGS: Settings = {
 - 代理：`system` 对应 `session.setProxy({ mode: 'system' })`，`direct` 对应 `{ mode: 'direct' }`，`custom` 对应 `{ proxyRules: url, proxyBypassRules: '<local>' }`。切换后重新加载主窗口和播放页。
 - 开机自启：启动时和设置变化时调用 `configureLoginItem()` → `app.setLoginItemSettings({ openAtLogin })`；开发模式（`!app.isPackaged`）跳过，避免把 Electron 二进制写进登录项。
 - 禁用 GPU 加速：主进程在 `app.whenReady()` 之前读取 `disableGpu`，为 true 时调用 `app.disableHardwareAcceleration()`；修改后需要重启客户端。`app:info` 返回本次启动实际应用的 `disableGpuApplied`，设置弹窗用它判断底部是否显示重启按钮。
+- 窗口缩放：`zoom` 只能取固定档位，`settings:set` 校验后立即应用并持久化（17.7）。
 
 ### 11.2 窗口状态
 
@@ -1620,6 +1630,7 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 8. 设置 modal：打开后按 `/`、`k` 不触发 YouTube 快捷键；Esc、遮罩、✕ 都能关闭；Windows 下点遮罩顶部不会拖动窗口。
 9. 右下角悬浮按钮：页面下滑超过 100px 出现"回到顶部"，点击回到顶部后隐藏；打开视频后出现播放中的动态图标按钮，点击能回到播放页，关闭播放页后按钮消失；"打开播放页"固定在"回到顶部"上方、回到顶部隐藏时不下移；单窗口悬浮窗默认在按钮左侧、不遮挡按钮；浅色 / 深色主题颜色正确。
 10. 窗口切换快捷键：主界面按 B 或 Ctrl+Tab 切到播放页（单窗口为恢复悬浮窗）；播放页按 B 或 Ctrl+Tab 回到主界面；在主界面搜索框、设置 modal 输入框里输入 B 不触发切换；设置 modal 中焦点在按钮、单选项等非输入位置时按 B 能切换窗口；输入框里按 Ctrl+Tab 仍切换。
+11. 窗口缩放：外观设置里选择各档位后，主窗口和播放页的文字、界面立即变化并持久化；Ctrl（macOS 为 ⌘）+ `=` / `-` / `0` 放大、缩小、恢复 100%，窗口下方居中显示提示；到达 200% / 50% 只提示不再变化；macOS 交通灯在放大、缩小时仍在 header 内、不压住页面按钮；Windows 三键跟随页面缩放。
 
 **播放页**
 
@@ -1808,6 +1819,18 @@ IPC 在第 10 节的基础上增加了这些通道（`src/shared/ipc.ts`）：`p
 需要真实指针或真实按键、留给人工测试的项：拖动 masthead 和播放页 header 移动窗口，搜索框、按钮、抽屉上不会误拖；双击标题栏（17.5 第 2 项）；macOS 应用菜单快捷键 `Cmd+[`、`Cmd+]`、`Cmd+R`、`Cmd+W`、`Cmd+,`（CDP 派发的按键不会触发应用菜单）；小窗拖动边缘时保持比例；小窗悬浮条随真实鼠标移入移出显示、隐藏，以及 macOS 交通灯随之显示；悬浮窗拖动，并且不能拖到 header 上；单窗口模式切到其它应用再切回来，快捷键直接对播放页生效（第 6 条）；播放器全屏和退出全屏（第 2 条）。
 
 Windows 相关的用例都没有测（这台机器是 Mac），包括三键、缩放 150% / 200%、托盘、"关闭主窗口时"设置、9.7 的各项复测。
+
+### 17.7 窗口缩放（2026-12-05）
+
+设置 modal → 外观 → 窗口 → 窗口缩放（窗口模式下方的最后一行），可选 50%、67%、75%、80%、90%、100%、110%、125%、175%、200%，默认 100%。快捷键 Ctrl（macOS 为 ⌘）+ `=` / `-` / `0` 放大、缩小、恢复 100%，改变时在按下快捷键的页面下方居中显示 1.5s 提示。实现参考 bilibili-electron 的页面缩放方案，按本项目的两个窗口简化。
+
+- 用 Chromium 的页面缩放（`webContents.setZoomFactor`），不改页面 CSS。全局统一比例，作用于主窗口、播放窗口和单窗口模式的播放视图；每个 `webContents` 创建时应用一次，`did-navigate` / `did-navigate-in-page` 后再校正一次（Chromium 的缩放值按 host 记录，可能恢复旧值）。
+- 比例保存在 `Settings.zoom`，设置页修改走 `settings:set { zoom }`，立即生效并持久化。下拉框旁有「恢复 100%」按钮，已是 100% 时禁用。
+- 快捷键在主进程的 `before-input-event` 里处理（`src/main/zoom.ts`）：macOS 只认 ⌘，其它平台只认 Ctrl；同时匹配 `key` 和 `code`，兼容 Shift 组合、非美式键盘和小键盘；长按不连续缩放，输入框里也生效。应用菜单的"实际大小 / 放大 / 缩小"只显示快捷键（`registerAccelerator: false`），实际按键由 `before-input-event` 处理，不会触发两次；原先"主界面"的 `Cmd+0` 加速度被移除，避免和恢复 100% 冲突。
+- 提示通过 `zoom:tip` 推送，主界面和播放页都挂载 `zoom-tip.ts`，文案分"缩放比例 / 已恢复 100% / 已到最大 / 已到最小"；连续按键替换文案并重新计时。小窗、悬浮窗内容隐藏时不显示。设置页下拉框修改比例不弹提示。
+- 窗口最小尺寸按比例换算（`scaleMinSize`）：页面 CSS 视口不小于 1000×640（主窗口）、640×400（播放窗口）；换算后的值按所在屏幕工作区收窄，避免大比例下窗口放不进屏幕。
+- macOS 交通灯按 DIP 定位、页面 header 按 CSS 缩放：交通灯位置以按钮组中心为基准换算（`scaleTrafficLight`），放大时随预留区域右移、保持垂直居中，缩小时水平位置不变；页面 header / 抽屉 / 小窗悬浮条按 DIP 下限预留空间（`--ytdc-zoom`，`max(基础值, 基础值 / 缩放系数)`），50% 时交通灯也不会压住页面按钮。Windows 三键在页面 DOM 里，跟随页面缩放，不需要额外处理。
+- 页面首帧的 `--ytdc-zoom` 由 preload 通过同步 IPC `app:zoom` 读取（完整导航后仍是最新比例），之后跟随 `zoom:changed` 推送更新。
 
 ## 附录 A：YouTube 选择器
 

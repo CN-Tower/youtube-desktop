@@ -10,8 +10,9 @@ import { attachNavGuard } from '../nav-guard'
 import { syncPlayerSession } from '../player-session'
 import { getStore } from '../store'
 import { effectivePlayerTheme, themeBackground } from '../theme'
+import { scaleMinSize, scaleTrafficLight } from '../zoom'
 import { getMainWindow, loadInMain, mainContents, showMainWindow } from './main-window'
-import { initTrafficLight, MAIN_TRAFFIC_LIGHT, PLAYER_TRAFFIC_LIGHT, setTrafficLight, setTrafficLightVisible } from './traffic-light'
+import { initTrafficLight, MAIN_TRAFFIC_LIGHT, PLAYER_TRAFFIC_LIGHT, reapplyTrafficLight, setTrafficLight, setTrafficLightVisible } from './traffic-light'
 import {
   MAIN_WINDOW,
   PLAYER_WINDOW,
@@ -171,6 +172,19 @@ export abstract class PlayerHost {
   floatExitReady(): void {}
   /** 主题变化：单窗口更新播放视图底色，避免浅色主题下页面加载前是黑屏 */
   setTheme(_theme: 'dark' | 'light'): void {}
+
+  /** 窗口缩放变化：交通灯按新比例摆放，正常尺寸的最小尺寸重新换算（小窗退出时再应用） */
+  onZoomChanged() {
+    const win = this.hostWindow()
+    if (!win) return
+    reapplyTrafficLight(win)
+    if (this.state.mini) return
+    const [minWidth, minHeight] = this.normalMinSize()
+    win.setMinimumSize(minWidth, minHeight)
+    if (win.isMaximized() || win.isFullScreen()) return
+    const [width, height] = win.getSize()
+    if (width < minWidth || height < minHeight) win.setSize(Math.max(width, minWidth), Math.max(height, minHeight))
+  }
 
   /**
    * 播放页主题变化（设置切换、跟随模式下主窗口变化）：同步播放页分区的 PREF 后按当前进度重新加载。
@@ -450,19 +464,23 @@ export class MultiWindowHost extends PlayerHost {
     return playerWindowState
   }
   protected normalMinSize(): [number, number] {
-    return [PLAYER_WINDOW.minWidth, PLAYER_WINDOW.minHeight]
+    return scaleMinSize(PLAYER_WINDOW.minWidth, PLAYER_WINDOW.minHeight, this.hostWindow()?.getBounds())
   }
 
   private ensureWindow(): BrowserWindow {
     const existing = this.hostWindow()
     if (existing) return existing
+    const bounds = playerWindowState.bounds()
+    const [minWidth, minHeight] = scaleMinSize(PLAYER_WINDOW.minWidth, PLAYER_WINDOW.minHeight, bounds)
     const win = new BrowserWindow({
-      ...playerWindowState.bounds(),
-      minWidth: PLAYER_WINDOW.minWidth,
-      minHeight: PLAYER_WINDOW.minHeight,
+      ...bounds,
+      width: Math.max(bounds.width, minWidth),
+      height: Math.max(bounds.height, minHeight),
+      minWidth,
+      minHeight,
       show: false,
       titleBarStyle: 'hidden',
-      ...(IS_MAC ? { trafficLightPosition: PLAYER_TRAFFIC_LIGHT } : {}),
+      ...(IS_MAC ? { trafficLightPosition: scaleTrafficLight(PLAYER_TRAFFIC_LIGHT) } : {}),
       backgroundColor: themeBackground(effectivePlayerTheme()),
       webPreferences: webPreferences('player'),
     })
@@ -649,7 +667,7 @@ export class SingleWindowHost extends PlayerHost {
     return mainWindowState
   }
   protected normalMinSize(): [number, number] {
-    return [MAIN_WINDOW.minWidth, MAIN_WINDOW.minHeight]
+    return scaleMinSize(MAIN_WINDOW.minWidth, MAIN_WINDOW.minHeight, this.hostWindow()?.getBounds())
   }
   canEnterMini() {
     return this.state.opened && this.state.shown // 小窗只能从铺满的播放页进入
@@ -985,6 +1003,10 @@ export class PlayerManager {
 
   setTheme(theme: 'dark' | 'light') {
     this.host.setTheme(theme)
+  }
+
+  onZoomChanged() {
+    this.host.onZoomChanged()
   }
 
   onSwitching(fn: (switching: boolean) => void) {

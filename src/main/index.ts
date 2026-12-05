@@ -1,5 +1,5 @@
 import { app, BrowserWindow, ipcMain, nativeTheme, systemPreferences, type WebContents } from 'electron'
-import { LANGUAGE_CHANNEL, type AppInfo, type SettingsTab } from '../shared/ipc'
+import { LANGUAGE_CHANNEL, ZOOM_CHANNEL, type AppInfo, type SettingsTab } from '../shared/ipc'
 import type { Language } from '../shared/i18n'
 import { classify, isShortsUrl } from '../shared/urls'
 import { appState } from './app-state'
@@ -15,8 +15,9 @@ import { settings } from './settings'
 import { applyThemeCookie, initTheme, resolveMainTheme, setCurrentTheme, themeBackground } from './theme'
 import { destroyTray, ensureTray, refreshTray } from './tray'
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
-import { createMainWindow, getMainWindow, type MainWindowHooks, loadInMain, mainContents, reloadMain, showMainWindow } from './windows/main-window'
+import { applyZoomToMainWindow, createMainWindow, getMainWindow, type MainWindowHooks, loadInMain, mainContents, reloadMain, showMainWindow } from './windows/main-window'
 import { PlayerManager } from './windows/player-host'
+import { initZoom, onZoomApplied, zoomPercent } from './zoom'
 
 // 开发时可以用 YTDC_USER_DATA 指定独立的数据目录（测试、并行调试用）
 if (IS_DEV && process.env.YTDC_USER_DATA) app.setPath('userData', process.env.YTDC_USER_DATA)
@@ -294,6 +295,8 @@ app.on('web-contents-created', (_e, wc) => {
 
 app.whenReady().then(async () => {
   const s = settings().get()
+  // 窗口创建前确定缩放比例：窗口最小尺寸、交通灯位置、页面首帧的 --ytdc-zoom 都按它
+  initZoom()
   await setupSession(s.proxy, s.language)
   // 窗口创建前恢复上次的主题：底色、本地启动页，并把主题写回 YouTube 的 PREF cookie（11.3）
   if (initTheme()) await applyThemeCookie(youtubeSession())
@@ -320,10 +323,18 @@ app.whenReady().then(async () => {
   ipcMain.on(LANGUAGE_CHANNEL, (event) => {
     event.returnValue = settings().get().language
   })
+  ipcMain.on(ZOOM_CHANNEL, (event) => {
+    event.returnValue = zoomPercent()
+  })
   createMainWindow(mainHooks)
 
   players = new PlayerManager(s.windowMode, { closeMainWindow: closeMainWindowByUser }, (mode) => settings().setWindowMode(mode))
   players.onSwitching((v) => push(mainContents(), 'window-mode:switching', v))
+  // 缩放时窗口最小尺寸、macOS 交通灯位置跟着换算（页面本身的缩放由 zoom 模块处理）
+  onZoomApplied(() => {
+    applyZoomToMainWindow()
+    players.current.onZoomChanged()
+  })
 
   settings().onChange((next, prev) => {
     push(mainContents(), 'settings:changed', next)

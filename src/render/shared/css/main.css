@@ -25,8 +25,16 @@ html[dark] ytd-masthead,
 html[dark] ytd-masthead.shell {
   background-color: var(--yt-spec-base-background, #0f0f0f) !important;
 }
-/* 交通灯让位：交通灯宽度 + 16px（macOS 15 及以前 52 + 16 = 68px，与 docs 一致；macOS 26 起 60 + 16 = 76px） */
-html.ytdc-mac { --ytdc-tl-space: calc(var(--ytdc-tl-width, 52px) + 16px); }
+/*
+ * 交通灯让位：交通灯宽度 + 16px（macOS 15 及以前 52 + 16 = 68px，与 docs 一致；macOS 26 起 60 + 16 = 76px）。
+ * 缩小时页面 CSS 尺寸会变小，而交通灯按 DIP 定位、大小不变，预留空间按 DIP 下限保留（docs 17.7）。
+ */
+html.ytdc-mac {
+  --ytdc-tl-space: max(
+    calc(var(--ytdc-tl-width, 52px) + 16px),
+    calc((var(--ytdc-tl-width, 52px) + 16px) / var(--ytdc-zoom, 1))
+  );
+}
 
 html.ytdc-mac ytd-masthead #start {
   padding-left: var(--ytdc-tl-space) !important;

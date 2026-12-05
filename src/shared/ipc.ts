@@ -70,6 +70,12 @@ export type SettingsSetResult = { ok: true; settings: Settings } | { ok: false; 
 
 export type FloatDragPhase = 'start' | 'move' | 'end'
 
+/** 快捷键调整缩放后的提示：达到上下限时不再变化，只显示提示 */
+export interface ZoomTip {
+  scale: number
+  limit?: 'min' | 'max'
+}
+
 export type LogLevel = 'info' | 'warn' | 'error'
 
 /** 页面 → 主进程，单向（ipcRenderer.send） */
@@ -130,6 +136,10 @@ export interface PushChannels {
   'player:main-state': PlayerMainState
   'player:hover': HoverState
   'settings:changed': Settings
+  /** 窗口缩放变化（百分比）：页面更新 --ytdc-zoom */
+  'zoom:changed': number
+  /** 快捷键调整缩放后的轻提示 */
+  'zoom:tip': ZoomTip
   'window-mode:switching': boolean
   'update:status': UpdateStatus
   /** 主进程请求主页面打开设置 modal（应用菜单"设置…"、播放页设置按钮） */
@@ -193,3 +203,5 @@ export const ARG_TL_WIDTH = '--ytdc-tl-width='
 export const ARG_THEME = '--ytdc-theme='
 /** preload 在页面加载时同步读取当前客户端语言（刷新即可切换语言） */
 export const LANGUAGE_CHANNEL = 'app:language'
+/** preload 在页面加载时同步读取当前窗口缩放比例；完整导航后窗口的 additionalArguments 是旧值，不能用来初始化 */
+export const ZOOM_CHANNEL = 'app:zoom'

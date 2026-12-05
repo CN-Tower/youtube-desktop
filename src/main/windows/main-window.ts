@@ -8,6 +8,7 @@ import { allowLocalPage, pushNavState, pushWindowState, registerContents, push }
 import { log } from '../log'
 import { attachNavGuard } from '../nav-guard'
 import { resolveMainTheme, themeBackground } from '../theme'
+import { scaleMinSize, scaleTrafficLight } from '../zoom'
 import { initTrafficLight, MAIN_TRAFFIC_LIGHT, setTrafficLightVisible } from './traffic-light'
 import { MAIN_WINDOW, mainWindowState } from './window-state'
 import { webPreferences } from './web-preferences'
@@ -85,16 +86,33 @@ export function loadInMain(url: string) {
   showMainWindow()
 }
 
+/**
+ * 按当前缩放比例设置主窗口最小尺寸（页面 CSS 视口不小于设计尺寸），
+ * 当前尺寸小于最小尺寸时同步放大；最大化、全屏时不处理。
+ */
+export function applyZoomToMainWindow() {
+  const win = getMainWindow()
+  if (!win) return
+  const [minWidth, minHeight] = scaleMinSize(MAIN_WINDOW.minWidth, MAIN_WINDOW.minHeight, win.getBounds())
+  win.setMinimumSize(minWidth, minHeight)
+  if (win.isMaximized() || win.isFullScreen()) return
+  const [width, height] = win.getSize()
+  if (width < minWidth || height < minHeight) win.setSize(Math.max(width, minWidth), Math.max(height, minHeight))
+}
+
 export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
   const bounds = mainWindowState.bounds()
+  const [minWidth, minHeight] = scaleMinSize(MAIN_WINDOW.minWidth, MAIN_WINDOW.minHeight, bounds)
   const win = new BrowserWindow({
     ...bounds,
-    minWidth: MAIN_WINDOW.minWidth,
-    minHeight: MAIN_WINDOW.minHeight,
+    width: Math.max(bounds.width, minWidth),
+    height: Math.max(bounds.height, minHeight),
+    minWidth,
+    minHeight,
     show: false,
     title: 'Tube Desktop',
     titleBarStyle: 'hidden', // mac 保留交通灯；Windows 去掉标题栏，保留缩放边框
-    ...(IS_MAC ? { trafficLightPosition: MAIN_TRAFFIC_LIGHT } : {}),
+    ...(IS_MAC ? { trafficLightPosition: scaleTrafficLight(MAIN_TRAFFIC_LIGHT) } : {}),
     backgroundColor: themeBackground(resolveMainTheme()),
     webPreferences: webPreferences('main'),
   })

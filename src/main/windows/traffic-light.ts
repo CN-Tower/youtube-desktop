@@ -1,5 +1,6 @@
 import type { BrowserWindow, Point } from 'electron'
 import { IS_MAC, UI_MAC } from '../env'
+import { scaleTrafficLight } from '../zoom'
 
 /**
  * macOS 26 起交通灯变大（M0 第 3 项，macOS 27.0.1 截图量像素）：
@@ -31,7 +32,18 @@ export function initTrafficLight(win: BrowserWindow, pos: Point) {
 
 export function setTrafficLight(win: BrowserWindow, pos: Point) {
   positions.set(win, pos)
-  if (IS_MAC && !win.isDestroyed()) win.setWindowButtonPosition(pos)
+  applyPosition(win)
+}
+
+/** 窗口缩放变化后按新比例重新摆放交通灯 */
+export function reapplyTrafficLight(win: BrowserWindow) {
+  applyPosition(win)
+}
+
+function applyPosition(win: BrowserWindow) {
+  if (!IS_MAC || win.isDestroyed()) return
+  const pos = positions.get(win)
+  if (pos) win.setWindowButtonPosition(scaleTrafficLight(pos))
 }
 
 /**
@@ -43,6 +55,5 @@ export function setTrafficLightVisible(win: BrowserWindow, visible: boolean) {
   // 开发时用 YTDC_UI_PLATFORM=win32 在 mac 上预览 Windows 布局，交通灯一直隐藏
   const show = UI_MAC ? visible : false
   win.setWindowButtonVisibility(show)
-  const pos = positions.get(win)
-  if (show && pos) win.setWindowButtonPosition(pos)
+  if (show) applyPosition(win)
 }

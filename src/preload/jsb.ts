@@ -5,6 +5,7 @@ import {
   ARG_THEME,
   ARG_TL_WIDTH,
   LANGUAGE_CHANNEL,
+  ZOOM_CHANNEL,
   type InvokeChannel,
   type InvokeChannels,
   type Platform,
@@ -33,6 +34,13 @@ function readPlatform(): JsbPlatform {
   } catch {
     // 主进程尚未注册时回退默认语言
   }
+  let zoom = 100
+  try {
+    const value = Number(ipcRenderer.sendSync(ZOOM_CHANNEL))
+    if (Number.isFinite(value) && value >= 50 && value <= 200) zoom = value
+  } catch {
+    // 主进程尚未注册时回退 100%
+  }
   return {
     name,
     isMacUi: name === 'darwin',
@@ -40,6 +48,7 @@ function readPlatform(): JsbPlatform {
     trafficLightWidth,
     theme,
     language,
+    zoom,
     css: `html.ytdc-mac { --ytdc-tl-width: ${trafficLightWidth}px; }`,
   }
 }

@@ -263,6 +263,25 @@
 .row-sub {
   border-bottom: 0;
 }
+/* 窗口分组里的二级标题（窗口模式） */
+.sub-title {
+  margin: 14px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+/* 行尾的一组操作（下拉框 + 按钮） */
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+/* 窗口分组里与窗口模式卡片分隔 */
+.zoom-row {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+}
 .row-text {
   display: flex;
   flex-direction: column;

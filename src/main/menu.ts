@@ -4,6 +4,7 @@ import { IS_DEV, IS_MAC } from './env'
 import { push } from './ipc-router'
 import { settings } from './settings'
 import { getMainWindow, reloadMain, showMainWindow } from './windows/main-window'
+import { stepZoom } from './zoom'
 
 /**
  * 应用菜单。macOS 的后退 / 前进 / 刷新快捷键放在这里（Cmd+[、Cmd+]、Cmd+R，docs 7.5）；
@@ -78,9 +79,10 @@ export function buildMenu() {
     {
       label: t('menuView'),
       submenu: [
-        { role: 'resetZoom', label: t('menuActualSize') },
-        { role: 'zoomIn', label: t('menuZoomIn') },
-        { role: 'zoomOut', label: t('menuZoomOut') },
+        // 只显示快捷键，实际按键由 zoom 模块的 before-input-event 处理，避免触发两次（docs 17.7）
+        { label: t('menuActualSize'), accelerator: 'CmdOrCtrl+0', registerAccelerator: false, click: () => stepZoom(0) },
+        { label: t('menuZoomIn'), accelerator: 'CmdOrCtrl+=', registerAccelerator: false, click: () => stepZoom(1) },
+        { label: t('menuZoomOut'), accelerator: 'CmdOrCtrl+-', registerAccelerator: false, click: () => stepZoom(-1) },
         { type: 'separator' },
         { role: 'togglefullscreen', label: t('menuToggleFullScreen') },
         ...(IS_DEV ? ([{ type: 'separator' }, { role: 'toggleDevTools', label: t('menuDeveloperTools') }] as MenuItemConstructorOptions[]) : []),
@@ -93,7 +95,7 @@ export function buildMenu() {
         { role: 'zoom', label: t('menuZoom') },
         { role: 'close', label: t('menuCloseWindow') },
         { type: 'separator' },
-        { label: t('menuMainWindow'), accelerator: 'Cmd+0', click: () => showMainWindow() },
+        { label: t('menuMainWindow'), click: () => showMainWindow() },
         { role: 'front', label: t('menuBringAllToFront') },
       ],
     },
