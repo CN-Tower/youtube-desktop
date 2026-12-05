@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron'
 import { translate, type MessageKey } from '../shared/i18n'
-import { IS_DEV, IS_MAC } from './env'
+import { devToolsEnabled, toggleDevTools } from './devtools'
+import { IS_MAC } from './env'
 import { push } from './ipc-router'
 import { settings } from './settings'
 import { getMainWindow, reloadMain, showMainWindow } from './windows/main-window'
@@ -85,7 +86,13 @@ export function buildMenu() {
         { label: t('menuZoomOut'), accelerator: 'CmdOrCtrl+-', registerAccelerator: false, click: () => stepZoom(-1) },
         { type: 'separator' },
         { role: 'togglefullscreen', label: t('menuToggleFullScreen') },
-        ...(IS_DEV ? ([{ type: 'separator' }, { role: 'toggleDevTools', label: t('menuDeveloperTools') }] as MenuItemConstructorOptions[]) : []),
+        // 开发模式（docs 17.10）：作用于当前聚焦的页面（单窗口模式下可能是播放视图），按键由 devtools 模块处理
+        ...(devToolsEnabled()
+          ? ([
+              { type: 'separator' },
+              { label: t('menuDeveloperTools'), accelerator: 'Alt+Cmd+I', registerAccelerator: false, click: () => toggleDevTools() },
+            ] as MenuItemConstructorOptions[])
+          : []),
       ],
     },
     {

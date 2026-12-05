@@ -3,13 +3,17 @@
  * 主进程和 preload 都从这里引用通道名和载荷类型；每个页面 → 主进程的通道声明允许的调用方角色，
  * 主进程在 IpcRouter 统一校验。
  */
+import type { AccountState, AccountTask } from './account'
 import type { MessageKey } from './i18n'
 import type { Settings, SettingsPatch, WindowMode } from './settings'
 
 export type Role = 'main' | 'player' | 'browser'
 export type Platform = 'darwin' | 'win32' | 'linux'
 /** 设置 modal 的分组 */
-export type SettingsTab = 'general' | 'window' | 'network' | 'shortcuts' | 'about'
+export type SettingsTab = 'general' | 'account' | 'developer' | 'window' | 'network' | 'shortcuts' | 'about'
+
+/** 设置"开发"分组里可以打开的目录 */
+export type AppFolder = 'userData' | 'logs'
 
 export interface WindowState {
   maximized: boolean
@@ -74,6 +78,8 @@ export interface AppInfo {
   playerOpened: boolean
   /** 本次启动实际应用的禁用 GPU 加速值；和设置里的当前值不同时需要重启 */
   disableGpuApplied: boolean
+  /** 本次启动实际应用的开发模式；和设置里的当前值不同时需要重启 */
+  devModeApplied: boolean
 }
 
 export type ModeSwitchResult = { ok: true } | { ok: false; reason: 'busy' | 'invalid' | 'error' }
@@ -146,6 +152,17 @@ export interface InvokeChannels {
   'app:restart': { args: void; result: void }
   'app:info': { args: void; result: AppInfo }
   'app:open-external': { args: { url: string }; result: void }
+  /** 用系统文件管理器打开目录，失败时返回错误信息 */
+  'app:open-folder': { args: { folder: AppFolder }; result: { ok: true } | { ok: false; error: string } }
+  'account:get': { args: void; result: AccountState }
+  /** 默认登录方式：独立登录窗口 */
+  'account:sign-in': { args: void; result: void }
+  /** 兜底：用本机浏览器登录，进度通过 account:state 推送 */
+  'account:browser-login': { args: void; result: void }
+  'account:browser-login-cancel': { args: void; result: void }
+  /** 兜底：手动导入 Cookie 请求头 */
+  'account:import-cookies': { args: { header: string }; result: AccountTask }
+  'account:sign-out': { args: void; result: void }
 }
 
 /** 主进程 → 页面 */
@@ -169,6 +186,8 @@ export interface PushChannels {
   'update:status': UpdateStatus
   /** 主进程请求主页面打开设置 modal（应用菜单"设置…"、播放页设置按钮） */
   'settings:open': { tab?: SettingsTab }
+  /** 登录状态、浏览器登录 / 导入 Cookie 的进度 */
+  'account:state': AccountState
 }
 
 export type SendChannel = keyof SendChannels
@@ -227,6 +246,13 @@ export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
   'app:restart': MAIN,
   'app:info': MAIN,
   'app:open-external': MAIN,
+  'app:open-folder': MAIN,
+  'account:get': MAIN,
+  'account:sign-in': MAIN,
+  'account:browser-login': MAIN,
+  'account:browser-login-cancel': MAIN,
+  'account:import-cookies': MAIN,
+  'account:sign-out': MAIN,
 }
 
 /** preload 通过 additionalArguments 拿到的启动参数前缀 */

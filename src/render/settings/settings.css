@@ -893,3 +893,58 @@ a:focus-visible {
   text-decoration: none;
 }
 .disclaimer a:hover { text-decoration: underline; }
+
+/* ===== 账号 ===== */
+.account-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.cookie-panel {
+  margin-top: 4px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--panel-2);
+}
+.steps {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.textarea {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--text);
+  font: 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  resize: vertical;
+  word-break: break-all;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.textarea::placeholder {
+  color: var(--faint);
+}
+.textarea:hover {
+  border-color: var(--faint);
+}
+.textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.cookie-panel .fineprint {
+  margin-top: 8px;
+}
+.cookie-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}

@@ -153,7 +153,12 @@ sudo apt install ./TubeDesktop-v*-amd64.deb
 <details>
 <summary><b>Can I sign in to my YouTube account?</b></summary>
 
-Not at the moment. Google does not allow sign-in from embedded browsers and reports that "this browser or app may not be secure". When this happens, the client explains why and lets you keep browsing, searching and watching signed out, or open YouTube in your system browser. For subscriptions, history, memberships and other account features, please use a browser. This project will not try to bypass Google's security checks.
+Yes. Go to Settings → Account and click "Sign in". The client first tries its built-in sign-in window. Google may block sign-in from embedded browsers ("this browser or app may not be secure"). If it does, use one of the other options:
+
+- **Sign in with a browser**: the client opens the sign-in page in Chrome, Edge, Brave or another Chromium-based browser on your computer, using a separate profile that doesn't touch your own browser data. After you sign in, the client imports the session and closes the browser window. Your password is only entered in the browser.
+- **Import cookies manually**: sign in to YouTube in any browser, copy the Cookie request header of a `www.youtube.com` request from the developer tools, and paste it into Settings. Cookies work like your password, so don't share them.
+
+Your sign-in is stored only on this computer, and you can sign out in Settings → Account. This project will not try to bypass Google's security checks.
 
 </details>
 

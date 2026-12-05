@@ -1388,13 +1388,20 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `settings:changed` | 主进程 → 页面 | `Settings` | - | 广播给主页面 |
 | `zoom:changed` | 主进程 → 页面 | `number` | - | 窗口缩放变化（百分比）：主界面、播放页更新 `--ytdc-zoom` |
 | `zoom:tip` | 主进程 → 页面 | `{ scale, limit? }` | - | 快捷键调整缩放后的轻提示（17.7） |
-| `settings:open` | 主进程 → 页面 | `{ tab?: 'general' \| 'window' \| 'network' \| 'shortcuts' \| 'about' }` | - | 打开设置 modal；应用菜单传 `general`，播放页设置按钮传 `window`（界面标签为“外观”） |
+| `settings:open` | 主进程 → 页面 | `{ tab?: 'general' \| 'account' \| 'window' \| 'network' \| 'shortcuts' \| 'about' }` | - | 打开设置 modal；应用菜单传 `general`，播放页设置按钮传 `window`（界面标签为“外观”） |
 | `window-mode:set` | 页面 → 主进程 | `'multi' \| 'single'` | main | 9.1，返回 `{ ok, reason? }` |
 | `window-mode:switching` | 主进程 → 页面 | `boolean` | - | 发给主页面 |
 | `app:theme` | 页面 → 主进程 | `'dark' \| 'light'` | main、player | 记录当前主题，更新窗口和单窗口播放视图的背景色 |
 | `app:check-update` | 页面 → 主进程 | - | main | 设置 modal 的"检查更新" |
 | `app:install-update` | 页面 → 主进程 | - | main | 下载完成后重启并安装更新 |
 | `app:restart` | 页面 → 主进程 | - | main | 设置底部"重启客户端"：`app.relaunch()` + `app.exit(0)` |
+| `app:open-folder` | 页面 → 主进程 | `{ folder: 'userData' \| 'logs' }` | main | 设置"开发"分组：用系统文件管理器打开目录，返回 `{ ok, error? }`（17.10） |
+| `account:get` | 页面 → 主进程 | - | main | 返回 `{ signedIn, browser, task }`（17.9） |
+| `account:sign-in` | 页面 → 主进程 | - | main | 默认登录方式：打开独立登录窗口 |
+| `account:browser-login` / `account:browser-login-cancel` | 页面 → 主进程 | - | main | 用本机浏览器登录 / 取消，进度走 `account:state` |
+| `account:import-cookies` | 页面 → 主进程 | `{ header }` | main | 手动导入 Cookie 请求头，返回本次结果 |
+| `account:sign-out` | 页面 → 主进程 | - | main | 删除本机的 YouTube / Google Cookie（保留 PREF）和浏览器登录 profile |
+| `account:state` | 主进程 → 页面 | `{ signedIn, browser, task }` | - | 登录状态或进度变化时推送给主页面 |
 
 单窗口模式下，播放视图的 webContents 登记为 `player` 角色，宿主窗口为主窗口。窗口类通道用"登记的宿主窗口"而不是 `BrowserWindow.fromWebContents` 查找作用对象：视图被移除（关闭播放页）后后者会返回 null。
 
@@ -1417,6 +1424,7 @@ export interface Settings {
   zoom: 50 | 67 | 75 | 80 | 90 | 100 | 110 | 125 | 175 | 200  // 窗口缩放（百分比），默认 100
   launchAtLogin: boolean                     // 开机自启
   disableGpu: boolean                        // 禁用 GPU 加速，重启后生效
+  devMode: boolean                           // 开发模式，重启后可以打开开发者工具（17.10）
   language: 'zh' | 'zh-TW' | 'en'            // 客户端语言，切换后重新加载页面
   proxy: { mode: 'system' | 'direct' | 'custom'; url: string }
 }
@@ -1430,6 +1438,7 @@ export const DEFAULT_SETTINGS: Settings = {
   zoom: 100,
   launchAtLogin: false,
   disableGpu: false,
+  devMode: false,
   language: 'zh',
   proxy: { mode: 'system', url: '' },
 }
@@ -1782,6 +1791,7 @@ IPC 在第 10 节的基础上增加了这些通道（`src/shared/ipc.ts`）：`p
 - 环境：独立登录窗口（不加载 preload）+ Chrome UA + 去掉 Electron 标识（当时 17.2 的修改还没有做）。
 - 结果：输入账号后跳到 `accounts.google.com/v3/signin/rejected`，提示"无法登录 / 此浏览器或应用可能不安全"。Google 不允许在内嵌浏览器里登录，改回 Electron 默认 UA 只会更明确地被识别为内嵌浏览器。
 - 降级（已实现，`src/main/windows/login-window.ts`）：检测到拒绝页后隐藏登录窗口，弹框说明原因，提供"继续未登录使用"和"在浏览器中打开 YouTube"两个选项。客户端在未登录状态下可以正常浏览、搜索、播放。
+- 补充（2026-12-05）：兜底登录方式（本机浏览器登录、手动导入 Cookie）见 17.9，二者都不绕过 Google 的检测。
 - 不再尝试绕过 Google 的检测。如果以后一定要支持登录，可以评估的合规方向是 Google 官方的 OAuth 授权流程（在系统浏览器里授权），但那只能拿到 API 令牌，不能让网页登录，和本方案"不调用 YouTube Data API"的前提冲突，需要重新立项讨论。
 
 ### 17.4 网络错误提示页
@@ -1865,6 +1875,26 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 - 加载图：打开时显示在 header 下方，内容页 `dom-ready` 后等两帧隐藏。
 - 缩放：壳页和内容视图都由 `src/main/zoom.ts` 统一设置；内容视图的 `y = round(48 × 缩放系数)`，缩放变化时重新布局。壳页的缩放提示显示在 header 内（网页视图会盖住 header 以下区域）。
 - 窗口模式切换：浏览器页会关闭，视图不跨模式迁移。
+
+### 17.9 账号与兜底登录（2026-12-05）
+
+默认的登录方式不变：独立登录窗口（17.3）。Google 拒绝内嵌浏览器登录时，提供两种兜底方式，参考 youtube-desktop2 项目的实现。设置新增"账号"分组（在"关于"前面），显示登录状态，提供登录、退出登录和两种兜底方式。
+
+- 登录状态：主分区 `youtube.com` 上有 `SID`、`__Secure-1PSID`、`__Secure-3PSID` 之一即为已登录。主进程监听 `persist:youtube` 的 Cookie 变化，变化后通过 `account:state` 推送给设置 modal，所以登录窗口、YouTube 页面里的退出登录也会更新状态。
+- 默认登录：设置里的"登录"关闭 modal，用 `signinUrl()`（`passive=false`，总是显示登录表单）打开独立登录窗口。被 Google 拒绝时的弹框改为提供"用 {浏览器} 登录"（本机有 Chromium 内核浏览器时）、"手动导入 Cookie"（打开设置的"账号"分组）、"继续未登录使用"。原来的"在浏览器中打开 YouTube"去掉。
+- 浏览器登录（`src/main/account/browser-login.ts`）：按 Chrome、Edge、Brave、Vivaldi、Chromium、Opera 的顺序找本机浏览器，用客户端专用 profile（`userData/login-browser`）和 `--remote-debugging-port=0` 启动，打开登录页。浏览器把实际端口写进 profile 下的 `DevToolsActivePort`，客户端连接浏览器级 DevTools WebSocket，每 1.5s 用 `Storage.getCookies` 读一次 Cookie，出现 YouTube 登录 Cookie 后再等 2s 读最终结果，然后关闭浏览器。用户关闭全部页面（macOS 上浏览器进程还在）、取消、10 分钟超时都会结束。代理按客户端设置传给浏览器（直连 `--no-proxy-server`，自定义 `--proxy-server`，跟随系统不传）。密码只在浏览器里输入。
+- 手动导入：粘贴任意浏览器里 `www.youtube.com` 请求的 Cookie 请求头。可以只粘贴值，也可以带 `Cookie:` 前缀或整段请求头（`parseCookieHeader`）。必须包含 SID 系列 Cookie。请求头里没有属性，统一写到 `.youtube.com`（`__Host-` 前缀的写成 host-only），按浏览器里的情况设置 HttpOnly，过期时间一年。
+- 写入前验证：两种方式都先把 Cookie 写进内存分区 `ytdc-account-check`，按客户端代理请求一次 YouTube 首页，看 `ytcfg` 的 `"LOGGED_IN"`。为 `false` 时不写入（避免覆盖现有登录），提示登录信息已失效；网络不通等无法判断时照常写入。验证通过后删掉主分区里 `youtube.com` / `google.com` 的 Cookie（保留 `PREF`，主题和语言仍由客户端控制），再写入新的，然后同步播放页分区并刷新主窗口和播放页。
+- 退出登录：删掉主分区里 `youtube.com` / `google.com` 的 Cookie（保留 `PREF`）和浏览器登录用的 profile。只清本机数据，不会让这个 Google 会话在服务器端失效。
+- 安全：DevTools 端口只监听 127.0.0.1，登录结束后浏览器随即关闭；profile 和用户自己的浏览器数据分开。日志只记录 Cookie 数量，不记录名字和值。粘贴内容超过 64 KB 直接拒绝。
+
+### 17.10 开发设置（2026-12-05）
+
+设置新增"开发"分组（在"账号"后面），用于排查问题。
+
+- 开发模式（`devMode`，默认关闭）：和禁用 GPU 加速一样只在启动时读取（`src/main/devtools.ts` 的 `initDevMode`），修改后底栏提示重启。`app:info` 返回本次启动实际应用的 `devModeApplied`，设置 modal 对比两个值决定是否显示"重启客户端"；GPU 和开发模式同时待重启时提示"部分设置修改后需要重启客户端"。
+- 开启后：每个 webContents（主页面、播放页、内置浏览器、登录窗口）都能用 F12，或 macOS 的 ⌥⌘I、其它平台的 Ctrl+Shift+I，打开当前页面的开发者工具；macOS 的"显示"菜单里出现"开发者工具"，作用于当前聚焦的页面（单窗口模式下可能是播放视图）。开发者工具使用独立窗口（`mode: 'detach'`），不挤压无边框窗口和 `WebContentsView` 的布局。关闭时不注册快捷键、不显示菜单项。开发环境（未打包）始终可用。
+- 打开目录：用户数据目录（`app.getPath('userData')`，设置、Cookie、缓存）和日志目录（`userData/logs`，`main.log`），通过 `app:open-folder` 调用 `shell.openPath`。主进程只接受 `userData`、`logs` 两个值，不接受页面传入的路径；目录不存在时先创建。
 
 ## 附录 A：YouTube 选择器
 

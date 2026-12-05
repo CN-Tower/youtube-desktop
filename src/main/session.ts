@@ -1,4 +1,4 @@
-import { app, session, type Session } from 'electron'
+import { app, session, type ProxyConfig, type Session } from 'electron'
 import { languageDef, prefValueWithLanguage, type Language } from '../shared/i18n'
 import type { ProxySettings } from '../shared/settings'
 import { setSessionCookie } from './cookies'
@@ -78,19 +78,19 @@ export function effectiveProxy(proxy: ProxySettings): ProxySettings {
   return devProxy ? { mode: 'custom', url: devProxy } : proxy
 }
 
+/** 代理设置对应的 session.setProxy 参数（已按 effectiveProxy 处理开发时的覆盖） */
+export function proxyConfig(proxy: ProxySettings): ProxyConfig {
+  const p = effectiveProxy(proxy)
+  if (p.mode === 'system') return { mode: 'system' }
+  if (p.mode === 'direct') return { mode: 'direct' }
+  return { mode: 'fixed_servers', proxyRules: p.url, proxyBypassRules: '<local>' }
+}
+
 export async function applyProxy(proxy: ProxySettings) {
   // 开发时可以用 YTDC_PROXY 临时指定代理，不写入用户设置（docs 13.1）
   const devProxy = IS_DEV ? process.env.YTDC_PROXY : undefined
   for (const ses of [youtubeSession(), playerSession()]) {
-    if (devProxy) {
-      await ses.setProxy({ mode: 'fixed_servers', proxyRules: devProxy, proxyBypassRules: '<local>' })
-    } else if (proxy.mode === 'system') {
-      await ses.setProxy({ mode: 'system' })
-    } else if (proxy.mode === 'direct') {
-      await ses.setProxy({ mode: 'direct' })
-    } else {
-      await ses.setProxy({ mode: 'fixed_servers', proxyRules: proxy.url, proxyBypassRules: '<local>' })
-    }
+    await ses.setProxy(proxyConfig(proxy))
     await ses.closeAllConnections()
   }
   log.info('[session] proxy mode:', devProxy ? 'dev-env' : proxy.mode)
