@@ -5,6 +5,7 @@ import type { Language } from '../shared/i18n'
 import { classify, externalRedirectTarget, isShortsUrl, YOUTUBE_HOME } from '../shared/urls'
 import { nextWindow } from '../shared/window-switch'
 import { AccountService } from './account'
+import { initAnalytics, retryAnalytics, track } from './analytics'
 import { appState } from './app-state'
 import { configureLoginItem } from './autostart'
 import { attachDevToolsShortcut, initDevMode, isDevModeApplied } from './devtools'
@@ -389,7 +390,10 @@ function registerIpc() {
   // ---- 账号（docs 17.9）----
   const acc = account!
   onInvoke('account:get', () => acc.state())
-  onInvoke('account:sign-in', () => openLoginWindow(acc.signinUrl()))
+  onInvoke('account:sign-in', () => {
+    track('sign_in_start', { method: 'window' })
+    openLoginWindow(acc.signinUrl())
+  })
   onInvoke('account:browser-login', () => acc.startBrowserLogin())
   onInvoke('account:browser-login-cancel', () => acc.cancelBrowserLogin())
   onInvoke('account:import-cookies', (p) => acc.importCookies(p?.header))
@@ -536,6 +540,7 @@ app.whenReady().then(async () => {
     if (JSON.stringify(next.proxy) !== JSON.stringify(prev.proxy)) {
       // 代理切换后重新加载主窗口和播放页（docs 11.1）
       void applyProxy(next.proxy).then(() => {
+        retryAnalytics()
         reloadMain()
         const pwc = players.current.contents()
         if (pwc && players.current.state.opened) pwc.reload()
@@ -549,5 +554,17 @@ app.whenReady().then(async () => {
   startUpdater((st) => push(mainContents(), 'update:status', st))
 
   handleArgv(process.argv.slice(1))
+  // 使用统计（docs/ga-analytics.md）：每次启动一次，带版本、系统、语言、窗口模式
+  initAnalytics()
+  track('app_start', {
+    app_version: app.getVersion(),
+    platform: process.platform,
+    os_version: process.getSystemVersion(),
+    arch: process.arch,
+    language: s.language,
+    window_mode: s.windowMode,
+    main_theme: s.mainTheme,
+    zoom: s.zoom,
+  })
   log.info(`[app] ready v${app.getVersion()} electron ${process.versions.electron} mode=${s.windowMode}${IS_DEV ? ' (dev)' : ''}`)
 })

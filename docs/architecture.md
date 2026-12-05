@@ -179,6 +179,7 @@ flowchart BT
 | `windows/browser-host.ts` | `BrowserHost`（两种模式都在一个类里分支实现）、`BrowserManager` |
 | `windows/login-window.ts` | Google 登录窗口、登录完成判定、被拒绝时的兜底选项 |
 | `devtools.ts` | 开发模式：启动时读取、开发者工具快捷键和菜单项（方案 17.10） |
+| `analytics.ts` | 使用统计：隐藏的 GTM 页面（独立分区、虚构的 https 来源）、事件缓存与上报（[ga-analytics.md](ga-analytics.md)） |
 | `account/` | 账号：登录状态、浏览器登录（本机 Chromium 内核浏览器 + DevTools 读 Cookie）、手动导入 Cookie、写入前验证、退出登录（方案 17.9） |
 | `windows/loading-view.ts` | 加载图视图（15s 超时自动收起） |
 | `windows/window-state.ts` | 位置、尺寸、最大化记忆（主窗口 / 播放窗口 / 浏览器窗口 / 小窗），500ms 防抖写入，恢复时校验屏幕可见性 |
@@ -599,6 +600,10 @@ flowchart LR
     MainPage["主页面"] --> P1
     Login["登录窗口"] --> P1
     Account["AccountService<br/>浏览器登录 / 导入 Cookie"] -->|"验证后写入"| P1
+    subgraph P3["persist:analytics"]
+        C3["Cookie：GA 的 _ga（app.tube-desktop.invalid）"]
+    end
+    Analytics["统计页面（隐藏，GTM）"] --> P3
     Browser["浏览器壳页、内容视图"] --> P1
     Player["播放页"] --> P2
     P1 -->|"syncPlayerSession：先清空再复制<br/>时机：启动、打开播放页、主题或语言变化"| P2
@@ -667,6 +672,7 @@ flowchart LR
 | 打包版被打开开发者工具 | 只有用户在设置里开启开发模式并重启后才注册快捷键和菜单项 |
 | 证书错误 | 保持 Chromium 默认行为，不注册 `certificate-error` 放行 |
 | 日志泄露 | 不记录 Cookie、账号信息和完整请求头；日志里的地址只记录路径或 origin |
+| 远程统计代码读取 YouTube 登录态 | GTM 容器只在隐藏页面里运行：独立分区 `persist:analytics`、不挂窗口、无 preload、不登记 IPC 角色、禁止导航和全部权限；不注入 YouTube 页面 |
 | 浏览器登录的 DevTools 端口 | 只监听 127.0.0.1，端口由浏览器随机分配；使用客户端专用 profile，登录结束后立即关闭浏览器，退出登录时删除 profile |
 | 导入无效 Cookie 覆盖现有登录 | 先在内存分区验证 `LOGGED_IN`，YouTube 明确返回未登录时不写入；粘贴内容限制 64 KB |
 

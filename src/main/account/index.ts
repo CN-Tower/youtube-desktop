@@ -16,6 +16,7 @@ import {
 import type { Language } from '../../shared/i18n'
 import type { ProxySettings } from '../../shared/settings'
 import { YOUTUBE_HOME } from '../../shared/urls'
+import { track } from '../analytics'
 import { log } from '../log'
 import { proxyConfig, youtubeSession } from '../session'
 import { BrowserLogin, type BrowserCookie } from './browser-login'
@@ -183,6 +184,7 @@ export class AccountService {
       return
     }
     this.setTask({ state: 'waiting', source: 'browser', message: 'accountBrowserWaiting', params: { browser: browser.name } })
+    track('sign_in_start', { method: 'browser' })
     const pending = this.login
       .run(browser, { url: this.signinUrl(), profileDir: this.profileDir, proxy: this.hooks.proxy() })
       .then(async (r) => {
@@ -228,6 +230,7 @@ export class AccountService {
     if (verified === false) {
       log.warn(`[account] ${source} sign-in rejected by YouTube (LOGGED_IN=false)`)
       this.setTask({ state: 'error', source, message: 'accountVerifyFailed' })
+      track('sign_in_failed', { method: source, reason: 'verify' })
       return
     }
     try {
@@ -247,9 +250,11 @@ export class AccountService {
       if (!ok) throw new Error('no cookie written')
     } catch (e) {
       this.setTask({ state: 'error', source, message: 'accountWriteFailed', params: { error: (e as Error).message } })
+      track('sign_in_failed', { method: source, reason: 'write' })
       return
     }
     this.setTask({ state: 'success', source, message: 'accountSignedIn' })
+    track('sign_in', { method: source })
     await this.hooks.sessionChanged()
   }
 
@@ -293,6 +298,7 @@ export class AccountService {
     await youtubeSession().cookies.flushStore().catch(() => {})
     await rm(this.profileDir, { recursive: true, force: true }).catch((e: Error) => log.warn('[account] remove profile failed:', e.message))
     log.info('[account] signed out')
+    track('sign_out')
     this.setTask({ state: 'idle' })
     await this.hooks.sessionChanged()
   }
