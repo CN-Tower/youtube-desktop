@@ -38,3 +38,16 @@ test('normalizeSettings resets invalid values', () => {
   expect(settings.proxy.mode).toBe('system')
   expect(fixed).toEqual(['windowMode', 'zoom', 'proxy'])
 })
+
+test('devMode is a boolean, off by default', () => {
+  expect(DEFAULT_SETTINGS.devMode).toBe(false)
+  const ok = applySettingsPatch(DEFAULT_SETTINGS, { devMode: true })
+  expect(ok.ok).toBe(true)
+  if (ok.ok) expect(ok.settings.devMode).toBe(true)
+  const bad = applySettingsPatch(DEFAULT_SETTINGS, { devMode: 'yes' })
+  expect(bad.ok).toBe(false)
+  if (!bad.ok) expect(bad.error).toBe('settingsErrorDevMode')
+  expect(normalizeSettings({}).settings.devMode).toBe(false)
+  expect(normalizeSettings({ devMode: true }).settings.devMode).toBe(true)
+  expect(normalizeSettings({ devMode: 1 }).fixed).toEqual(['devMode'])
+})

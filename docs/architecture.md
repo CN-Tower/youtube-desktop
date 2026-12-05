@@ -177,7 +177,9 @@ flowchart BT
 | `windows/main-window.ts` | 主窗口创建、启动页 → YouTube 的加载流程、网络错误页、主窗口兜底拦截、`setMainCovered` |
 | `windows/player-host.ts` | `PlayerHost`（抽象）、`MultiWindowHost`、`SingleWindowHost`、`PlayerManager`（窗口模式切换） |
 | `windows/browser-host.ts` | `BrowserHost`（两种模式都在一个类里分支实现）、`BrowserManager` |
-| `windows/login-window.ts` | Google 登录窗口、登录完成判定、被拒绝时的降级 |
+| `windows/login-window.ts` | Google 登录窗口、登录完成判定、被拒绝时的兜底选项 |
+| `devtools.ts` | 开发模式：启动时读取、开发者工具快捷键和菜单项（方案 17.10） |
+| `account/` | 账号：登录状态、浏览器登录（本机 Chromium 内核浏览器 + DevTools 读 Cookie）、手动导入 Cookie、写入前验证、退出登录（方案 17.9） |
 | `windows/loading-view.ts` | 加载图视图（15s 超时自动收起） |
 | `windows/window-state.ts` | 位置、尺寸、最大化记忆（主窗口 / 播放窗口 / 浏览器窗口 / 小窗），500ms 防抖写入，恢复时校验屏幕可见性 |
 | `windows/traffic-light.ts` | macOS 交通灯位置常量（区分 macOS 26+ 的大按钮）与显示切换 |
@@ -389,7 +391,7 @@ flowchart TD
         P2 --> P3{"requestSingleInstanceLock"}
         P3 -- 失败 --> P4["退出<br/>参数由已运行实例的 second-instance 处理"]
         P3 -- 成功 --> P5["setupUserAgent：UA 去掉应用名一段"]
-        P5 --> P6["设置 disableGpu 为真时禁用硬件加速"]
+        P5 --> P6["设置 disableGpu 为真时禁用硬件加速<br/>读取 devMode"]
     end
     subgraph Ready["app.whenReady"]
         R1["initZoom<br/>读取比例，接管所有 webContents 的缩放和快捷键"] --> R2["setupSession<br/>两个分区的 Accept-Language、权限、代理"]
@@ -541,7 +543,7 @@ flowchart LR
     Commit --> Other["launchAtLogin：登录项<br/>closeMainWindow 改为 quit：销毁托盘"]
 ```
 
-`disableGpu` 只保存，重启后生效。设置 modal 对比 `settings.disableGpu` 和 `app:info.disableGpuApplied`，两者不同时在底栏显示提示和"重启"按钮（`app:restart`）。
+`disableGpu`、`devMode` 只保存，重启后生效。设置 modal 对比 `settings.disableGpu` / `settings.devMode` 和 `app:info` 的 `disableGpuApplied` / `devModeApplied`，有不同时在底栏显示提示和"重启"按钮（`app:restart`）。
 
 ### 6.7 Google 登录
 
@@ -563,11 +565,22 @@ sequenceDiagram
         L->>L: close()
     else 跳到 /signin/rejected
         L->>L: 隐藏窗口，弹窗说明原因
-        L->>MW: 未登录继续，或用系统浏览器打开 YouTube
+        L->>MW: 用本机浏览器登录、手动导入 Cookie，或未登录继续
     end
 ```
 
-登录窗口和主窗口共用 `persist:youtube`，登录态直接写进主分区。播放页在下次打开时通过 `syncPlayerSession` 拿到新的登录态。实测 Google 会拒绝内嵌浏览器登录，降级路径是当前的常态（方案 17.3）。
+登录窗口和主窗口共用 `persist:youtube`，登录态直接写进主分区。播放页在下次打开时通过 `syncPlayerSession` 拿到新的登录态。实测 Google 会拒绝内嵌浏览器登录，兜底路径是当前的常态（方案 17.3）。
+
+兜底登录由 `AccountService`（`src/main/account/`）处理，入口是设置的"账号"分组和拒绝弹框（方案 17.9）：
+
+```mermaid
+flowchart LR
+    B["浏览器登录<br/>本机 Chrome / Edge 等，专用 profile"] -->|"DevTools Storage.getCookies"| V
+    C["手动导入<br/>粘贴 Cookie 请求头"] --> V
+    V["内存分区 ytdc-account-check<br/>请求首页看 LOGGED_IN"] -->|"false：不写入"| X["提示登录信息失效"]
+    V -->|"true 或无法判断"| W["清掉主分区 youtube.com / google.com 的 Cookie（保留 PREF）<br/>写入新的"]
+    W --> S["syncPlayerSession，刷新主窗口和播放页"]
+```
 
 ---
 
@@ -585,6 +598,7 @@ flowchart LR
     end
     MainPage["主页面"] --> P1
     Login["登录窗口"] --> P1
+    Account["AccountService<br/>浏览器登录 / 导入 Cookie"] -->|"验证后写入"| P1
     Browser["浏览器壳页、内容视图"] --> P1
     Player["播放页"] --> P2
     P1 -->|"syncPlayerSession：先清空再复制<br/>时机：启动、打开播放页、主题或语言变化"| P2
@@ -649,8 +663,12 @@ flowchart LR
 | 权限滥用 | 两个分区只放行全屏、剪贴板写入、DRM 三项权限，通知、定位、摄像头、麦克风一律拒绝 |
 | 嵌入其它内容 | 所有 webContents 禁止 `<webview>`（`will-attach-webview`） |
 | 打开任意协议 | `openExternal` 只允许 `https:`、`http:`、`mailto:` |
+| 页面让主进程打开任意路径 | `app:open-folder` 只接受 `userData`、`logs` 两个枚举值，路径在主进程里决定 |
+| 打包版被打开开发者工具 | 只有用户在设置里开启开发模式并重启后才注册快捷键和菜单项 |
 | 证书错误 | 保持 Chromium 默认行为，不注册 `certificate-error` 放行 |
 | 日志泄露 | 不记录 Cookie、账号信息和完整请求头；日志里的地址只记录路径或 origin |
+| 浏览器登录的 DevTools 端口 | 只监听 127.0.0.1，端口由浏览器随机分配；使用客户端专用 profile，登录结束后立即关闭浏览器，退出登录时删除 profile |
+| 导入无效 Cookie 覆盖现有登录 | 先在内存分区验证 `LOGGED_IN`，YouTube 明确返回未登录时不写入；粘贴内容限制 64 KB |
 
 有意接受的取舍：内置浏览器的内容视图和主界面共用 `persist:youtube`，按需求共享登录态，没有做分区隔离（方案 17.8）。这和普通浏览器的 Cookie 行为一致。
 
@@ -820,6 +838,7 @@ flowchart LR
 | 播放页使用独立分区 | 播放页主题要能和主界面不同 | 方案 8.10 |
 | 保留 Electron 默认 UA，不伪装 Chrome | 伪装后约 45s 断流（`ump.spsrejectfailure`），对登录也没有帮助 | 方案 17.2 |
 | Google 登录走独立窗口，被拒绝时降级 | 无边框主窗口里的登录页没有返回入口和拖拽区域；Google 拒绝内嵌浏览器 | 方案 17.3 |
+| 兜底登录：本机浏览器登录、手动导入 Cookie，写入前验证 | Google 只允许真正的浏览器登录；密码不经过客户端；无效 Cookie 不覆盖现有登录 | 方案 17.9 |
 | 视频拦截分三层加兜底 | 视频入口太多，单靠一层会漏 | 方案 7.8 |
 | 启动页、网络错误页用本地页面，挂同一套 header | 被墙或代理失效时不白屏，用户仍能改代理 | 方案 17.4 |
 | 缩放用 `setZoomFactor`，全局统一比例 | 不改页面 CSS，所有窗口一致 | 方案 17.7 |

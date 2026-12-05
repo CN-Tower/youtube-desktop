@@ -1,12 +1,15 @@
-import { app, BrowserWindow, ipcMain, nativeTheme, systemPreferences, type WebContents } from 'electron'
+import { mkdir } from 'node:fs/promises'
+import { app, BrowserWindow, ipcMain, nativeTheme, shell, systemPreferences, type WebContents } from 'electron'
 import { LANGUAGE_CHANNEL, ZOOM_CHANNEL, type AppInfo, type SettingsTab } from '../shared/ipc'
 import type { Language } from '../shared/i18n'
 import { classify, externalRedirectTarget, isShortsUrl } from '../shared/urls'
+import { AccountService } from './account'
 import { appState } from './app-state'
 import { configureLoginItem } from './autostart'
+import { attachDevToolsShortcut, initDevMode, isDevModeApplied } from './devtools'
 import { INACTIVE, IS_DEV, IS_MAC, UI_PLATFORM } from './env'
 import { onInvoke, onSend, push } from './ipc-router'
-import { initLog, log } from './log'
+import { initLog, log, logDir } from './log'
 import { buildMenu } from './menu'
 import { openExternal } from './nav-guard'
 import { syncPlayerSession } from './player-session'
@@ -16,7 +19,7 @@ import { applyThemeCookie, initTheme, resolveMainTheme, setCurrentTheme, themeBa
 import { destroyTray, ensureTray, refreshTray } from './tray'
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
 import { BrowserManager } from './windows/browser-host'
-import { setLoginBrowserHandler } from './windows/login-window'
+import { openLoginWindow, setLoginBrowserHandler, setLoginFallback } from './windows/login-window'
 import { applyZoomToMainWindow, createMainWindow, getMainWindow, type MainWindowHooks, loadInMain, mainContents, reloadMain, showMainWindow } from './windows/main-window'
 import { PlayerManager } from './windows/player-host'
 import { initZoom, onZoomApplied, zoomPercent } from './zoom'
@@ -40,20 +43,25 @@ if (!app.requestSingleInstanceLock()) {
 
 setupUserAgent()
 
-// 图形选项：禁用 GPU 加速必须在 app ready 之前调用；读取失败时保持默认（启用）
+// 图形选项：禁用 GPU 加速必须在 app ready 之前调用；开发模式也只在启动时读取（docs 17.10）。
+// 读取失败时保持默认（启用 GPU 加速、关闭开发模式）
 let disableGpuApplied = false
 try {
-  disableGpuApplied = settings().get().disableGpu
+  const s = settings().get()
+  disableGpuApplied = s.disableGpu
   if (disableGpuApplied) {
     app.disableHardwareAcceleration()
     log.info('[app] hardware acceleration disabled')
   }
+  initDevMode(s.devMode)
+  if (s.devMode) log.info('[app] developer mode on')
 } catch (e) {
-  log.warn('[app] read disableGpu failed:', (e as Error).message)
+  log.warn('[app] read startup settings failed:', (e as Error).message)
 }
 
 let players: PlayerManager
 let browsers: BrowserManager | null = null
+let account: AccountService | null = null
 let mainHooks: MainWindowHooks | null = null
 
 /** 启动参数、第二个实例的参数里的 YouTube 地址：视频交给播放页，其它在主窗口打开（docs 13.5） */
@@ -206,7 +214,10 @@ function registerIpc() {
   })
   onSend('settings:visible', (v) => {
     settingsModalVisible = !!v
-    if (!v) reopenSettingsTab = null
+    if (!v) {
+      reopenSettingsTab = null
+      account?.clearFinishedTask()
+    }
     // modal 挂载后强制重绘一次：单窗口模式刚移除浏览器 / 播放视图，或主窗口刚从后台显示时，
     // 窗口可能停在旧画面 / 黑帧（docs 17.8）
     if (v) setTimeout(() => mainContents()?.invalidate(), 30)
@@ -315,13 +326,32 @@ function registerIpc() {
     platform: UI_PLATFORM,
     playerOpened: players.current.state.opened,
     disableGpuApplied,
+    devModeApplied: isDevModeApplied(),
   }))
+  onInvoke('app:open-folder', async (p) => {
+    const folder = p?.folder
+    if (folder !== 'userData' && folder !== 'logs') return { ok: false, error: 'invalid folder' }
+    const dir = folder === 'logs' ? logDir() : app.getPath('userData')
+    await mkdir(dir, { recursive: true }).catch(() => {})
+    const error = await shell.openPath(dir)
+    if (error) log.warn(`[app] open ${folder} folder failed: ${error}`)
+    return error ? { ok: false, error } : { ok: true }
+  })
   onInvoke('app:open-external', (p) => {
     // 设置里的站外链接（许可、隐私政策等）也放到内置浏览器；mailto 等仍交给系统
     const url = String(p?.url ?? '')
     if (/^https?:/i.test(url)) browsers?.current.open(url, 'settings-link')
     else openExternal(url)
   })
+
+  // ---- 账号（docs 17.9）----
+  const acc = account!
+  onInvoke('account:get', () => acc.state())
+  onInvoke('account:sign-in', () => openLoginWindow(acc.signinUrl()))
+  onInvoke('account:browser-login', () => acc.startBrowserLogin())
+  onInvoke('account:browser-login-cancel', () => acc.cancelBrowserLogin())
+  onInvoke('account:import-cookies', (p) => acc.importCookies(p?.header))
+  onInvoke('account:sign-out', () => acc.signOut())
 }
 
 app.on('second-instance', (_e, argv) => {
@@ -331,6 +361,7 @@ app.on('second-instance', (_e, argv) => {
 
 app.on('before-quit', () => {
   appState.quitting = true
+  account?.dispose()
 })
 
 app.on('window-all-closed', () => {
@@ -356,6 +387,8 @@ app.on('web-contents-created', (_e, wc) => {
   // 后台测试实例（YTDC_INACTIVE=1）一律静音，不打扰正在用电脑的人
   if (INACTIVE) wc.setAudioMuted(true)
   wc.on('preload-error', (_e, path, error) => log.error(`[preload] ${path} failed:`, error))
+  // 开发模式：F12 / ⌥⌘I / Ctrl+Shift+I 打开当前页面的开发者工具（docs 17.10）
+  attachDevToolsShortcut(wc)
   wc.on('render-process-gone', (_e, d) => log.error(`[render] wc#${wc.id} gone: ${d.reason}`))
 })
 
@@ -409,6 +442,26 @@ app.whenReady().then(async () => {
   )
   players.onSwitching((v) => push(mainContents(), 'window-mode:switching', v))
   setLoginBrowserHandler((url) => browsers?.current.open(url, 'login-link'))
+  account = new AccountService({
+    push: (state) => push(mainContents(), 'account:state', state),
+    proxy: () => effectiveProxy(settings().get().proxy),
+    language: () => settings().get().language,
+    sessionChanged: async () => {
+      // 登录态换了：播放页分区重新同步，已打开的页面重新加载；设置开着时重新加载后回到"账号"
+      if (settingsModalVisible) reopenSettingsTab = 'account'
+      reloadMain()
+      if (players.current.state.opened) await players.current.reloadForTheme()
+      else await syncPlayerSession()
+    },
+    showMain: () => showMainWindow(),
+  })
+  setLoginFallback({
+    browserLogin: () => {
+      openSettingsInMain('account')
+      account?.startBrowserLogin()
+    },
+    openAccountSettings: () => openSettingsInMain('account'),
+  })
   browsers = new BrowserManager(s.windowMode, {
     restoreMain: () => players.restoreAfterBrowser(),
     openSettings: () => {

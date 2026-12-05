@@ -1,6 +1,7 @@
 import { BrowserWindow, dialog } from 'electron'
 import { translate, type MessageKey } from '../../shared/i18n'
 import { classify, isYouTubeHost, YOUTUBE_HOME } from '../../shared/urls'
+import { findLoginBrowser } from '../account/browsers'
 import { INACTIVE, presentWindow } from '../env'
 import { log } from '../log'
 import { openExternal } from '../nav-guard'
@@ -15,6 +16,20 @@ let openInBrowser: ((url: string) => void) | null = null
 
 export function setLoginBrowserHandler(fn: (url: string) => void) {
   openInBrowser = fn
+}
+
+/** 登录被 Google 拒绝后的兜底登录方式（docs 17.9） */
+export interface LoginFallback {
+  /** 用本机浏览器登录 */
+  browserLogin(): void
+  /** 打开设置的"账号"分组，手动导入 Cookie */
+  openAccountSettings(): void
+}
+
+let fallback: LoginFallback | null = null
+
+export function setLoginFallback(next: LoginFallback) {
+  fallback = next
 }
 
 function isBrowserLink(url: string) {
@@ -37,27 +52,33 @@ function isRejectedPage(url: string) {
 }
 
 /**
- * 登录被拒绝时的降级（docs 16.1）：关闭登录窗口，说明原因，客户端在未登录状态下继续使用；
- * 需要账号功能时可以在系统浏览器里打开 YouTube。
+ * 登录被拒绝时的兜底（docs 16.1、17.9）：关闭登录窗口，说明原因，提供浏览器登录（本机有 Chromium 内核浏览器时）
+ * 和手动导入 Cookie 两种方式；也可以继续在未登录状态下使用。
  */
 async function explainRejected(win: BrowserWindow) {
   const parent = getMainWindow()
   const lang = settings().get().language
-  const t = (text: MessageKey) => translate(lang, text)
+  const t = (text: MessageKey, params?: Record<string, string>) => translate(lang, text, params)
   win.hide()
+  const browser = findLoginBrowser()
+  const actions: { label: string; run?: () => void }[] = [
+    ...(browser ? [{ label: t('signInWithBrowser', { browser: browser.name }), run: () => fallback?.browserLogin() }] : []),
+    { label: t('cookieSignin'), run: () => fallback?.openAccountSettings() },
+    { label: t('continueWithoutSignin') },
+  ]
   const opts = {
     type: 'info' as const,
     title: t('loginRejectedTitle'),
     message: t('loginRejectedMessage'),
-    detail: t('loginRejectedDetail'),
-    buttons: [t('continueWithoutSignin'), t('openYouTubeInBrowser')],
+    detail: t(browser ? 'loginRejectedDetail' : 'loginRejectedDetailNoBrowser'),
+    buttons: actions.map((a) => a.label),
     defaultId: 0,
-    cancelId: 0,
+    cancelId: actions.length - 1,
   }
   const { response } = parent ? await dialog.showMessageBox(parent, opts) : await dialog.showMessageBox(opts)
-  if (response === 1) openExternal(YOUTUBE_HOME)
   if (!win.isDestroyed()) win.close()
   showMainWindow()
+  actions[response]?.run?.()
 }
 
 /**

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { AccountState, AccountTaskSource } from '../../shared/account'
 import { isLanguage, LANGUAGES, type MessageKey } from '../../shared/i18n'
-import type { AppInfo, UpdateStatus } from '../../shared/ipc'
+import type { AppFolder, AppInfo, UpdateStatus } from '../../shared/ipc'
 import { isValidProxyUrl, ZOOM_STEPS, type MainTheme, type PlayerTheme, type ProxyMode, type Settings, type WindowMode } from '../../shared/settings'
 import { t } from '../shared/i18n'
 import { jsb } from '../shared/jsb'
@@ -14,7 +15,9 @@ const tabs: { id: Tab; label: MessageKey }[] = [
   { id: 'general', label: 'tabGeneral' },
   { id: 'window', label: 'tabAppearance' },
   { id: 'network', label: 'tabNetwork' },
+  { id: 'account', label: 'tabAccount' },
   { id: 'shortcuts', label: 'tabShortcuts' },
+  { id: 'developer', label: 'tabDeveloper' },
   { id: 'about', label: 'tabAbout' },
 ]
 const tab = ref<Tab>(api.requestedTab.value ?? 'general')
@@ -54,9 +57,23 @@ const proxyError = ref('')
 const proxySaved = ref(false)
 
 const update = ref<UpdateStatus>({ state: 'idle' })
-const needsRestart = computed(
-  () => !!settings.value && !!info.value && settings.value.disableGpu !== info.value.disableGpuApplied,
-)
+
+const account = ref<AccountState | null>(null)
+const confirmSignOut = ref(false)
+const cookieOpen = ref(false)
+const cookieText = ref('')
+/** 只在启动时生效的设置：和本次启动实际应用的值不同时，底栏提示重启 */
+const gpuPending = computed(() => !!settings.value && !!info.value && settings.value.disableGpu !== info.value.disableGpuApplied)
+const devPending = computed(() => !!settings.value && !!info.value && settings.value.devMode !== info.value.devModeApplied)
+const needsRestart = computed(() => gpuPending.value || devPending.value)
+const footerHint = computed<MessageKey>(() => {
+  if (gpuPending.value && devPending.value) return 'restartRequiredHint'
+  if (gpuPending.value) return 'gpuRestartHint'
+  if (devPending.value) return 'devModeRestartHint'
+  return 'settingsAutoApplyHint'
+})
+const devToolsKeys = isMacUi ? 'F12 / ⌥⌘I' : 'F12 / Ctrl+Shift+I'
+const folderError = ref('')
 
 const offs: (() => void)[] = []
 
@@ -71,14 +88,16 @@ onMounted(async () => {
   offs.push(jsb.on('window-mode:switching', (v) => (switching.value = v)))
   offs.push(jsb.on('update:status', (s) => (update.value = s)))
   offs.push(jsb.on('settings:open', () => refresh()))
+  offs.push(jsb.on('account:state', (s) => (account.value = s)))
   await refresh()
 })
 onBeforeUnmount(() => offs.forEach((off) => off()))
 
 async function refresh() {
-  const [s, i] = await Promise.all([jsb.invoke('settings:get'), jsb.invoke('app:info')])
+  const [s, i, a] = await Promise.all([jsb.invoke('settings:get'), jsb.invoke('app:info'), jsb.invoke('account:get')])
   applySettings(s)
   info.value = i
+  account.value = a
 }
 
 // ---- 窗口模式 ----
@@ -158,6 +177,19 @@ async function setDisableGpu(v: boolean) {
   if (r.ok) applySettings(r.settings)
 }
 
+// ---- 开发 ----
+async function setDevMode(v: boolean) {
+  if (!settings.value || settings.value.devMode === v) return
+  const r = await jsb.invoke('settings:set', { devMode: v })
+  if (r.ok) applySettings(r.settings)
+}
+
+async function openFolder(folder: AppFolder) {
+  folderError.value = ''
+  const r = await jsb.invoke('app:open-folder', { folder })
+  if (!r.ok) folderError.value = t('openFolderFailed', { error: r.error })
+}
+
 // ---- 语言 ----
 async function setLanguage(v: string) {
   if (!isLanguage(v) || !settings.value || settings.value.language === v) return
@@ -188,6 +220,54 @@ async function saveProxy() {
     applySettings(r.settings)
     proxySaved.value = true
   } else proxyError.value = t(r.error)
+}
+
+// ---- 账号 ----
+/** 某种登录方式正在进行（等待浏览器登录 / 验证并写入） */
+function taskBusy(source: AccountTaskSource) {
+  const task = account.value?.task
+  return task?.source === source && (task.state === 'waiting' || task.state === 'syncing')
+}
+const browserBusy = computed(() => taskBusy('browser'))
+const cookieBusy = computed(() => taskBusy('cookie'))
+const accountBusy = computed(() => browserBusy.value || cookieBusy.value)
+
+/** 显示在对应登录方式下面的进度 / 结果 */
+function taskText(source: AccountTaskSource) {
+  const task = account.value?.task
+  if (!task || task.source !== source || !task.message) return ''
+  return t(task.message, task.params)
+}
+const taskClass = computed(() => (account.value?.task.state === 'error' ? 'error' : 'status'))
+
+/** 默认登录方式：关闭设置，打开独立登录窗口 */
+function signIn() {
+  api.close()
+  void jsb.invoke('account:sign-in')
+}
+
+function browserLogin() {
+  void jsb.invoke('account:browser-login')
+}
+
+function cancelBrowserLogin() {
+  void jsb.invoke('account:browser-login-cancel')
+}
+
+async function importCookies() {
+  if (!cookieText.value.trim() || accountBusy.value) return
+  const task = await jsb.invoke('account:import-cookies', { header: cookieText.value })
+  if (task.state === 'success') closeCookiePanel()
+}
+
+function closeCookiePanel() {
+  cookieOpen.value = false
+  cookieText.value = ''
+}
+
+async function signOut() {
+  confirmSignOut.value = false
+  await jsb.invoke('account:sign-out')
 }
 
 // ---- 关于 ----
@@ -273,6 +353,13 @@ function openLink(url: string) {
                 <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
                 <circle cx="16" cy="7" r="2" />
                 <circle cx="8" cy="17" r="2" />
+              </svg>
+              <svg v-else-if="tabDef.id === 'account'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4.5 20c1.4-3.3 4.2-5 7.5-5s6.1 1.7 7.5 5" />
+              </svg>
+              <svg v-else-if="tabDef.id === 'developer'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />
               </svg>
               <svg v-else-if="tabDef.id === 'window'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -367,6 +454,147 @@ function openLink(url: string) {
             </label>
           </section>
 
+        </section>
+
+        <section v-else-if="tab === 'account'" class="panel" role="tabpanel">
+          <section class="section">
+            <h3>{{ t('accountSection') }}</h3>
+            <div class="row">
+              <div class="row-text">
+                <span class="row-title account-status">
+                  <span class="dot" :class="{ on: account?.signedIn }" aria-hidden="true"></span>
+                  {{ t(account?.signedIn ? 'accountStatusSignedIn' : 'accountStatusSignedOut') }}
+                </span>
+                <span class="row-desc">{{ t(account?.signedIn ? 'accountSignedInDesc' : 'accountSignedOutDesc') }}</span>
+              </div>
+              <button
+                v-if="account?.signedIn"
+                type="button"
+                class="btn secondary"
+                :disabled="accountBusy"
+                @click="confirmSignOut = true"
+              >
+                {{ t('signOut') }}
+              </button>
+              <button v-else type="button" class="btn primary" :disabled="!account || accountBusy" @click="signIn()">
+                {{ t('signIn') }}
+              </button>
+            </div>
+            <div v-if="confirmSignOut" class="confirm" role="alertdialog" :aria-label="t('signOut')">
+              <span>{{ t('signOutConfirm') }}</span>
+              <span class="confirm-actions">
+                <button type="button" class="btn secondary" @click="confirmSignOut = false">{{ t('cancel') }}</button>
+                <button type="button" class="btn primary" @click="signOut()">{{ t('signOut') }}</button>
+              </span>
+            </div>
+          </section>
+
+          <section class="section">
+            <h3>{{ t('otherSigninMethods') }}</h3>
+            <p class="note">{{ t('otherSigninNote') }}</p>
+            <div class="row">
+              <div class="row-text">
+                <span class="row-title">{{ t('browserSignin') }}</span>
+                <span class="row-desc">
+                  {{ account?.browser ? t('browserSigninDesc', { browser: account.browser }) : t('browserSigninNoBrowser') }}
+                </span>
+              </div>
+              <button
+                v-if="browserBusy"
+                type="button"
+                class="btn secondary"
+                :disabled="account?.task.state === 'syncing'"
+                @click="cancelBrowserLogin()"
+              >
+                {{ t('cancel') }}
+              </button>
+              <button v-else-if="account?.browser" type="button" class="btn secondary" :disabled="cookieBusy" @click="browserLogin()">
+                {{ t('signInWithBrowser', { browser: account.browser }) }}
+              </button>
+              <button v-else type="button" class="btn secondary" @click="openLink('https://www.google.com/chrome/')">
+                {{ t('downloadChrome') }}
+              </button>
+            </div>
+            <p v-if="taskText('browser')" :class="taskClass" role="status">{{ taskText('browser') }}</p>
+
+            <div class="row">
+              <div class="row-text">
+                <span class="row-title">{{ t('cookieSignin') }}</span>
+                <span class="row-desc">{{ t('cookieSigninDesc') }}</span>
+              </div>
+              <button v-if="!cookieOpen" type="button" class="btn secondary" :disabled="browserBusy" @click="cookieOpen = true">
+                {{ t('cookieSignin') }}
+              </button>
+            </div>
+            <div v-if="cookieOpen" class="cookie-panel">
+              <ol class="steps">
+                <li>{{ t('cookieStep1') }}</li>
+                <li>{{ t('cookieStep2') }}</li>
+                <li>{{ t('cookieStep3') }}</li>
+              </ol>
+              <textarea
+                v-model="cookieText"
+                class="textarea"
+                rows="5"
+                spellcheck="false"
+                autocomplete="off"
+                placeholder="SID=…; HSID=…; SSID=…; SAPISID=…; LOGIN_INFO=…"
+                :aria-label="t('cookieSignin')"
+              ></textarea>
+              <p class="fineprint">{{ t('cookieWarning') }}</p>
+              <div class="cookie-actions">
+                <button type="button" class="btn secondary" :disabled="cookieBusy" @click="closeCookiePanel()">{{ t('cancel') }}</button>
+                <button
+                  type="button"
+                  class="btn primary"
+                  :disabled="accountBusy || !cookieText.trim()"
+                  @click="importCookies()"
+                >
+                  {{ cookieBusy ? t('importing') : t('importCookie') }}
+                </button>
+              </div>
+            </div>
+            <p v-if="taskText('cookie')" :class="taskClass" role="status">{{ taskText('cookie') }}</p>
+          </section>
+        </section>
+
+        <section v-else-if="tab === 'developer'" class="panel" role="tabpanel">
+          <section class="section">
+            <h3>{{ t('devTools') }}</h3>
+            <label class="row switch-row">
+              <span class="row-text">
+                <span class="row-title">{{ t('devMode') }}</span>
+                <span class="row-desc">{{ t('devModeDesc', { keys: devToolsKeys }) }}</span>
+              </span>
+              <span class="switch">
+                <input
+                  type="checkbox"
+                  :checked="settings?.devMode ?? false"
+                  @change="setDevMode(($event.target as HTMLInputElement).checked)"
+                />
+                <span class="switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+          </section>
+
+          <section class="section">
+            <h3>{{ t('dataFolders') }}</h3>
+            <div class="row">
+              <div class="row-text">
+                <span class="row-title">{{ t('userDataFolder') }}</span>
+                <span class="row-desc">{{ t('userDataFolderDesc') }}</span>
+              </div>
+              <button type="button" class="btn secondary" @click="openFolder('userData')">{{ t('openFolder') }}</button>
+            </div>
+            <div class="row">
+              <div class="row-text">
+                <span class="row-title">{{ t('logFolder') }}</span>
+                <span class="row-desc">{{ t('logFolderDesc') }}</span>
+              </div>
+              <button type="button" class="btn secondary" @click="openFolder('logs')">{{ t('openFolder') }}</button>
+            </div>
+            <p v-if="folderError" class="error">{{ folderError }}</p>
+          </section>
         </section>
 
         <section v-else-if="tab === 'window'" class="panel" role="tabpanel">
@@ -661,7 +889,7 @@ function openLink(url: string) {
       </div>
 
       <footer class="footer">
-        <span class="footer-hint">{{ t(needsRestart ? 'gpuRestartHint' : 'settingsAutoApplyHint') }}</span>
+        <span class="footer-hint">{{ t(footerHint) }}</span>
         <div class="footer-actions">
           <button v-if="needsRestart" type="button" class="btn secondary" :title="t('restartAppTitle')" @click="restartApp()">{{ t('restartApp') }}</button>
           <button type="button" class="btn primary" @click="api.close()">{{ t('done') }}</button>
