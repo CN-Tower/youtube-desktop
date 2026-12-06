@@ -32,7 +32,7 @@ A third-party YouTube desktop client modeled on the bilibili desktop app, built 
 
 [Features](#features) · [Download](#download) · [Keyboard Shortcuts](#keyboard-shortcuts) · [FAQ](#faq) · [Development](#development) · [Roadmap](#roadmap)
 
-<img src="docs/screenshots/tube-mac.png" alt="Tube Desktop running on macOS" width="960" />
+<img src="docs/screenshots/tube-mac.png" alt="Tube Desktop running on macOS" />
 
 </div>
 
@@ -51,14 +51,7 @@ Tube Desktop loads the official YouTube website as is. It does not replace the p
 
 ### Windows and interface
 
-<div align="center">
-<table>
-  <tr>
-    <td width="50%" align="center"><img src="docs/screenshots/main-en.png" alt="Main window in the English interface" /><br /><sub>Main window (English)</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/main.png" alt="Main window in the Simplified Chinese interface" /><br /><sub>Main window (Simplified Chinese)</sub></td>
-  </tr>
-</table>
-</div>
+<img src="docs/screenshots/main-en.png" alt="Tube Desktop main window" />
 
 | | Feature | Details |
 | :---: | --- | --- |
@@ -95,14 +88,7 @@ Switch modes in Settings at any time. The current video continues from the same 
 
 ### Personalization and system integration
 
-<div align="center">
-<table>
-  <tr>
-    <td width="50%" align="center"><img src="docs/screenshots/settings-en.png" alt="Client settings in the English interface" /><br /><sub>Settings (English)</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/settings.png" alt="Client settings in the Simplified Chinese interface" /><br /><sub>Settings (Simplified Chinese)</sub></td>
-  </tr>
-</table>
-</div>
+<img src="docs/screenshots/settings-en.png" alt="Tube Desktop settings" />
 
 - **Theme**: the main window follows the system, or stays light or dark. The player can have its own theme.
 - **Interface language**: Simplified Chinese, Traditional Chinese and English. Pages reload automatically after switching, no restart needed.
