@@ -19,7 +19,7 @@ import { applyLanguageCookie, applyProxy, applySessionLanguage, effectiveProxy, 
 import { settings } from './settings'
 import { applyThemeCookie, effectivePlayerTheme, initTheme, resolveMainTheme, setCurrentTheme, themeBackground } from './theme'
 import { destroyTray, ensureTray, refreshTray } from './tray'
-import { patchStatus, startPatchUpdater } from './update'
+import { deviceId, patchStatus, startPatchUpdater } from './update'
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
 import { BrowserManager } from './windows/browser-host'
 import { openLoginWindow, setLoginBrowserHandler, setLoginFallback } from './windows/login-window'
@@ -372,6 +372,7 @@ function registerIpc() {
     playerOpened: players.current.state.opened,
     disableGpuApplied,
     devModeApplied: isDevModeApplied(),
+    deviceId: deviceId(),
   }))
   onInvoke('app:open-folder', async (p) => {
     const folder = p?.folder

@@ -1,6 +1,7 @@
 node_modules/
-app/main/
-app/preload/
+# 构建输出：app/ 下除 README.md 外都是生成的（app/index.js 由 src/index.ts 生成）
+app/*
+!app/README.md
 dist/
 release/
 test-results/

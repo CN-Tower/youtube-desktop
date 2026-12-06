@@ -167,6 +167,8 @@ flowchart BT
 
 ### 4.2 模块地图
 
+**主进程入口 `src/index.ts`**：构建时只去掉类型、生成 `app/index.js`（`package.json` 的 `main`），决定加载安装包的 `app/main/index.js` 还是增量包（[updater-patch.md](updater-patch.md)）。
+
 **主进程 `src/main/`**
 
 | 模块 | 职责 |
@@ -705,6 +707,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     subgraph Src["源码"]
+        SE["src/index.ts<br/>主进程入口"]
         SM["src/main"]
         SA["src/main/assets"]
         SP["src/preload"]
@@ -713,6 +716,7 @@ flowchart LR
         RES["resources<br/>本地页面、图片"]
     end
     subgraph Vite["pnpm build:vite（electron-vite）"]
+        OE["app/index.js<br/>只去掉类型，不打包"]
         OM["app/main/index.js<br/>ESM，dependencies 外置"]
         OA["app/main/assets<br/>原样复制"]
         OP["app/preload/main.cjs、player.cjs、browser.cjs<br/>CJS 单文件，Vue 打进去"]
@@ -724,12 +728,14 @@ flowchart LR
         LNX["Linux：AppImage + deb"]
         UPD["dist/update-平台-v版本.zip<br/>scripts/after-build.js"]
     end
+    SE --> OE
     SM --> OM
     SS --> OM
     SA --> OA
     SP --> OP
     SR --> OP
     SS --> OP
+    OE --> ASAR
     OM --> ASAR
     OA --> ASAR
     OP --> ASAR
@@ -753,6 +759,7 @@ flowchart LR
 - preload 必须是 CJS 单文件，因为 sandbox 下 preload 不能用 ESM，也不能 `require` 本地文件。所以设置了 `isolatedEntries: true`、`externalizeDeps: false`。
 - electron-vite 用 SSR 模式构建 preload，`vueForPreload()` 强制让 plugin-vue 按客户端编译 SFC。
 - 主进程静态资源原样复制，不用 `?asset`：带 hash 的文件名会让 macOS 托盘图标的 `Template` 后缀和 `@2x` 查找失效。
+- 主进程入口 `src/index.ts` 只用 Oxc 去掉类型，生成 `app/index.js`，不打包：它要在运行时决定加载哪份 `app/main/index.js`，依赖和相对路径都留到运行时解析。`app/` 下除了 `app/README.md`（客户端介绍和使用说明，直接维护在仓库里，随 `app/**` 打进 app.asar）都是构建输出，不进 git。
 
 **全量更新**（[updater-app.md](updater-app.md)）：electron-updater 只在打包后、并且存在 `app-update.yml`（即配置了 `publish`）时启用。启用后启动 10s 检查一次，之后每 6 小时检查一次，自动下载，退出时安装，不强制更新。当前 `publish: null`，更新状态为 `disabled`。
 

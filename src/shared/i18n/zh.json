@@ -56,6 +56,7 @@
   "apply": "应用",
   "proxyNote": "修改后立即生效，已打开的页面会重新加载。支持 http://、https://、socks5:// 地址。",
   "version": "版本",
+  "deviceId": "Client ID",
   "checkForUpdates": "检查更新",
   "checking": "正在检查…",
   "upToDate": "已是最新版本",

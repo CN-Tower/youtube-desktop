@@ -982,6 +982,7 @@ function openLink(url: string) {
             <span>{{ t('version') }}</span><strong>{{ info?.version }}</strong>
             <span>Electron</span><strong>{{ info?.electron }}</strong>
             <span>Chromium</span><strong>{{ info?.chrome }}</strong>
+            <span>{{ t('deviceId') }}</span><strong class="device-id">{{ info?.deviceId }}</strong>
           </div>
           <div class="update-row">
             <button type="button" class="btn secondary" :disabled="update.state === 'checking'" @click="checkUpdate()">{{ t('checkForUpdates') }}</button>

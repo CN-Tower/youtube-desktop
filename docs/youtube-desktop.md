@@ -1598,7 +1598,7 @@ electron-vite 三个构建目标：
 
 | 目标 | 入口 | 产物 | 说明 |
 | --- | --- | --- | --- |
-| main | `src/main/index.ts` | `app/main/index.js`（ESM） | electron-store 12 只提供 ESM。`package.json` 的 `main` 是不经过构建的 `app/index.js`，由它决定加载这个文件还是增量包（13.4） |
+| main | `src/main/index.ts` | `app/main/index.js`（ESM） | electron-store 12 只提供 ESM。`package.json` 的 `main` 是 `app/index.js`（由 `src/index.ts` 只去掉类型生成，不打包），由它决定加载这个文件还是增量包（13.4） |
 | preload | `src/preload/main.ts`、`src/preload/player.ts` | `app/preload/main.cjs`、`player.cjs` | 只创建 IPC jsb；CommonJS 单文件，render 页面代码和 Vue 一起打进对应入口；sandbox 下 preload 不能 `require` 本地文件 |
 | 样式 | `src/render/shared/css/*.css` | 以字符串打进 preload | `import css from './main.css?inline'`，再交给 `insertCSS` 或 `adoptedStyleSheets` |
 
