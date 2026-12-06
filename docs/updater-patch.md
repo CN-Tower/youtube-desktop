@@ -8,7 +8,7 @@
 | `src/main/update/index.ts` | 拉取 update.json、下载、校验、写入，启动时清理旧文件 |
 | `src/main/update/rules.ts` | update.json 的整理、命中规则、分桶 |
 | `src/main/update/archive.ts` | 读 zip（只取 `update.asar`）和 asar（读 `package.json`、确认入口存在） |
-| `scripts/after-build.js` | 打包后用 `app.asar` 生成 `dist/update.zip` |
+| `scripts/after-build.js` | 打包后用 `app.asar` 生成 `dist/update-<平台>-v<版本>.zip`（平台为 `mac` / `win` / `linux`） |
 | `tests/unit/patch.spec.ts` | 命中规则、zip / asar 读取的单元测试 |
 
 ## 能更新什么
@@ -35,7 +35,7 @@
 ```mermaid
 flowchart LR
     subgraph Publish["发布"]
-        B["pnpm build:mac 等<br/>生成 dist/update.zip"] --> U["上传 update.zip"]
+        B["pnpm build:mac 等<br/>生成 dist/update-平台-v版本.zip"] --> U["上传增量包"]
         U --> J["update.json 加一条配置<br/>版本、下载地址、分桶"]
     end
     subgraph Running["客户端运行中"]
@@ -57,14 +57,14 @@ flowchart LR
 ### 步骤
 
 1. 改代码，把 `package.json` 的 `version` 升到比安装包和已发布的增量版本都高，例如 `0.1.1`。
-2. 打包：`pnpm build:mac`、`pnpm build:win`、`pnpm build:linux`。每次打包都会覆盖 `dist/update.zip`，打完一个平台先把它拷走。
-3. 把各平台的 `update.zip` 上传到 https 地址。
+2. 打包：`pnpm build:mac`、`pnpm build:win`、`pnpm build:linux`。每个平台生成自己的增量包，文件名带平台和版本，例如 `dist/update-mac-v0.1.1.zip`、`update-win-v0.1.1.zip`、`update-linux-v0.1.1.zip`，不会互相覆盖。
+3. 把各平台的增量包上传到 https 地址。
 4. 在 update.json 里加一条配置，先只对自己开放：`b` 留空，`wl` 填自己的设备 ID（见下文"设备 ID 与分桶"）。
 5. 自测通过后逐步放量：`b` 从 `0~9`（1%）改到 `0~99`（10%），再到 `0~999`（全部）。
 
 ```mermaid
 flowchart TD
-    A["升级 package.json 的 version，打包"] --> B["上传各平台的 update.zip"]
+    A["升级 package.json 的 version，打包"] --> B["上传各平台的增量包"]
     B --> C["update.json 加一条<br/>on: true，b 留空，wl 填自己的设备 ID"]
     C --> D{"自测通过？"}
     D -->|否| X["这条的 on 改为 false"]
@@ -92,9 +92,9 @@ update.json 修改后，最多 10 分钟才能拿到新内容（服务端响应�
       "ev": "",
       "wl": "",
       "bl": "",
-      "uw": "https://…/win/update.zip",
-      "um": "https://…/mac/update.zip",
-      "ul": "https://…/linux/update.zip"
+      "uw": "https://…/update-win-v0.1.1.zip",
+      "um": "https://…/update-mac-v0.1.1.zip",
+      "ul": "https://…/update-linux-v0.1.1.zip"
     }
   ]
 }
@@ -110,7 +110,7 @@ update.json 修改后，最多 10 分钟才能拿到新内容（服务端响应�
 | `sv` / `ev` | string | 正在运行的版本（包括增量版本）在 `sv` 到 `ev` 之间（含两端）才命中，留空为不限。写成非法版本号时不命中 |
 | `wl` | string | 白名单，逗号分隔的设备 ID。命中时不看分桶，但仍受 `sv` / `ev` 限制 |
 | `bl` | string | 黑名单，逗号分隔的设备 ID。优先于白名单 |
-| `uw` / `um` / `ul` | string | Windows / macOS / Linux 的 `update.zip` 地址，必须是 https。当前平台的地址为空时不命中 |
+| `uw` / `um` / `ul` | string | Windows / macOS / Linux 的增量包（`update-win-v….zip` / `update-mac-v….zip` / `update-linux-v….zip`）地址，必须是 https。当前平台的地址为空时不命中 |
 
 update.json 本身不是 `{ "patchs": [...] }` 的结构时，这次检查直接失败。单条配置里类型不对的字段按空值处理。
 
@@ -161,7 +161,7 @@ sequenceDiagram
     participant M as 主进程 src/main/index.ts
     participant P as src/main/update
     participant S as update.json 服务
-    participant Z as update.zip 地址
+    participant Z as 增量包地址
     participant R as userData/Resource
     M->>P: startPatchUpdater()
     P->>R: 删除用不到的 app-*.asar
@@ -176,7 +176,7 @@ sequenceDiagram
     else 命中的版本已经下载好
         Note over P: 不重复下载
     else 需要下载
-        P->>Z: GET update.zip（10 分钟超时）
+        P->>Z: GET update-平台-v版本.zip（10 分钟超时）
         Z-->>P: zip
         P->>P: 解出 update.asar，校验大小和 CRC32
         P->>P: 校验 package.json 的 version 等于 v，app/main/index.js 存在
@@ -343,7 +343,7 @@ YTDC_USER_DATA=/tmp/ytdc-dev YTDC_PATCH_URL=http://127.0.0.1:8765/update.json pn
 
 打包版只认 https，并且会真的加载增量包。用独立的数据目录测，不碰自己正在用的数据：
 
-1. 把 `package.json` 的 `version` 临时改成 `0.1.1` 打包，留下 `dist/update.zip`；改回 `0.1.0` 再打一个目录包：
+1. 把 `package.json` 的 `version` 临时改成 `0.1.1` 打包，留下 `dist/update-mac-v0.1.1.zip`；改回 `0.1.0` 再打一个目录包：
 
    ```bash
    CSC_IDENTITY_AUTO_DISCOVERY=false pnpm exec electron-builder --mac dir --arm64 --config.directories.output=/tmp/ytdc-build
@@ -355,10 +355,10 @@ YTDC_USER_DATA=/tmp/ytdc-dev YTDC_PATCH_URL=http://127.0.0.1:8765/update.json pn
    "/tmp/ytdc-build/mac-arm64/Tube Desktop.app/Contents/MacOS/Tube Desktop" --user-data-dir=/tmp/ytdc-ud
    ```
 
-3. 从 0.1.1 的 `update.zip` 里解出 `update.asar`，放到 `/tmp/ytdc-ud/Resource/app-0.1.1.asar`，`version` 文件写 `0.1.1`。
+3. 从 `update-mac-v0.1.1.zip` 里解出 `update.asar`，放到 `/tmp/ytdc-ud/Resource/app-0.1.1.asar`，`version` 文件写 `0.1.1`。
 4. 再启动，日志里应有 `[entry] run patch v0.1.1 (base v0.1.0)` 和 `[app] ready v0.1.1`。
 
-下载流程要在打包版里测时，需要把 update.json 和 `update.zip` 放到 https 地址上，`wl` 填测试数据目录的设备 ID。
+下载流程要在打包版里测时，需要把 update.json 和增量包放到 https 地址上，`wl` 填测试数据目录的设备 ID。
 
 ### 日志
 
@@ -379,7 +379,7 @@ YTDC_USER_DATA=/tmp/ytdc-dev YTDC_PATCH_URL=http://127.0.0.1:8765/update.json pn
 
 ## 已知限制
 
-- 增量包没有签名。CRC32 只能发现传输中的损坏，能改 update.json 或 `update.zip` 的人就能让客户端执行任意代码，安全性完全取决于这两个地址只走 https、托管账号不被盗用。
+- 增量包没有签名。CRC32 只能发现传输中的损坏，能改 update.json 或增量包的人就能让客户端执行任意代码，安全性完全取决于这两个地址只走 https、托管账号不被盗用。
 - 用户不重启就一直运行旧版本。header 的提示里没有重启按钮，要去设置"关于"里点"立即重启"，或者自己退出再打开。
 - 只能回滚到别的增量版本，不能让已经运行增量包的设备回到安装包的代码。
 - 加载成功后的运行时问题不会自动回退。

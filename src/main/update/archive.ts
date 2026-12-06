@@ -3,7 +3,7 @@ import { crc32, inflateRaw } from 'node:zlib'
 
 /**
  * 增量包用到的两个文件格式，只实现用得到的部分：
- * - zip：scripts/after-build.js 生成的 update.zip（里面只有 update.asar）。支持 store、deflate，不支持 ZIP64 和加密
+ * - zip：scripts/after-build.js 生成的 update-<平台>-v<版本>.zip（里面只有 update.asar）。支持 store、deflate，不支持 ZIP64 和加密
  * - asar：读出 package.json、确认主进程入口存在，下载后先校验再落盘
  */
 

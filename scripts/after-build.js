@@ -1,15 +1,20 @@
-// electron-builder 的 afterAllArtifactBuild 钩子：安装包全部打完后，用 app.asar 生成 dist/update.zip。
+// electron-builder 的 afterAllArtifactBuild 钩子：安装包全部打完后，为这次构建的每个平台用 app.asar 生成
+// dist/update-<平台>-v<版本>.zip（平台为 mac / win / linux），例如 update-mac-v0.1.0.zip。
 // zip 里只有一个文件 update.asar（即 app.asar 改名），供增量更新下载（docs/updater-patch.md）。
 // 只打包一个文件，直接用 node:zlib 写 zip，不引入 archiver 等依赖（与 make-icons.mjs 手写 PNG 相同）。
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { crc32, deflateRawSync } from 'node:zlib'
 
-/** 在 dist 下各平台的解包目录里找 app.asar：mac 在 *.app/Contents/Resources，win / linux 在 resources */
-function findAppAsars(outDir) {
+/**
+ * 在 dist 下某个平台的解包目录里找 app.asar。目录名以 electron-builder 的平台名开头：
+ * mac、mac-arm64（*.app/Contents/Resources），win-unpacked、win-arm64-unpacked、linux-unpacked（resources）
+ */
+function findAppAsars(outDir, platform) {
   const found = []
   for (const dir of readdirSync(outDir, { withFileTypes: true })) {
     if (!dir.isDirectory()) continue
+    if (dir.name !== platform && !dir.name.startsWith(`${platform}-`)) continue
     const base = join(outDir, dir.name)
     const candidates = [join(base, 'resources/app.asar')]
     for (const name of readdirSync(base)) {
@@ -70,15 +75,29 @@ function zipSingleFile(name, data, mtime) {
   return Buffer.concat([local, nameBuf, compressed, central, nameBuf, end])
 }
 
-export default async function afterAllArtifactBuild({ outDir }) {
-  const dir = resolve(outDir)
-  const asars = findAppAsars(dir)
-  if (!asars.length) throw new Error(`没有在 ${dir} 找到 app.asar`)
+/** 打进 app.asar 的版本：package.json 的 version，命令行 -c.extraMetadata.version 可以覆盖 */
+function appVersion(configuration) {
+  const override = configuration?.extraMetadata?.version
+  if (typeof override === 'string' && override) return override
+  return JSON.parse(readFileSync(resolve('package.json'), 'utf8')).version
+}
 
-  // dist 里可能留着之前打的其它平台、架构，取最新的一个。
-  // 依赖都是纯 JS（没有 .node 原生模块），同一次构建里 arm64、x64 的 app.asar 内容相同，取哪个都一样。
-  const [source] = asars.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)
-  const updateZip = join(dir, 'update.zip')
-  writeFileSync(updateZip, zipSingleFile('update.asar', readFileSync(source), statSync(source).mtime))
-  console.log(`  • created update.zip  file=${updateZip} from=${source}`)
+export default async function afterAllArtifactBuild({ outDir, platformToTargets, configuration }) {
+  const dir = resolve(outDir)
+  const version = appVersion(configuration)
+  // buildConfigurationKey 是 electron-builder 的平台名：mac / win / linux
+  const platforms = [...platformToTargets.keys()].map((p) => p.buildConfigurationKey)
+  if (!platforms.length) throw new Error('这次构建没有平台')
+
+  for (const platform of platforms) {
+    const asars = findAppAsars(dir, platform)
+    if (!asars.length) throw new Error(`没有在 ${dir} 找到 ${platform} 的 app.asar`)
+    // dist 里可能留着之前打的其它架构，取最新的一个。
+    // 依赖都是纯 JS（没有 .node 原生模块），同一次构建里 arm64、x64 的 app.asar 内容相同，取哪个都一样。
+    const [source] = asars.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)
+    const name = `update-${platform}-v${version}.zip`
+    const file = join(dir, name)
+    writeFileSync(file, zipSingleFile('update.asar', readFileSync(source), statSync(source).mtime))
+    console.log(`  • created ${name}  file=${file} from=${source}`)
+  }
 }

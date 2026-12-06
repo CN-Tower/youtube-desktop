@@ -24,11 +24,11 @@ export interface PatchInfo {
   wl: string
   /** 黑名单：逗号分隔的设备 ID，命中时不升级（优先于白名单） */
   bl: string
-  /** Windows 的 update.zip 下载地址 */
+  /** Windows 的增量包（update-win-v<版本>.zip）下载地址 */
   uw: string
-  /** macOS 的 update.zip 下载地址 */
+  /** macOS 的增量包（update-mac-v<版本>.zip）下载地址 */
   um: string
-  /** Linux 的 update.zip 下载地址 */
+  /** Linux 的增量包（update-linux-v<版本>.zip）下载地址 */
   ul: string
 }
 
@@ -70,7 +70,7 @@ export function parsePatches(data: unknown): PatchInfo[] {
     }))
 }
 
-/** 当前平台的 update.zip 下载地址 */
+/** 当前平台的增量包下载地址 */
 export function patchUrl(p: PatchInfo, platform: NodeJS.Platform) {
   if (platform === 'win32') return p.uw
   if (platform === 'darwin') return p.um
