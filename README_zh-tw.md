@@ -6,7 +6,7 @@
 
 **把 YouTube 搬上桌面：主畫面專心逛，播放頁獨立看，小視窗一直在。**
 
-仿 B 站的 YouTube 第三方桌面用戶端，以 Electron 打造
+仿 B 站 YouTube 第三方桌面用戶端，以 Electron 打造
 
 <p>
   <a href="https://github.com/CN-Tower/youtube-desktop/releases/latest"><img src="https://img.shields.io/github/package-json/v/CN-Tower/youtube-desktop?style=flat-square&color=ff0033&label=version" alt="版本" /></a>
@@ -32,12 +32,11 @@
 
 [功能特色](#功能特色) · [下載安裝](#下載安裝) · [快速鍵](#快速鍵) · [常見問題](#常見問題) · [參與開發](#參與開發) · [路線圖](#路線圖)
 
+<img src="docs/screenshots/tube-mac.png" alt="Tube Desktop 在 macOS 上執行" width="960" />
+
 </div>
 
 ---
-
-> [!NOTE]
-> 用戶端介面目前提供簡體中文與英文，繁體中文介面還在規劃中。下文提到的設定名稱以繁體中文對應描述，例如「設定 → 網路」在簡體中文介面中顯示為「设置 → 网络」。歡迎協助翻譯，詳見[參與開發](#參與開發)。
 
 ## 簡介
 
@@ -52,15 +51,33 @@ Tube Desktop 直接載入 YouTube 官方網頁，不替換播放器，不更動�
 
 ### 視窗與介面
 
+<div align="center">
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/main.png" alt="簡體中文介面的主畫面" /><br /><sub>主畫面（簡體中文）</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/main-en.png" alt="English 介面的主畫面" /><br /><sub>主畫面（English）</sub></td>
+  </tr>
+</table>
+</div>
+
 | | 功能 | 說明 |
 | :---: | --- | --- |
 | 🪟 | 原生標題列 | macOS 保留紅綠燈，YouTube 頂端列自動讓位；Windows 和 Linux 自行繪製最小化、最大化、關閉按鈕。頂端列空白處可以拖曳視窗 |
-| 🧭 | 頂端列導覽按鈕 | logo 右側依序是上一頁、下一頁、重新整理、設定、主題切換 |
+| 🧭 | 頂端列導覽按鈕 | logo 右側依序是上一頁、下一頁、重新整理、設定、主題切換；有新版本時多一個更新按鈕 |
 | 🎯 | 主畫面不搶播放 | 點擊影片會在播放頁開啟；主畫面不播放懸停預覽和頻道預告片。Shorts 例外，預設在主畫面裡滑，也可以一鍵移到播放頁 |
 | 🔗 | 內建瀏覽器 | 站外連結在內建瀏覽器中開啟，附上一頁、下一頁、重新整理和「在預設瀏覽器開啟」 |
 | 💾 | 記住視窗 | 各視窗的位置、大小和最大化狀態都會記住，外接螢幕拔掉後自動回到主螢幕 |
 
 ### 兩種視窗模式
+
+<div align="center">
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/player.png" alt="單視窗模式的播放頁" /><br /><sub>單視窗模式：播放頁填滿主視窗</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/multi-windows.png" alt="多視窗模式的主視窗和播放視窗" /><br /><sub>多視窗模式：播放視窗獨立於主視窗</sub></td>
+  </tr>
+</table>
+</div>
 
 | 單視窗模式（預設） | 多視窗模式 |
 | --- | --- |
@@ -78,11 +95,21 @@ Tube Desktop 直接載入 YouTube 官方網頁，不替換播放器，不更動�
 
 ### 個人化與系統整合
 
+<div align="center">
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/settings.png" alt="簡體中文介面的用戶端設定" /><br /><sub>用戶端設定（簡體中文）</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/settings-en.png" alt="English 介面的用戶端設定" /><br /><sub>用戶端設定（English）</sub></td>
+  </tr>
+</table>
+</div>
+
 - **主題**：主畫面跟隨系統、淺色或深色；播放頁可以另外設定主題。
-- **介面語言**：簡體中文、English。切換後頁面自動重新載入，不需要重新啟動。
+- **介面語言**：簡體中文、繁體中文、English。切換後頁面自動重新載入，不需要重新啟動。
 - **視窗縮放**：50% 到 200%，共十段，可用快速鍵即時調整。
 - **網路代理伺服器**：使用系統設定、不使用代理伺服器、自訂（HTTP / HTTPS / SOCKS5）。連不上 YouTube 時會顯示網路錯誤頁，可以直接在那裡修改代理伺服器。
 - **系統整合**：開機自動啟動；關閉主視窗時隱藏到系統匣或結束用戶端；遇到黑畫面、閃爍可以停用 GPU 加速。
+- **更新**：新版本在背景下載，下載完成後頂端列會出現帶紅點的更新按鈕，重新啟動用戶端後生效。
 
 ### 安全與隱私
 
@@ -268,7 +295,7 @@ resources/    本機頁面：啟動頁、網路錯誤頁、載入畫面、內建
 docs/         架構文件與技術方案
 ```
 
-想深入了解，請閱讀[架構文件](docs/architecture.md)和[技術方案](docs/youtube-desktop.md)（簡體中文）。
+想深入了解，請閱讀[架構文件](docs/architecture.md)和[技術方案](docs/youtube-desktop.md)；更新機制請見[增量更新](docs/updater-patch.md)和[全量更新](docs/updater-app.md)。這些文件都是簡體中文。
 
 ### 貢獻程式碼
 
@@ -280,8 +307,6 @@ docs/         架構文件與技術方案
 
 YouTube 改版造成按鈕錯位、影片沒有被攔截時，通常要修改 `src/render/shared/selectors.ts` 中的選擇器或 `src/render/shared/css/` 中的樣式，排查方式請見[架構文件第 13.3 節](docs/architecture.md#133-适配-youtube-改版)。回報問題時附上記錄檔（`logs/main.log`）能幫助更快找到原因，提交前請確認其中沒有個人資訊。
 
-想協助繁體中文介面翻譯：在 `src/shared/i18n/` 新增詞彙表，並依照 `src/shared/i18n/index.ts` 開頭的說明註冊新語言即可。
-
 ## 路線圖
 
 - [x] 單視窗 / 多視窗模式，切換時保留播放進度
@@ -289,11 +314,12 @@ YouTube 改版造成按鈕錯位、影片沒有被攔截時，通常要修改 `s
 - [x] 內建瀏覽器
 - [x] 主題、介面語言、視窗縮放、網路代理伺服器
 - [x] macOS、Windows、Linux 安裝檔
+- [x] 繁體中文介面
+- [x] 增量更新：在背景下載新版本，重新啟動後生效
 - [ ] Windows、Linux 實機測試
 - [ ] macOS 簽署與公證、Windows 程式碼簽章
-- [ ] 自動更新
+- [ ] 安裝檔自動更新（全量更新）
 - [ ] 端對端自動化測試
-- [ ] 繁體中文介面
 - [ ] Linux 上一頁、下一頁、重新整理快速鍵
 
 ## Star History

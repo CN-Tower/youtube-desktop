@@ -32,6 +32,8 @@ A third-party YouTube desktop client modeled on the bilibili desktop app, built 
 
 [Features](#features) · [Download](#download) · [Keyboard Shortcuts](#keyboard-shortcuts) · [FAQ](#faq) · [Development](#development) · [Roadmap](#roadmap)
 
+<img src="docs/screenshots/tube-mac.png" alt="Tube Desktop running on macOS" width="960" />
+
 </div>
 
 ---
@@ -49,15 +51,33 @@ Tube Desktop loads the official YouTube website as is. It does not replace the p
 
 ### Windows and interface
 
+<div align="center">
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/main-en.png" alt="Main window in the English interface" /><br /><sub>Main window (English)</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/main.png" alt="Main window in the Simplified Chinese interface" /><br /><sub>Main window (Simplified Chinese)</sub></td>
+  </tr>
+</table>
+</div>
+
 | | Feature | Details |
 | :---: | --- | --- |
 | 🪟 | Native title bar | On macOS the YouTube header makes room for the traffic lights. On Windows and Linux the app draws its own minimize, maximize and close buttons. Empty header space drags the window |
-| 🧭 | Navigation buttons | Back, forward, reload, settings and theme toggle, placed right after the YouTube logo |
+| 🧭 | Navigation buttons | Back, forward, reload, settings and theme toggle, placed right after the YouTube logo. An update button appears when a new version is ready |
 | 🎯 | Main window stays quiet | Clicking a video opens it in the player. Hover previews and channel trailers don't play in the main window. Shorts are the exception: they play in the main window by default, with a button to move them into the player |
 | 🔗 | Built-in browser | External links open in a built-in browser with back, forward, reload and "Open in default browser" |
 | 💾 | Remembers your layout | Window positions, sizes and maximized state are restored. If a monitor is gone, windows move back to the primary screen |
 
 ### Two window modes
+
+<div align="center">
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/player.png" alt="Player page in single-window mode" /><br /><sub>Single window: the player fills the main window</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/multi-windows.png" alt="Main window and player window in multi-window mode" /><br /><sub>Multi-window: the player has its own window</sub></td>
+  </tr>
+</table>
+</div>
 
 | Single window (default) | Multi-window |
 | --- | --- |
@@ -75,11 +95,21 @@ Switch modes in Settings at any time. The current video continues from the same 
 
 ### Personalization and system integration
 
+<div align="center">
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/settings-en.png" alt="Client settings in the English interface" /><br /><sub>Settings (English)</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/settings.png" alt="Client settings in the Simplified Chinese interface" /><br /><sub>Settings (Simplified Chinese)</sub></td>
+  </tr>
+</table>
+</div>
+
 - **Theme**: the main window follows the system, or stays light or dark. The player can have its own theme.
-- **Interface language**: Simplified Chinese and English. Pages reload automatically after switching, no restart needed.
+- **Interface language**: Simplified Chinese, Traditional Chinese and English. Pages reload automatically after switching, no restart needed.
 - **Zoom**: ten steps from 50% to 200%, adjustable with shortcuts.
 - **Proxy**: use system proxy settings, no proxy, or a custom HTTP / HTTPS / SOCKS5 proxy. When YouTube can't be reached, a network error page lets you change the proxy right there.
 - **System integration**: launch at login; hide to tray or quit when closing the main window; disable GPU acceleration if you see black screens or flicker.
+- **Updates**: new versions download in the background. When one is ready, an update button with a red dot appears in the header, and the update applies after a restart.
 
 ### Security and privacy
 
@@ -265,7 +295,7 @@ resources/    Local pages: startup page, network error page, loading screen, bui
 docs/         Architecture document and technical design
 ```
 
-For the full picture, read the [architecture document](docs/architecture.md) and the [technical design](docs/youtube-desktop.md) (both in Chinese).
+For the full picture, read the [architecture document](docs/architecture.md) and the [technical design](docs/youtube-desktop.md). Updates are covered in [incremental updates](docs/updater-patch.md) and [full updates](docs/updater-app.md). All of these documents are in Chinese.
 
 ### Contributing
 
@@ -284,11 +314,12 @@ When a YouTube redesign misplaces the buttons or lets videos slip into the main 
 - [x] Built-in browser
 - [x] Themes, interface language, zoom and proxy settings
 - [x] Installers for macOS, Windows and Linux
+- [x] Traditional Chinese interface
+- [x] Incremental updates: new versions download in the background and apply after a restart
 - [ ] Testing on real Windows and Linux machines
 - [ ] macOS signing and notarization, Windows code signing
-- [ ] Automatic updates
+- [ ] Automatic installer updates (full updates)
 - [ ] End-to-end automated tests
-- [ ] Traditional Chinese interface
 - [ ] Back, forward and reload shortcuts on Linux
 
 ## Star History

@@ -6,7 +6,7 @@
 
 **把 YouTube 装进桌面：主界面专心逛，播放页独立看，小窗一直在。**
 
-仿B站的油管第三方桌面客户端，基于 Electron 构建
+仿B站油管第三方桌面客户端，基于 Electron 构建
 
 <p>
   <a href="https://github.com/CN-Tower/youtube-desktop/releases/latest"><img src="https://img.shields.io/github/package-json/v/CN-Tower/youtube-desktop?style=flat-square&color=ff0033&label=version" alt="版本" /></a>
@@ -32,6 +32,8 @@
 
 [功能特性](#功能特性) · [下载安装](#下载安装) · [快捷键](#快捷键) · [常见问题](#常见问题) · [参与开发](#参与开发) · [路线图](#路线图)
 
+<img src="docs/screenshots/tube-mac.png" alt="Tube Desktop 在 macOS 上运行" width="960" />
+
 </div>
 
 ---
@@ -49,15 +51,33 @@ Tube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改动�
 
 ### 窗口与界面
 
+<div align="center">
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/main.png" alt="简体中文界面的主界面" /><br /><sub>主界面（简体中文）</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/main-en.png" alt="English 界面的主界面" /><br /><sub>主界面（English）</sub></td>
+  </tr>
+</table>
+</div>
+
 | | 功能 | 说明 |
 | :---: | --- | --- |
 | 🪟 | 原生标题栏 | macOS 保留红绿灯，YouTube 顶栏自动让位；Windows 和 Linux 自绘最小化、最大化、关闭按钮。顶栏空白处可以拖动窗口 |
-| 🧭 | 顶栏导航按钮 | logo 右侧依次是后退、前进、刷新、设置、主题切换 |
+| 🧭 | 顶栏导航按钮 | logo 右侧依次是后退、前进、刷新、设置、主题切换；有新版本时多一个更新按钮 |
 | 🎯 | 主界面不抢播放 | 点击视频在播放页打开；主界面不播放悬停预览和频道预告片。Shorts 例外，默认在主界面里刷，也可以一键放进播放页 |
 | 🔗 | 内置浏览器 | 站外链接在内置浏览器里打开，带后退、前进、刷新和"在默认浏览器打开" |
 | 💾 | 记住窗口 | 各窗口的位置、尺寸和最大化状态都会记住，外接显示器拔掉后自动回到主屏 |
 
 ### 两种窗口模式
+
+<div align="center">
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/player.png" alt="单窗口模式的播放页" /><br /><sub>单窗口模式：播放页铺满主窗口</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/multi-windows.png" alt="多窗口模式的主窗口和播放窗口" /><br /><sub>多窗口模式：播放窗口独立于主窗口</sub></td>
+  </tr>
+</table>
+</div>
 
 | 单窗口模式（默认） | 多窗口模式 |
 | --- | --- |
@@ -75,11 +95,21 @@ Tube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改动�
 
 ### 个性化与系统集成
 
+<div align="center">
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/settings.png" alt="简体中文界面的客户端设置" /><br /><sub>客户端设置（简体中文）</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/settings-en.png" alt="English 界面的客户端设置" /><br /><sub>客户端设置（English）</sub></td>
+  </tr>
+</table>
+</div>
+
 - **主题**：主界面跟随系统、浅色或深色；播放页可以单独设置主题。
-- **界面语言**：简体中文、English。切换后页面自动重新加载，不需要重启。
+- **界面语言**：简体中文、繁體中文、English。切换后页面自动重新加载，不需要重启。
 - **窗口缩放**：50% 到 200%，共十档，快捷键即时调整。
 - **网络代理**：跟随系统、不使用代理、自定义（HTTP / HTTPS / SOCKS5）。连不上 YouTube 时显示网络错误页，可以直接在那里改代理。
 - **系统集成**：开机自启；关闭主窗口时隐藏到托盘或退出客户端；遇到黑屏、闪烁可以禁用 GPU 加速。
+- **更新**：新版本在后台下载，下载好后顶栏出现带红点的更新按钮，重启客户端后生效。
 
 ### 安全与隐私
 
@@ -265,7 +295,7 @@ resources/    本地页面：启动页、网络错误页、加载图、内置浏
 docs/         架构文档与技术方案
 ```
 
-想深入了解，请阅读 [架构文档](docs/architecture.md) 和 [技术方案](docs/youtube-desktop.md)。
+想深入了解，请阅读 [架构文档](docs/architecture.md) 和 [技术方案](docs/youtube-desktop.md)；更新机制见 [增量更新](docs/updater-patch.md) 和 [全量更新](docs/updater-app.md)。
 
 ### 贡献代码
 
@@ -284,11 +314,12 @@ YouTube 改版导致按钮错位、视频没被拦截时，通常要改 `src/ren
 - [x] 内置浏览器
 - [x] 主题、界面语言、窗口缩放、网络代理
 - [x] macOS、Windows、Linux 安装包
+- [x] 繁体中文界面
+- [x] 增量更新：后台下载新版本，重启后生效
 - [ ] Windows、Linux 实机测试
 - [ ] macOS 签名与公证、Windows 代码签名
-- [ ] 自动更新
+- [ ] 安装包自动更新（全量更新）
 - [ ] 端到端自动化测试
-- [ ] 繁体中文界面
 - [ ] Linux 后退、前进、刷新快捷键
 
 ## Star History
