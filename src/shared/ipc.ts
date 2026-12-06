@@ -94,6 +94,8 @@ export interface AppInfo {
   disableGpuApplied: boolean
   /** 本次启动实际应用的开发模式；和设置里的当前值不同时需要重启 */
   devModeApplied: boolean
+  /** 增量更新的设备 ID（docs/updater-patch.md"设备 ID 与分桶"），填 update.json 的 wl / bl 用 */
+  deviceId: string
 }
 
 export type ModeSwitchResult = { ok: true } | { ok: false; reason: 'busy' | 'invalid' | 'error' }

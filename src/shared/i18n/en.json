@@ -56,6 +56,7 @@
   "apply": "Apply",
   "proxyNote": "Applies immediately; open pages will reload. Supports http://, https:// and socks5:// addresses.",
   "version": "Version",
+  "deviceId": "Client ID",
   "checkForUpdates": "Check for updates",
   "checking": "Checking…",
   "upToDate": "You're up to date",

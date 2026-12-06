@@ -832,6 +832,11 @@
   font-weight: 560;
   font-variant-numeric: tabular-nums;
 }
+/* 设备 ID 要能选中复制（填 update.json 的白名单），窄窗口下允许在任意位置换行 */
+.meta-grid > strong.device-id {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
 .update-row {
   display: flex;
   flex-wrap: wrap;

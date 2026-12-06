@@ -15,7 +15,7 @@ import { parsePatches, patchUrl, pickPatch, type PatchContext } from './rules'
  * 增量更新（docs/updater-patch.md）：按 update.json 的配置下载新版本的 app.asar，下次启动时由 app/index.js 加载。
  * 只替换应用代码（app.asar），Electron 本身不变；Electron 版本有变化时要发安装包。
  *
- * userData/Resource 下的文件和 app/index.js 约定一致：
+ * userData/Resource 下的文件和 app/index.js（源码 src/index.ts）约定一致：
  * - version          下次启动要运行的增量版本
  * - app-<版本>.asar   增量包
  * - .failed          加载失败过的增量版本（app/index.js 写入），不再下载
@@ -70,8 +70,8 @@ function baseVersion() {
   return (JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')) as { version: string }).version
 }
 
-/** 随机生成、保存在本地的设备 ID，只用于分桶和黑白名单，不上报 */
-function deviceId() {
+/** 随机生成、保存在本地的设备 ID，只用于分桶和黑白名单，不上报；设置"关于"里显示（app:info） */
+export function deviceId() {
   const store = getStore()
   let id = store.get('deviceId')
   if (typeof id !== 'string' || !id) {

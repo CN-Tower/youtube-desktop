@@ -4,7 +4,7 @@
 
 | 代码 | 作用 |
 | --- | --- |
-| `app/index.js` | 主进程入口（`package.json` 的 `main`），决定加载安装包的代码还是增量包。不经过构建，原样打进 `app.asar` |
+| `src/index.ts` | 主进程入口的源码，构建时只去掉类型、生成 `app/index.js`（`package.json` 的 `main`），决定加载安装包的代码还是增量包 |
 | `src/main/update/index.ts` | 拉取 update.json、下载、校验、写入，启动时清理旧文件 |
 | `src/main/update/rules.ts` | update.json 的整理、命中规则、分桶 |
 | `src/main/update/archive.ts` | 读 zip（只取 `update.asar`）和 asar（读 `package.json`、确认入口存在） |
@@ -143,7 +143,7 @@ update.json 本身不是 `{ "patchs": [...] }` 的结构时，这次检查直接
 
 ### 设备 ID 与分桶
 
-设备 ID 是打包版第一次启动时随机生成的 UUID，保存在 `config.json` 的 `deviceId` 里，只在本地计算分桶、比对黑白名单，不上报。查看自己的设备 ID：日志 `userData/logs/main.log` 里每次启动都有一行 `[patch] running v0.1.0 (base v0.1.0), device <设备 ID>`。
+设备 ID 是打包版第一次启动时随机生成的 UUID，保存在 `config.json` 的 `deviceId` 里，只在本地计算分桶、比对黑白名单，不上报。查看自己的设备 ID：设置"关于"里的"Client ID"一行（可以选中复制）；日志 `userData/logs/main.log` 里每次启动也有一行 `[patch] running v0.1.0 (base v0.1.0), device <设备 ID>`。
 
 桶号 = md5(设备 ID + 盐值) 的前 8 位十六进制，对桶总数取余。盐值和桶总数不变时，桶号不变，所以 `b` 从 `0~9` 扩大到 `0~99` 时，已经命中的 1% 仍在其中。算某台设备的桶号：
 
@@ -322,7 +322,7 @@ sequenceDiagram
 
 ## 开发注意事项
 
-- `app/index.js` 不经过构建，只能用 `dependencies` 里的包和 Node / Electron 内置模块。不要在里面引入加载时会注册全局状态的依赖：增量包会再加载一份自己的 `node_modules`，同一个包会加载两次。例如 electron-log 加载时注册 IPC 处理函数，第二份会报 `Attempted to register a second handler for '__ELECTRON_LOG__'`，所以 `app/index.js` 自己往日志文件里追加。
+- `app/index.js` 由 `src/index.ts` 只去掉类型生成，不打包，只能用 `dependencies` 里的包和 Node / Electron 内置模块，不能 import `src` 下的其它模块。不要在里面引入加载时会注册全局状态的依赖：增量包会再加载一份自己的 `node_modules`，同一个包会加载两次。例如 electron-log 加载时注册 IPC 处理函数，第二份会报 `Attempted to register a second handler for '__ELECTRON_LOG__'`，所以 `app/index.js` 自己往日志文件里追加。
 - 增量包里的代码定位自身文件要用 `import.meta.dirname`（现有代码都是这样）。`app.getAppPath()` 指向的仍是安装包的 `app.asar`，用它会读到旧文件。
 - `app/index.js` 用 `semver`，它必须留在 `dependencies` 里。
 - 改了 `app/index.js` 或上面"必须发安装包"表里的内容，就不能只发增量包。
