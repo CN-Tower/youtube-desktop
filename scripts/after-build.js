@@ -1,5 +1,5 @@
 // electron-builder 的 afterAllArtifactBuild 钩子：安装包全部打完后，用 app.asar 生成 dist/update.zip。
-// zip 里只有一个文件 update.asar（即 app.asar 改名），供下载后替换 app.asar 做应用代码更新。
+// zip 里只有一个文件 update.asar（即 app.asar 改名），供增量更新下载（docs/updater-patch.md）。
 // 只打包一个文件，直接用 node:zlib 写 zip，不引入 archiver 等依赖（与 make-icons.mjs 手写 PNG 相同）。
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'

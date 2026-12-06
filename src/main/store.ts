@@ -16,6 +16,8 @@ export interface StoreShape {
   }
   /** 最近一次页面（YouTube）的主题，窗口创建时用它设置底色和本地启动页（docs 11.3） */
   theme?: 'dark' | 'light'
+  /** 随机生成的设备 ID，只在本地用于增量更新的分桶和黑白名单（src/main/update） */
+  deviceId?: string
 }
 
 let store: Store<StoreShape> | null = null

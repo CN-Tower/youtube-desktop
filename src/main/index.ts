@@ -19,6 +19,7 @@ import { applyLanguageCookie, applyProxy, applySessionLanguage, effectiveProxy, 
 import { settings } from './settings'
 import { applyThemeCookie, effectivePlayerTheme, initTheme, resolveMainTheme, setCurrentTheme, themeBackground } from './theme'
 import { destroyTray, ensureTray, refreshTray } from './tray'
+import { patchStatus, startPatchUpdater } from './update'
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
 import { BrowserManager } from './windows/browser-host'
 import { openLoginWindow, setLoginBrowserHandler, setLoginFallback } from './windows/login-window'
@@ -356,6 +357,7 @@ function registerIpc() {
   })
   onInvoke('app:check-update', () => checkForUpdates())
   onInvoke('app:install-update', () => installUpdate())
+  onInvoke('app:patch-status', () => patchStatus())
   onInvoke('app:restart', () => {
     log.info('[app] restart requested')
     app.relaunch()
@@ -552,6 +554,7 @@ app.whenReady().then(async () => {
   registerIpc()
   buildMenu()
   startUpdater((st) => push(mainContents(), 'update:status', st))
+  startPatchUpdater((st) => push(mainContents(), 'patch:status', st))
 
   handleArgv(process.argv.slice(1))
   // 使用统计（docs/ga-analytics.md）：每次启动一次，带版本、系统、语言、窗口模式

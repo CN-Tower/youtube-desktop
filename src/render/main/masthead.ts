@@ -1,4 +1,4 @@
-import type { NavState } from '../../shared/ipc'
+import type { NavState, PatchStatus } from '../../shared/ipc'
 import { h, icon, iconButton, onReady, whenRoot } from '../shared/dom'
 import { t, type MessageKey } from '../shared/i18n'
 import { ICONS } from '../shared/icons'
@@ -12,7 +12,7 @@ const NAV_BUTTONS: { id: NavAction; title: MessageKey; path: string }[] = [
   { id: 'back', title: 'back', path: ICONS.back },
   { id: 'forward', title: 'forward', path: ICONS.forward },
   { id: 'reload', title: 'reload', path: ICONS.reload },
-  { id: 'settings', title: 'clientSettings', path: ICONS.settings },
+  { id: 'settings', title: 'clientSettings', path: ICONS.settingsOutline },
   { id: 'theme', title: 'switchToDarkTheme', path: ICONS.moon },
 ]
 
@@ -25,7 +25,7 @@ export interface NavBar {
 }
 
 /**
- * 后退、前进、刷新、设置四个按钮（docs 7.5）。
+ * 后退、前进、刷新、设置、主题五个按钮（docs 7.5），增量包下载好之后主题按钮右边多一个更新按钮。
  *
  * preload 顶层创建，`<html>` 一出现就放进浮动 header（#ytdc-header，位置与正式 header 里的按钮组相同），
  * 页面加载中、本地页面（启动页、网络错误提示页）、没有 masthead 的页面上按钮也一直可用。
@@ -46,6 +46,7 @@ export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boole
     buttons.set(def.id, btn)
     nav.append(btn)
   }
+  nav.append(initUpdateButton())
   // 双击按钮不触发标题栏双击
   nav.addEventListener('dblclick', (e) => e.stopPropagation())
 
@@ -131,4 +132,52 @@ export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boole
     },
     settingsButton: () => buttons.get('settings')!,
   }
+}
+
+/**
+ * 更新按钮（docs/updater-patch.md）：增量包下载好、下次启动生效时显示，右上角带小红点。
+ * 点击弹出提示"新版本已就绪，重启生效"和"取消""重启"两个按钮。提示用 popover（顶层渲染，点其它位置或 Esc 关闭），
+ * 用 CSS anchor positioning 定位在按钮下方；按钮随 masthead 重挂载时提示跟着走。
+ */
+// TODO 临时：固定显示更新按钮，看效果用，看完改回 false
+const FORCE_SHOW_UPDATE = false
+
+function initUpdateButton() {
+  const title = t('patchReady')
+  const btn = iconButton({ cls: 'ytdc-nav-btn ytdc-update-btn', title, path: ICONS.download, action: 'update' })
+  btn.hidden = !FORCE_SHOW_UPDATE
+  const cancel = h('button', { type: 'button', class: 'ytdc-update-tip-btn' }, t('cancel'))
+  const restart = h('button', { type: 'button', class: 'ytdc-update-tip-btn ytdc-primary' }, t('restart'))
+  const tip = h(
+    'div',
+    { id: 'ytdc-update-tip', popover: 'auto', role: 'dialog', 'aria-labelledby': 'ytdc-update-tip-text' },
+    h('p', { id: 'ytdc-update-tip-text' }, t('patchReadyHint')),
+    h('div', { class: 'ytdc-update-tip-actions' }, cancel, restart),
+  )
+  cancel.addEventListener('click', () => tip.hidePopover())
+  restart.addEventListener('click', () => {
+    restart.disabled = true
+    void jsb.invoke('app:restart').catch(() => (restart.disabled = false))
+  })
+  // popover 挂在 <html> 下，点击不交给 YouTube 的页面处理
+  tip.addEventListener('click', (e) => e.stopPropagation())
+  // 由浏览器处理开关：再次点击按钮时关闭，不会先被"点击外部"关掉再打开
+  btn.popoverTargetElement = tip
+  btn.popoverTargetAction = 'toggle'
+  // 只阻止冒泡，不 preventDefault（会取消 popover 的开关）
+  btn.addEventListener('click', (e) => e.stopPropagation())
+  whenRoot(() => document.documentElement.append(tip))
+
+  const apply = (s: PatchStatus) => {
+    const show = FORCE_SHOW_UPDATE || s.ready
+    btn.hidden = !show
+    if (!show && tip.matches(':popover-open')) tip.hidePopover()
+  }
+  // 页面加载时读一次（设置变化、切换主题都会重新加载主页面），之后跟随推送
+  jsb
+    .invoke('app:patch-status')
+    .then(apply)
+    .catch(() => {})
+  jsb.on('patch:status', apply)
+  return btn
 }

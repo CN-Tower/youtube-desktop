@@ -7,7 +7,7 @@
   "description": "YouTube 网页的第三方桌面客户端（Tube Desktop）",
   "license": "MIT",
   "type": "module",
-  "main": "app/main/index.js",
+  "main": "app/index.js",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
@@ -33,11 +33,13 @@
   "dependencies": {
     "electron-log": "^5.4.4",
     "electron-store": "^12.0.0",
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "semver": "^7.8.6"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@types/node": "^24.9.0",
+    "@types/semver": "^7.8.0",
     "@vitejs/plugin-vue": "^6.1.1",
     "electron": "45.6.1",
     "electron-builder": "^26.18.0",
