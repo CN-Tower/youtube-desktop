@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="build/icon.png" width="128" alt="Tube Desktop" />
+<img src="build/logo.png" width="128" alt="Tube Desktop" />
 
 # Tube Desktop
 
