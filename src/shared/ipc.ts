@@ -76,6 +76,12 @@ export interface UpdateStatus {
   version?: string
 }
 
+/** 增量更新（docs/updater-patch.md）：增量包已下载、下次启动生效时 ready 为 true */
+export interface PatchStatus {
+  ready: boolean
+  version?: string
+}
+
 export interface AppInfo {
   name: string
   version: string
@@ -161,6 +167,8 @@ export interface InvokeChannels {
   'window-mode:set': { args: WindowMode; result: ModeSwitchResult }
   'app:check-update': { args: void; result: UpdateStatus }
   'app:install-update': { args: void; result: void }
+  /** 增量更新的当前状态：页面加载、设置弹窗挂载时读取，之后跟随 patch:status 推送 */
+  'app:patch-status': { args: void; result: PatchStatus }
   'app:restart': { args: void; result: void }
   'app:info': { args: void; result: AppInfo }
   'app:open-external': { args: { url: string }; result: void }
@@ -197,6 +205,8 @@ export interface PushChannels {
   'browser:theme': 'dark' | 'light'
   'window-mode:switching': boolean
   'update:status': UpdateStatus
+  /** 增量包下载好（或被撤回）时推送给主页面 */
+  'patch:status': PatchStatus
   /** 主进程请求主页面打开设置 modal（应用菜单"设置…"、播放页设置按钮） */
   'settings:open': { tab?: SettingsTab }
   /** 登录状态、浏览器登录 / 导入 Cookie 的进度 */
@@ -258,6 +268,7 @@ export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
   'window-mode:set': MAIN,
   'app:check-update': MAIN,
   'app:install-update': MAIN,
+  'app:patch-status': MAIN,
   'app:restart': MAIN,
   'app:info': MAIN,
   'app:open-external': MAIN,

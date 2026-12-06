@@ -183,7 +183,7 @@ ytd-masthead.shell { -webkit-app-region: drag; }
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: 12px;
+  margin-left: 4px;
   flex: none;
 }
 .ytdc-nav-btn {
@@ -209,8 +209,120 @@ html[dark] .ytdc-nav-btn:hover:not(:disabled),
 html[dark] .ytdc-nav-btn.ytdc-pressed { background: rgba(255, 255, 255, 0.1); }
 .ytdc-nav-btn:disabled { opacity: 0.3; cursor: default; }
 .ytdc-nav-btn svg { width: 24px; height: 24px; pointer-events: none; }
+/* 设置、主题是描边图标，外轮廓几乎占满 24px 画布，比后退、前进、刷新显大，缩小一点（按钮大小不变） */
+.ytdc-nav-btn[data-action='settings'] svg { width: 22px; height: 22px; }
+.ytdc-nav-btn[data-action='theme'] svg { width: 23px; height: 23px; }
 .ytdc-nav-btn.ytdc-loading svg { animation: ytdc-spin 0.9s linear infinite; }
 @keyframes ytdc-spin { to { transform: rotate(360deg); } }
+
+/* ===== 更新按钮：增量包下载好之后显示（docs/updater-patch.md）===== */
+/* .ytdc-nav-btn 的 display 会盖过 hidden 属性的默认样式 */
+.ytdc-nav-btn[hidden] { display: none; }
+.ytdc-update-btn {
+  position: relative;
+  anchor-name: --ytdc-update-btn;
+}
+/* 右上角小红点，白边（深色时为页面底色）把它和图标、悬停底色隔开 */
+.ytdc-update-btn::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f03;
+  box-shadow: 0 0 0 1.5px #fff;
+  pointer-events: none;
+}
+html[dark] .ytdc-update-btn::after { box-shadow: 0 0 0 1.5px #0f0f0f; }
+
+/* 点击更新按钮弹出的提示：popover 在顶层渲染，用 anchor positioning 放在按钮正下方，小箭头指向按钮 */
+#ytdc-update-tip {
+  position-anchor: --ytdc-update-btn;
+  position-area: bottom;
+  justify-self: anchor-center;
+  /* 按钮不可见时（全屏隐藏 masthead 等）一起隐藏 */
+  position-visibility: anchors-visible;
+  inset: auto;
+  margin: 10px 0 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 280px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+  color: #0f0f0f;
+  box-shadow: 0 4px 32px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.12);
+  font-family: 'Roboto', 'Arial', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow: visible;
+  -webkit-app-region: no-drag;
+}
+html[dark] #ytdc-update-tip {
+  background: #282828;
+  color: #f1f1f1;
+  box-shadow: 0 4px 32px rgba(0, 0, 0, 0.4);
+}
+#ytdc-update-tip:popover-open {
+  transform-origin: 50% 0;
+  animation: ytdc-update-tip-in 0.14s ease-out;
+}
+#ytdc-update-tip::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+@keyframes ytdc-update-tip-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+#ytdc-update-tip p {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+.ytdc-update-tip-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+/* 按钮样式全部写死，不受 YouTube 页面样式影响 */
+.ytdc-update-tip-btn {
+  height: 30px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 15px;
+  background: rgba(0, 0, 0, 0.05);
+  color: #0f0f0f;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 30px;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+.ytdc-update-tip-btn:hover { background: rgba(0, 0, 0, 0.1); }
+.ytdc-update-tip-btn:focus-visible { box-shadow: 0 0 0 2px #065fd4; }
+.ytdc-update-tip-btn.ytdc-primary { background: #0f0f0f; color: #fff; }
+.ytdc-update-tip-btn.ytdc-primary:hover { background: #272727; }
+.ytdc-update-tip-btn:disabled { opacity: 0.5; cursor: default; }
+html[dark] .ytdc-update-tip-btn { background: rgba(255, 255, 255, 0.1); color: #f1f1f1; }
+html[dark] .ytdc-update-tip-btn:hover { background: rgba(255, 255, 255, 0.2); }
+html[dark] .ytdc-update-tip-btn:focus-visible { box-shadow: 0 0 0 2px #3ea6ff; }
+html[dark] .ytdc-update-tip-btn.ytdc-primary { background: #f1f1f1; color: #0f0f0f; }
+html[dark] .ytdc-update-tip-btn.ytdc-primary:hover { background: #d9d9d9; }
 
 /* ===== 主窗口不播放（docs 7.9）===== */
 ytd-video-preview,

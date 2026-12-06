@@ -500,7 +500,7 @@ html.ytdc-win ytd-masthead #container {
 - 最大化状态由主进程在 `maximize` / `unmaximize` 时通过 `window:state` 推送，用于切换最大化 / 还原图标。
 - 点击关闭按钮调用 `window:close`，按设置"关闭主窗口时"处理（11.1）。
 
-### 7.5 五个按钮
+### 7.5 header 按钮
 
 | 按钮 | 行为 | 状态 |
 | --- | --- | --- |
@@ -509,10 +509,11 @@ html.ytdc-win ytd-masthead #container {
 | 刷新 | `webContents.reload()` | 加载中图标旋转 |
 | 设置 | 打开 / 关闭设置 modal | modal 打开时保持按下态 |
 | 主题 | 切换主界面主题（7.12）：当前深色切到浅色，当前浅色切到深色 | 浅色显示月亮（"切换到深色主题"），深色显示太阳 |
+| 更新 | 增量包下载好、下次启动生效时才显示（[updater-patch.md](updater-patch.md)）。点击在按钮下方弹出"新版本已就绪，重启生效"，再点一次、点其它位置或按 Esc 关闭 | 右上角小红点 |
 
 主题按钮直接修改设置里的 `mainTheme`（`jsb.invoke('settings:set', { mainTheme })`），主进程按新主题更新 PREF 并重新加载主页面。和设置弹窗里的"主界面主题"是同一个设置，持久化在 electron-store；系统跟随需要在设置里选择。
 
-- 尺寸与 YouTube 的菜单按钮一致：40×40 圆形，图标 24px；按钮间距 4px，按钮组距 logo 12px。
+- 尺寸与 YouTube 的菜单按钮一致：40×40 圆形，图标 24px（设置 22px、主题 23px）；按钮间距 4px，按钮组距 logo 4px。
 - 颜色：浅色主题 `#0f0f0f`，暗色主题 `#f1f1f1`；悬停底色分别为 `rgba(0,0,0,0.1)`、`rgba(255,255,255,0.1)`。不依赖 YouTube 的 `--yt-spec-*` 变量（第 3 节第 12 条）。
 - 提示文案用 `title`；按钮带 `aria-label`。
 - 快捷键：macOS `Cmd+[`、`Cmd+]`、`Cmd+R`（放在应用菜单里），Windows `Alt+←`、`Alt+→`、`Ctrl+R` / `F5`（`before-input-event` 处理）。
@@ -1411,7 +1412,9 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `app:theme` | 页面 → 主进程 | `'dark' \| 'light'` | main、player | 记录当前主题，更新窗口和单窗口播放视图的背景色 |
 | `app:check-update` | 页面 → 主进程 | - | main | 设置 modal 的"检查更新" |
 | `app:install-update` | 页面 → 主进程 | - | main | 下载完成后重启并安装更新 |
-| `app:restart` | 页面 → 主进程 | - | main | 设置底部"重启客户端"：`app.relaunch()` + `app.exit(0)` |
+| `app:restart` | 页面 → 主进程 | - | main | 设置底部"重启客户端"、"关于"里增量更新的"立即重启"：`app.relaunch()` + `app.exit(0)` |
+| `app:patch-status` | 页面 → 主进程 | - | main | 增量更新状态 `{ ready, version? }`：主页面加载、设置弹窗挂载时读取 |
+| `patch:status` | 主进程 → 页面 | `{ ready, version? }` | - | 增量包下载好（或被撤回）时推送给主页面：header 更新按钮、"关于"里的提示 |
 | `app:open-folder` | 页面 → 主进程 | `{ folder: 'userData' \| 'logs' }` | main | 设置"开发"分组：用系统文件管理器打开目录，返回 `{ ok, error? }`（17.10） |
 | `account:get` | 页面 → 主进程 | - | main | 返回 `{ signedIn, browser, task }`（17.9） |
 | `account:sign-in` | 页面 → 主进程 | - | main | 默认登录方式：打开独立登录窗口 |
@@ -1595,7 +1598,7 @@ electron-vite 三个构建目标：
 
 | 目标 | 入口 | 产物 | 说明 |
 | --- | --- | --- | --- |
-| main | `src/main/index.ts` | `app/main/index.js`（ESM） | electron-store 12 只提供 ESM |
+| main | `src/main/index.ts` | `app/main/index.js`（ESM） | electron-store 12 只提供 ESM。`package.json` 的 `main` 是不经过构建的 `app/index.js`，由它决定加载这个文件还是增量包（13.4） |
 | preload | `src/preload/main.ts`、`src/preload/player.ts` | `app/preload/main.cjs`、`player.cjs` | 只创建 IPC jsb；CommonJS 单文件，render 页面代码和 Vue 一起打进对应入口；sandbox 下 preload 不能 `require` 本地文件 |
 | 样式 | `src/render/shared/css/*.css` | 以字符串打进 preload | `import css from './main.css?inline'`，再交给 `insertCSS` 或 `adoptedStyleSheets` |
 
@@ -1620,8 +1623,9 @@ electron-vite 三个构建目标：
 
 ### 13.4 更新
 
-- electron-updater，全量更新；启动 10s 后检查一次，之后每 6 小时检查一次。
+- electron-updater，全量更新；启动 10s 后检查一次，之后每 6 小时检查一次。流程、发布步骤见 [updater-app.md](updater-app.md)。
 - 下载完成后在设置 modal 的"关于"中提示重启；不强制更新。
+- 增量更新（只替换 app.asar，Electron 不变）：按 `https://cntower.org.cn/youtube/update.json` 灰度下载 `update.zip`，下次启动生效，流程和字段见 [updater-patch.md](updater-patch.md)。
 
 ### 13.5 单实例与启动参数
 

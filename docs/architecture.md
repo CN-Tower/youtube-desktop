@@ -190,7 +190,8 @@ flowchart BT
 | `settings.ts` · `store.ts` | 设置读写、校验、迁移、变更通知；electron-store 封装 |
 | `theme.ts` | 主界面 / 播放页主题解析、`PREF.f6` 写回、窗口底色 |
 | `zoom.ts` | 全局缩放比例、快捷键、最小尺寸和交通灯换算 |
-| `menu.ts` · `tray.ts` · `autostart.ts` · `updater.ts` · `log.ts` · `env.ts` · `app-state.ts` | 应用菜单（仅 macOS）、托盘、开机自启、更新、日志、环境开关、进程级状态 |
+| `update/` | 增量更新：拉取 update.json、命中规则、下载校验（[updater-patch.md](updater-patch.md)） |
+| `menu.ts` · `tray.ts` · `autostart.ts` · `updater.ts` · `log.ts` · `env.ts` · `app-state.ts` | 应用菜单（仅 macOS）、托盘、开机自启、全量更新（[updater-app.md](updater-app.md)）、日志、环境开关、进程级状态 |
 
 **preload `src/preload/`**：`main.ts`、`player.ts`、`browser.ts` 各三行。调用 `installJsb(createJsb(role))` 后，再调用对应的 `startMainPage` / `startPlayerPage` / `startBrowserPage`。全部在顶层同步执行，主世界 hook 才能抢在 YouTube 脚本之前安装。
 
@@ -753,7 +754,9 @@ flowchart LR
 - electron-vite 用 SSR 模式构建 preload，`vueForPreload()` 强制让 plugin-vue 按客户端编译 SFC。
 - 主进程静态资源原样复制，不用 `?asset`：带 hash 的文件名会让 macOS 托盘图标的 `Template` 后缀和 `@2x` 查找失效。
 
-**更新**：electron-updater 只在打包后、并且存在 `app-update.yml`（即配置了 `publish`）时启用。启用后启动 10s 检查一次，之后每 6 小时检查一次，自动下载，退出时安装，不强制更新。当前 `publish: null`，更新状态为 `disabled`。`update.zip`（内含 `update.asar`）每次打包都会生成，但客户端还没有用它更新的逻辑。
+**全量更新**（[updater-app.md](updater-app.md)）：electron-updater 只在打包后、并且存在 `app-update.yml`（即配置了 `publish`）时启用。启用后启动 10s 检查一次，之后每 6 小时检查一次，自动下载，退出时安装，不强制更新。当前 `publish: null`，更新状态为 `disabled`。
+
+**增量更新**（[updater-patch.md](updater-patch.md)）：只替换应用代码（app.asar），Electron 不变。主进程（`src/main/update`）按 `https://cntower.org.cn/youtube/update.json` 的灰度配置下载新版本的 app.asar 到 `userData/Resource`；下次启动时入口 `app/index.js`（`package.json` 的 `main`）判断要加载增量包还是安装包的 `app/main/index.js`。`dist/update.zip` 就是发布用的增量包。
 
 ---
 
@@ -862,6 +865,6 @@ flowchart LR
 | 自动化测试只有两个单元测试文件 | 改版和回归主要靠手测 | 落地方案 14.1 的固定页面用例和线上冒烟用例 |
 | 依赖 YouTube 非公开实现 | `yt-navigate` 结构、选择器、CSS 变量、`PREF` 字段随时可能变化 | 兜底日志加线上冒烟用例，尽早发现 |
 | 主进程有少量 `executeJavaScript` 进入播放页 | 读取播放进度（`readResume`）、悬浮窗过渡、等待首帧，是"主进程不读 DOM"原则的例外 | 范围小且有超时；如果继续增加，改为页面通过 IPC 上报 |
-| 更新链路未打通 | `publish: null`；`update.zip` 已生成但客户端不使用 | 确定更新源后配置 `publish`，再决定是否做 asar 增量更新 |
+| 全量更新未打通 | `publish: null`，electron-updater 不检查更新；只有增量更新可用，改 Electron 版本、`app/index.js` 时没有途径推给已安装的用户 | 确定更新源后配置 `publish` |
 | `index.ts` 职责集中 | 组合根和全部 IPC handler 在同一个文件（约 450 行） | 通道继续增加时，按领域拆出 `registerXxxIpc()` |
 | 发布信息是占位值 | `appId`、deb 的 `maintainer`、图标是占位；macOS 签名和公证未配置 | 发布前替换，签名凭据由 CI 环境变量提供 |

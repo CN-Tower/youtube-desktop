@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { AccountState, AccountTaskSource } from '../../shared/account'
 import { isLanguage, LANGUAGES, type MessageKey } from '../../shared/i18n'
-import type { AppFolder, AppInfo, UpdateStatus } from '../../shared/ipc'
+import type { AppFolder, AppInfo, PatchStatus, UpdateStatus } from '../../shared/ipc'
 import { isValidProxyUrl, ZOOM_STEPS, type MainTheme, type PlayerTheme, type ProxyMode, type Settings, type WindowMode } from '../../shared/settings'
 import { t } from '../shared/i18n'
 import { jsb } from '../shared/jsb'
@@ -58,6 +58,8 @@ const proxyError = ref('')
 const proxySaved = ref(false)
 
 const update = ref<UpdateStatus>({ state: 'idle' })
+/** 增量更新：增量包下载好、下次启动生效时显示提示和"立即重启" */
+const patch = ref<PatchStatus>({ ready: false })
 
 const account = ref<AccountState | null>(null)
 const confirmSignOut = ref(false)
@@ -88,6 +90,7 @@ onMounted(async () => {
   offs.push(jsb.on('settings:changed', applySettings))
   offs.push(jsb.on('window-mode:switching', (v) => (switching.value = v)))
   offs.push(jsb.on('update:status', (s) => (update.value = s)))
+  offs.push(jsb.on('patch:status', (s) => (patch.value = s)))
   offs.push(jsb.on('settings:open', () => refresh()))
   offs.push(jsb.on('account:state', (s) => (account.value = s)))
   window.addEventListener('resize', updateConfirmSideSoon)
@@ -97,10 +100,16 @@ onMounted(async () => {
 onBeforeUnmount(() => offs.forEach((off) => off()))
 
 async function refresh() {
-  const [s, i, a] = await Promise.all([jsb.invoke('settings:get'), jsb.invoke('app:info'), jsb.invoke('account:get')])
+  const [s, i, a, p] = await Promise.all([
+    jsb.invoke('settings:get'),
+    jsb.invoke('app:info'),
+    jsb.invoke('account:get'),
+    jsb.invoke('app:patch-status'),
+  ])
   applySettings(s)
   info.value = i
   account.value = a
+  patch.value = p
 }
 
 // ---- 窗口模式 ----
@@ -980,6 +989,10 @@ function openLink(url: string) {
               {{ t('restartAndUpdate') }}
             </button>
             <span class="status">{{ updateText }}</span>
+          </div>
+          <div v-if="patch.ready" class="update-row">
+            <button type="button" class="btn primary" @click="restartApp()">{{ t('patchRestart') }}</button>
+            <span class="status">{{ t('patchReadyVersion', { version: patch.version ?? '' }) }}</span>
           </div>
           <section class="section license-section">
             <h3>{{ t('licenses') }}</h3>

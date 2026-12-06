@@ -64,6 +64,9 @@ export default defineConfig(({ mode }) => ({
       outDir: 'app/main',
       rolldownOptions: {
         input: { index: r('src/main/index.ts') },
+        // original-fs 是 Electron 内置的、不带 asar 补丁的 fs（增量更新读写 .asar 文件用），不在 Node 内置模块列表里，
+        // 要手动外置。electron-vite 用 mergeConfig 合并，数组会和它默认的外置列表（electron、Node 内置模块）拼接
+        external: ['original-fs'],
       },
     },
   },
