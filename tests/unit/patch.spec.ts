@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { crc32, deflateRawSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import { readAsarFile, unzipFile } from '../../src/main/update/archive'
@@ -140,15 +140,21 @@ test('readAsarFile: nested files, missing files and bad header', () => {
   expect(() => readAsarFile(Buffer.from('garbage-garbage-garbage'), 'package.json')).toThrow()
 })
 
-test('readAsarFile + unzipFile: real dist/update.zip when present', async () => {
-  let file: Buffer
+test('readAsarFile + unzipFile: real dist/update-<platform>-v<version>.zip when present', async () => {
+  let names: string[] = []
   try {
-    file = readFileSync('dist/update.zip')
+    names = readdirSync('dist').filter((n) => /^update-(mac|win|linux)-v.+\.zip$/.test(n))
   } catch {
-    test.skip(true, 'dist/update.zip not built')
+    // dist 不存在
+  }
+  if (!names.length) {
+    test.skip(true, 'dist/update-*.zip not built')
     return
   }
-  const a = await unzipFile(file, 'update.asar')
-  const pkg = JSON.parse(readAsarFile(a, 'package.json').toString())
-  expect(typeof pkg.version).toBe('string')
+  for (const name of names) {
+    const a = await unzipFile(readFileSync(`dist/${name}`), 'update.asar')
+    const pkg = JSON.parse(readAsarFile(a, 'package.json').toString())
+    // 文件名里的版本和增量包里 package.json 的版本一致（客户端下载后按 update.json 的 v 校验后者）
+    expect(name).toBe(`update-${name.split('-')[1]}-v${pkg.version}.zip`)
+  }
 })

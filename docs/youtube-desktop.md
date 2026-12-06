@@ -1568,7 +1568,7 @@ pnpm dev             # electron-vite dev（不监听文件；需要修改后自�
 pnpm typecheck       # tsc（主进程）+ vue-tsc（render / preload jsb）
 pnpm build           # build:vite + build:pkg
 pnpm build:vite      # electron-vite 构建到 app/
-pnpm build:pkg       # electron-builder 打包当前系统的安装包到 dist/（macOS → dmg + zip，Windows → NSIS），完成后生成 dist/update.zip
+pnpm build:pkg       # electron-builder 打包当前系统的安装包到 dist/（macOS → dmg + zip，Windows → NSIS），完成后生成 dist/update-<平台>-v<版本>.zip
 pnpm build:pkg:mac   # 指定打 macOS 包；build:pkg:win、build:pkg:linux 分别指定打 Windows、Linux 包
 pnpm test            # Playwright：目前只有 URL 分类、设置校验的单元测试（tests/unit）
 ```
@@ -1625,7 +1625,7 @@ electron-vite 三个构建目标：
 
 - electron-updater，全量更新；启动 10s 后检查一次，之后每 6 小时检查一次。流程、发布步骤见 [updater-app.md](updater-app.md)。
 - 下载完成后在设置 modal 的"关于"中提示重启；不强制更新。
-- 增量更新（只替换 app.asar，Electron 不变）：按 `https://cntower.org.cn/youtube/update.json` 灰度下载 `update.zip`，下次启动生效，流程和字段见 [updater-patch.md](updater-patch.md)。
+- 增量更新（只替换 app.asar，Electron 不变）：按 `https://cntower.org.cn/youtube/update.json` 灰度下载增量包（`update-<平台>-v<版本>.zip`），下次启动生效，流程和字段见 [updater-patch.md](updater-patch.md)。
 
 ### 13.5 单实例与启动参数
 

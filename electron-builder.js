@@ -90,6 +90,6 @@ export default {
   },
   // 更新源在立项时确定；没有 publish 配置时 electron-updater 不检查更新
   publish: null,
-  // 安装包全部打完后，用 app.asar 生成 dist/update.zip（内含 update.asar）
+  // 安装包全部打完后，用 app.asar 生成 dist/update-<平台>-v<版本>.zip（内含 update.asar），如 update-mac-v0.1.0.zip
   afterAllArtifactBuild: "./scripts/after-build.js",
 };

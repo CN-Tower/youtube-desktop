@@ -31,7 +31,7 @@ const FIRST_CHECK_DELAY = 10_000
 const CHECK_INTERVAL = 60 * 60 * 1000
 const FETCH_TIMEOUT = 15_000
 const DOWNLOAD_TIMEOUT = 10 * 60_000
-/** update.zip 里的文件名（scripts/after-build.js） */
+/** 增量包 update-<平台>-v<版本>.zip 里的文件名（scripts/after-build.js） */
 const ZIP_ENTRY = 'update.asar'
 /** 增量包的主进程入口，app/index.js 从这里加载 */
 const PATCH_MAIN = 'app/main/index.js'
