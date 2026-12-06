@@ -32,7 +32,7 @@
 
 [功能特色](#功能特色) · [下載安裝](#下載安裝) · [快速鍵](#快速鍵) · [常見問題](#常見問題) · [參與開發](#參與開發) · [路線圖](#路線圖)
 
-<img src="docs/screenshots/tube-mac.png" alt="Tube Desktop 在 macOS 上執行" width="960" />
+<img src="docs/screenshots/tube-mac.png" alt="Tube Desktop 在 macOS 上執行" />
 
 </div>
 
@@ -51,14 +51,7 @@ Tube Desktop 直接載入 YouTube 官方網頁，不替換播放器，不更動�
 
 ### 視窗與介面
 
-<div align="center">
-<table>
-  <tr>
-    <td width="50%" align="center"><img src="docs/screenshots/main.png" alt="簡體中文介面的主畫面" /><br /><sub>主畫面（簡體中文）</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/main-en.png" alt="English 介面的主畫面" /><br /><sub>主畫面（English）</sub></td>
-  </tr>
-</table>
-</div>
+<img src="docs/screenshots/main.png" alt="Tube Desktop 主畫面" />
 
 | | 功能 | 說明 |
 | :---: | --- | --- |
@@ -95,14 +88,7 @@ Tube Desktop 直接載入 YouTube 官方網頁，不替換播放器，不更動�
 
 ### 個人化與系統整合
 
-<div align="center">
-<table>
-  <tr>
-    <td width="50%" align="center"><img src="docs/screenshots/settings.png" alt="簡體中文介面的用戶端設定" /><br /><sub>用戶端設定（簡體中文）</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/settings-en.png" alt="English 介面的用戶端設定" /><br /><sub>用戶端設定（English）</sub></td>
-  </tr>
-</table>
-</div>
+<img src="docs/screenshots/settings.png" alt="Tube Desktop 用戶端設定" />
 
 - **主題**：主畫面跟隨系統、淺色或深色；播放頁可以另外設定主題。
 - **介面語言**：簡體中文、繁體中文、English。切換後頁面自動重新載入，不需要重新啟動。
