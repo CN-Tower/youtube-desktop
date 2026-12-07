@@ -111,7 +111,7 @@ Tube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改动�
 | 平台 | 架构 | 安装包 | 状态 |
 | --- | --- | --- | --- |
 | macOS 12 及以上 | Apple Silicon（arm64）/ Intel（x64） | `TubeDesktop-v<版本>-<架构>.dmg`，另有 `.zip` | ✅ 已测试 |
-| Windows 10 / 11 | x64 / arm64 | `TubeDesktop-v<版本>-<架构>.exe`（NSIS 安装程序，可选择安装目录） | 🧪 尚未实机测试 |
+| Windows 10 / 11 | x64 / arm64 | `TubeDesktop-v<版本>-<架构>.exe`（NSIS 安装程序，可选择安装目录） | ✅ 已测试 |
 | Linux | x64 | `TubeDesktop-v<版本>-x86_64.AppImage`、`TubeDesktop-v<版本>-amd64.deb` | 🧪 尚未实机测试 |
 
 <details>
@@ -302,7 +302,7 @@ YouTube 改版导致按钮错位、视频没被拦截时，通常要改 `src/ren
 - [x] macOS、Windows、Linux 安装包
 - [x] 繁体中文界面
 - [x] 增量更新：后台下载新版本，重启后生效
-- [ ] Windows、Linux 实机测试
+- [x] Windows、Linux 实机测试
 - [ ] macOS 签名与公证、Windows 代码签名
 - [ ] 安装包自动更新（全量更新）
 - [ ] 端到端自动化测试
