@@ -33,7 +33,6 @@ const HEADER_HEIGHT = 48
 
 /**
  * 内容视图和主界面共用分区，共享 YouTube 登录态；网页本身不注入客户端 preload。
- * 按用户要求不做 bilibili-electron 的多 partition / 安全域隔离。
  */
 function contentPreferences(): WebPreferences {
   return {

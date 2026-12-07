@@ -15,7 +15,6 @@
 | Electron | 45.x（2026-12-04 npm 最新为 45.6.1，第 3 节的验证基于该版本） |
 | 默认窗口模式 | 单窗口（首次打开；之后记住用户的选择） |
 | 应用名 / 图标 | `Tube Desktop`，自绘占位图标；不使用 YouTube 的名称和 logo（13.3） |
-| 参考项目 | `bili-utils/bilibili-electron`（Electron 22.3.27） |
 | 文档状态 | 第一版，2026-12-04；同日按实现结果补充（第 17 节） |
 
 参考项目中可以直接借鉴的部分：
@@ -1870,7 +1869,7 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 
 ### 17.7 窗口缩放（2026-12-05）
 
-设置 modal → 外观 → 窗口 → 窗口缩放（窗口模式下方的最后一行），可选 50%、67%、75%、80%、90%、100%、110%、125%、175%、200%，默认 100%。快捷键 Ctrl（macOS 为 ⌘）+ `=` / `-` / `0` 放大、缩小、恢复 100%，改变时在按下快捷键的页面下方居中显示 1.5s 提示。实现参考 bilibili-electron 的页面缩放方案，按本项目的两个窗口简化。
+设置 modal → 外观 → 窗口 → 窗口缩放（窗口模式下方的最后一行），可选 50%、67%、75%、80%、90%、100%、110%、125%、175%、200%，默认 100%。快捷键 Ctrl（macOS 为 ⌘）+ `=` / `-` / `0` 放大、缩小、恢复 100%，改变时在按下快捷键的页面下方居中显示 1.5s 提示。
 
 - 用 Chromium 的页面缩放（`webContents.setZoomFactor`），不改页面 CSS。全局统一比例，作用于主窗口、播放窗口和单窗口模式的播放视图；每个 `webContents` 创建时应用一次，`did-navigate` / `did-navigate-in-page` 后再校正一次（Chromium 的缩放值按 host 记录，可能恢复旧值）。
 - 比例保存在 `Settings.zoom`，设置页修改走 `settings:set { zoom }`，立即生效并持久化。下拉框旁有「恢复 100%」按钮，已是 100% 时禁用。
@@ -1882,7 +1881,7 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 
 ### 17.8 内置浏览器窗口（2026-12-05）
 
-非 YouTube 页面（http/https 站外链接）改为在内置浏览器中打开，不再直接交给系统浏览器。实现参考 bilibili-electron 的 universal 窗口，但按用户要求**不做多 partition / 安全域隔离**：内容视图和主界面共用 `persist:youtube` 分区，直接共享 YouTube 登录态。
+非 YouTube 页面（http/https 站外链接）改为在内置浏览器中打开，不再直接交给系统浏览器。按用户要求**不做多 partition / 安全域隔离**：内容视图和主界面共用 `persist:youtube` 分区，直接共享 YouTube 登录态。
 
 - 入口：主窗口、播放页的站外链接（`will-navigate`、`window.open`）统一走 `BrowserManager.open`；启动参数里的站外 http(s) 地址、登录窗口里的帮助 / 隐私政策链接、设置里的站外链接也在内置浏览器打开。Google 登录流程（accounts.google.*、consent.*、回到 YouTube）仍留在独立登录窗口，mailto 等仍交给系统浏览器。
 - 跳转识别：YouTube 的 `/redirect?q=` 中转（`externalRedirectTarget`）、服务器 302（`will-redirect`）、`target=_blank` / `window.open` 都在 `nav-guard` 里分流到内置浏览器，不让主窗口 / 播放页加载中转页或跟随重定向离开 YouTube；`did-navigate` 另有兜底，页面落到站外时交给浏览器并退回。
