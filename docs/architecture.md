@@ -874,4 +874,4 @@ flowchart LR
 | 主进程有少量 `executeJavaScript` 进入播放页 | 读取播放进度（`readResume`）、悬浮窗过渡、等待首帧，是"主进程不读 DOM"原则的例外 | 范围小且有超时；如果继续增加，改为页面通过 IPC 上报 |
 | 全量更新未打通 | `publish: null`，electron-updater 不检查更新；只有增量更新可用，改 Electron 版本、`app/index.js` 时没有途径推给已安装的用户 | 确定更新源后配置 `publish` |
 | `index.ts` 职责集中 | 组合根和全部 IPC handler 在同一个文件（约 450 行） | 通道继续增加时，按领域拆出 `registerXxxIpc()` |
-| 发布信息是占位值 | `appId`、deb 的 `maintainer`、图标是占位；macOS 签名和公证未配置 | 发布前替换，签名凭据由 CI 环境变量提供 |
+| 发布信息是占位值 | `appId`、deb 的 `maintainer`、图标是占位；macOS 签名和公证未配置，`mac.identity: null` 跳过签名 | 发布前替换；签名时删掉 `identity: null`，签名凭据由 CI 环境变量提供 |
