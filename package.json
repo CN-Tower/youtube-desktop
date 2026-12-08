@@ -2,7 +2,7 @@
   "name": "tube-desktop",
   "productName": "Tube Desktop",
   "desktopName": "tube-desktop.desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "YouTube 网页的第三方桌面客户端（Tube Desktop）",
   "license": "MIT",
