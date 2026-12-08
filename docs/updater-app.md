@@ -67,7 +67,7 @@ publish: { provider: 'generic', url: 'https://example.com/tube-desktop/' },
   updaterCacheDirName: tube-desktop-updater
   ```
 
-- `dist/` 下的版本信息文件，和安装包一起上传：`latest-mac.yml`、`latest.yml`（Windows）、`latest-linux.yml`。
+- `dist/` 下的版本信息文件，和安装包一起上传：`latest-mac.yml`、`latest.yml`（Windows）、`latest-linux.yml`（Linux x64）、`latest-linux-arm64.yml`（Linux arm64）。
 
 ### 签名
 
@@ -96,7 +96,7 @@ publish: { provider: 'generic', url: 'https://example.com/tube-desktop/' },
 | --- | --- |
 | macOS | `latest-mac.yml`、`TubeDesktop-macos-v<版本>-arm64.zip`、`-x64.zip` 和对应的 `.zip.blockmap`。dmg 只给新用户手动下载，自动更新用的是 zip |
 | Windows | `latest.yml`、`TubeDesktop-windows-v<版本>-x64.exe`、`-arm64.exe` 和对应的 `.exe.blockmap` |
-| Linux | `latest-linux.yml`、AppImage、deb |
+| Linux | `latest-linux.yml`（x64）、`latest-linux-arm64.yml`（arm64），以及两个架构的 AppImage、deb |
 
 yml 里的文件地址是相对路径，安装包要和 yml 放在同一个目录下。
 
@@ -118,7 +118,7 @@ sha512: …
 releaseDate: '2026-12-06T00:00:00.000Z'
 ```
 
-客户端从 `files` 里选当前架构的文件：macOS 上 Apple 芯片的 Mac（包括在 Rosetta 下运行的 x64 版）选文件名带 `arm64` 的，Intel Mac 选不带 `arm64` 的；Windows 选文件名带当前应用架构（`x64`、`arm64`）的；Linux 只打 x64，按扩展名选 AppImage 或 deb。`artifactName` 里有 `${arch}`，不要去掉。
+客户端从 `files` 里选当前架构的文件：macOS 上 Apple 芯片的 Mac（包括在 Rosetta 下运行的 x64 版）选文件名带 `arm64` 的，Intel Mac 选不带 `arm64` 的；Windows 选文件名带当前应用架构（`x64`、`arm64`）的；Linux 每个架构单独一份 yml，x64 读 `latest-linux.yml`、arm64 读 `latest-linux-arm64.yml`，再按扩展名选 AppImage 或 deb。`artifactName` 里有 `${arch}`，不要去掉。
 
 ### 灰度
 
@@ -159,7 +159,7 @@ sequenceDiagram
         Note over M: 启动 10s 后检查，之后每 6 小时一次
         M->>U: checkForUpdates()
         U-->>P: checking（"正在检查…"）
-        U->>S: GET latest-mac.yml / latest.yml / latest-linux.yml
+        U->>S: GET latest-mac.yml / latest.yml / latest-linux(-arm64).yml
         S-->>U: 最新版本和文件列表
         U->>U: 比较版本，检查 stagingPercentage
         alt 没有更新
