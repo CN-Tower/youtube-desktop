@@ -21,6 +21,7 @@
     "build:mac": "pnpm build:vite && pnpm build:pkg:mac",
     "build:win": "pnpm build:vite && pnpm build:pkg:win",
     "build:linux": "pnpm build:vite && pnpm build:pkg:linux",
+    "build:all": "pnpm build:vite && pnpm build:pkg:mac && pnpm build:pkg:win && pnpm build:pkg:linux",
     "build:pkg:mac": "electron-builder --mac",
     "build:pkg:win": "electron-builder --win",
     "build:pkg:linux": "electron-builder --linux",

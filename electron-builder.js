@@ -39,7 +39,9 @@ export default {
     // electron-updater 在 Intel Mac 上取第一个文件名不带 arm64 的 zip，可能选中体积翻倍的 universal 包（docs/updater-app.md）
     target: [{ target: "dmg", arch: ["arm64", "x64", "universal"] }],
     artifactName: artifactName("macos"),
-    // 签名、公证在 CI 中通过环境变量（CSC_LINK、APPLE_ID…）提供
+    // 不签名。不设 identity 时 electron-builder 会自动用钥匙串里找到的证书签名，签名失败会中断打包；
+    // 设为 null 时跳过签名，CSC_LINK、CSC_NAME 也不再生效。以后要签名、公证时删掉这一行，并打开 notarize
+    identity: null,
     notarize: false,
   },
   dmg: {

@@ -110,7 +110,7 @@ Tube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改动�
 
 | 平台 | 架构 | 安装包 | 状态 |
 | --- | --- | --- | --- |
-| macOS 12 及以上 | Apple Silicon（arm64）/ Intel（x64） | `TubeDesktop-macos-v<版本>-<架构>.dmg`，另有 `.zip` | ✅ 已测试 |
+| macOS 12 及以上 | Apple Silicon（arm64）/ Intel（x64） | `TubeDesktop-macos-v<版本>-<架构>.dmg`，架构为 `arm64`、`x64` 或 `universal`（两种芯片通用，体积约为两倍） | ✅ 已测试 |
 | Windows 10 / 11 | x64 / arm64 | `TubeDesktop-windows-v<版本>-<架构>.exe`（NSIS 安装程序，可选择安装目录） | ✅ 已测试 |
 | Linux | x64 | `TubeDesktop-linux-v<版本>-x86_64.AppImage`、`TubeDesktop-linux-v<版本>-amd64.deb` | ✅ 已测试 |
 

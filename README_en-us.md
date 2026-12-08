@@ -110,7 +110,7 @@ Get the installer for your platform from [Releases](https://github.com/CN-Tower/
 
 | Platform | Architecture | Package | Status |
 | --- | --- | --- | --- |
-| macOS 12 or later | Apple Silicon (arm64) / Intel (x64) | `TubeDesktop-macos-v<version>-<arch>.dmg`, plus `.zip` | ✅ Tested |
+| macOS 12 or later | Apple Silicon (arm64) / Intel (x64) | `TubeDesktop-macos-v<version>-<arch>.dmg`, where arch is `arm64`, `x64`, or `universal` (runs on both, about twice the size) | ✅ Tested |
 | Windows 10 / 11 | x64 / arm64 | `TubeDesktop-windows-v<version>-<arch>.exe` (NSIS installer, install location selectable) | 🧪 Not yet tested on real hardware |
 | Linux | x64 | `TubeDesktop-linux-v<version>-x86_64.AppImage`, `TubeDesktop-linux-v<version>-amd64.deb` | 🧪 Not yet tested on real hardware |
 
