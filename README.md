@@ -110,9 +110,9 @@ Tube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改动�
 
 | 平台 | 架构 | 安装包 | 状态 |
 | --- | --- | --- | --- |
-| macOS 12 及以上 | Apple Silicon（arm64）/ Intel（x64） | `TubeDesktop-v<版本>-<架构>.dmg`，另有 `.zip` | ✅ 已测试 |
-| Windows 10 / 11 | x64 / arm64 | `TubeDesktop-v<版本>-<架构>.exe`（NSIS 安装程序，可选择安装目录） | ✅ 已测试 |
-| Linux | x64 | `TubeDesktop-v<版本>-x86_64.AppImage`、`TubeDesktop-v<版本>-amd64.deb` | ✅ 已测试 |
+| macOS 12 及以上 | Apple Silicon（arm64）/ Intel（x64） | `TubeDesktop-macos-v<版本>-<架构>.dmg`，另有 `.zip` | ✅ 已测试 |
+| Windows 10 / 11 | x64 / arm64 | `TubeDesktop-windows-v<版本>-<架构>.exe`（NSIS 安装程序，可选择安装目录） | ✅ 已测试 |
+| Linux | x64 | `TubeDesktop-linux-v<版本>-x86_64.AppImage`、`TubeDesktop-linux-v<版本>-amd64.deb` | ✅ 已测试 |
 
 <details>
 <summary><b>macOS 提示"已损坏，无法打开"或"无法验证开发者"</b></summary>
@@ -139,11 +139,11 @@ xattr -dr com.apple.quarantine "/Applications/Tube Desktop.app"
 
 ```bash
 # AppImage
-chmod +x TubeDesktop-v*-x86_64.AppImage
-./TubeDesktop-v*-x86_64.AppImage
+chmod +x TubeDesktop-linux-v*-x86_64.AppImage
+./TubeDesktop-linux-v*-x86_64.AppImage
 
 # deb（Debian / Ubuntu）
-sudo apt install ./TubeDesktop-v*-amd64.deb
+sudo apt install ./TubeDesktop-linux-v*-amd64.deb
 ```
 
 </details>

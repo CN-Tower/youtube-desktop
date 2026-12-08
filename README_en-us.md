@@ -110,9 +110,9 @@ Get the installer for your platform from [Releases](https://github.com/CN-Tower/
 
 | Platform | Architecture | Package | Status |
 | --- | --- | --- | --- |
-| macOS 12 or later | Apple Silicon (arm64) / Intel (x64) | `TubeDesktop-v<version>-<arch>.dmg`, plus `.zip` | ✅ Tested |
-| Windows 10 / 11 | x64 / arm64 | `TubeDesktop-v<version>-<arch>.exe` (NSIS installer, install location selectable) | 🧪 Not yet tested on real hardware |
-| Linux | x64 | `TubeDesktop-v<version>-x86_64.AppImage`, `TubeDesktop-v<version>-amd64.deb` | 🧪 Not yet tested on real hardware |
+| macOS 12 or later | Apple Silicon (arm64) / Intel (x64) | `TubeDesktop-macos-v<version>-<arch>.dmg`, plus `.zip` | ✅ Tested |
+| Windows 10 / 11 | x64 / arm64 | `TubeDesktop-windows-v<version>-<arch>.exe` (NSIS installer, install location selectable) | 🧪 Not yet tested on real hardware |
+| Linux | x64 | `TubeDesktop-linux-v<version>-x86_64.AppImage`, `TubeDesktop-linux-v<version>-amd64.deb` | 🧪 Not yet tested on real hardware |
 
 <details>
 <summary><b>macOS says the app "is damaged" or "the developer cannot be verified"</b></summary>
@@ -139,11 +139,11 @@ The installer is not code-signed yet, so SmartScreen warns about it. Click "More
 
 ```bash
 # AppImage
-chmod +x TubeDesktop-v*-x86_64.AppImage
-./TubeDesktop-v*-x86_64.AppImage
+chmod +x TubeDesktop-linux-v*-x86_64.AppImage
+./TubeDesktop-linux-v*-x86_64.AppImage
 
 # deb (Debian / Ubuntu)
-sudo apt install ./TubeDesktop-v*-amd64.deb
+sudo apt install ./TubeDesktop-linux-v*-amd64.deb
 ```
 
 </details>

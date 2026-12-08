@@ -8,8 +8,10 @@
 // - dmg 背景：build/ 下没有 background.tiff / background.png 时用 electron-builder 自带的 540×380 模板（中间一个箭头），
 //   下面 dmg 的 window、contents 按这个模板对齐；换成自绘背景后按背景尺寸调整
 
-// 产物文件名不带空格（productName 有空格）；mac 的 arm64、x64 分别打包，文件名要带 ${arch} 才不会互相覆盖
-const artifactName = "TubeDesktop-v${version}-${arch}.${ext}";
+// 产物文件名不带空格（productName 有空格）；mac 的 arm64、x64 分别打包，文件名要带 ${arch} 才不会互相覆盖。
+// 平台名手写：electron-builder 的 ${os} 宏是 mac / win / linux，这里要 macos / windows / linux
+const artifactName = (platform) =>
+  "TubeDesktop-" + platform + "-v${version}-${arch}.${ext}";
 
 /** @type {import('electron-builder').Configuration} */
 export default {
@@ -33,11 +35,10 @@ export default {
     category: "public.app-category.video",
     icon: "build/icon.icns",
     hardenedRuntime: true,
-    target: [
-      { target: "dmg", arch: ["arm64", "x64"] },
-      { target: "zip", arch: ["arm64", "x64"] },
-    ],
-    artifactName,
+    // universal 只打 dmg，给不确定自己芯片的新用户手动下载。zip 不打 universal：zip 会写进 latest-mac.yml，
+    // electron-updater 在 Intel Mac 上取第一个文件名不带 arm64 的 zip，可能选中体积翻倍的 universal 包（docs/updater-app.md）
+    target: [{ target: "dmg", arch: ["arm64", "x64", "universal"] }],
+    artifactName: artifactName("macos"),
     // 签名、公证在 CI 中通过环境变量（CSC_LINK、APPLE_ID…）提供
     notarize: false,
   },
@@ -57,7 +58,7 @@ export default {
       { target: "nsis", arch: ["x64"] },
       { target: "nsis", arch: ["arm64"] },
     ],
-    artifactName,
+    artifactName: artifactName("windows"),
   },
   nsis: {
     oneClick: false,
@@ -76,7 +77,7 @@ export default {
       { target: "AppImage", arch: ["x64"] },
       { target: "deb", arch: ["x64"] },
     ],
-    artifactName,
+    artifactName: artifactName("linux"),
     synopsis: "Tube Desktop",
     // deb 必填。package.json 没有 author.email，先填产品名；发布前换成 "名字 <邮箱>"
     maintainer: "Tube Desktop",
