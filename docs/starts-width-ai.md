@@ -20,16 +20,16 @@
 
 这篇文章按时间顺序写，也可以当教程读。文中的提示词、配置和脚本都能直接复制去改，按问题找对应的小节就行：
 
-| 你想解决的问题 | 看哪一节 |
-| --- | --- |
-| 只有一个模糊的想法，不知道从哪儿下手 | 一 |
-| 贵的模型和便宜的模型怎么分工、怎么配置 | 三 |
-| 让 AI 写方案之前，先验证技术假设 | 四、五 |
-| 让 AI 按方案自己定计划、自己干一整晚 | 六 |
-| 排查现象古怪的 bug | 九 |
-| 少返工、省 token 的提示词写法 | 十四 |
-| CLAUDE.md、hooks、子 agent、skills、memory 怎么配 | 十五 |
-| Electron 和 AI 工具链里踩过的坑 | 附录 |
+| 你想解决的问题                                                        | 看哪一节 |
+| --------------------------------------------------------------------- | -------- |
+| 只有一个模糊的想法，不知道从哪儿下手                                  | 一       |
+| 贵的模型和便宜的模型怎么分工、怎么配置                                | 三       |
+| 让 AI 写方案之前，先验证技术假设                                      | 四、五   |
+| 让 AI 按方案自己定计划、自己干一整晚                                  | 六       |
+| 排查现象古怪的 bug                                                    | 九       |
+| 少返工、省 token 的提示词写法                                         | 十四     |
+| [CLAUDE.md](http://CLAUDE.md)、hooks、子 agent、skills、memory 怎么配 | 十五     |
+| Electron 和 AI 工具链里踩过的坑                                       | 附录     |
 
 照着做需要准备：Claude Code、能用 Claude Opus 5.5 的 Anthropic 账号、DeepSeek 开放平台的 API Key，以及 Node.js 22 和 pnpm 10。
 
@@ -41,7 +41,7 @@
 
 所以周五晚上，我先不让它写代码，让它来问我。这一步用的是 Opus，原因在第三节。
 
-```text
+```plaintext
 我想做一个 YouTube 桌面客户端，交互参考 B 站桌面客户端：
 主界面浏览，点开视频进单独的播放页，回到主界面时视频在角落里接着播。
 
@@ -60,7 +60,7 @@
 
 "像 B 站那样"还能再拆细。我让它把参考对象拆成一条条具体的行为，我只管勾选：
 
-```text
+```plaintext
 把 B 站桌面客户端播放页的交互拆成一条条行为，每条都要能单独验收，
 写成"用户做了什么 → 界面怎么变"。
 按"必须有 / 可以有 / 不要"三档给出你的建议，我来改。
@@ -70,77 +70,73 @@
 
 界面光靠文字描述，每个人脑子里的样子都不一样，所以接着让它画出来，用字符画就够：
 
-```text
+```plaintext
 按勾选的行为，画主界面、播放页和设置弹窗的线框图，有平台差异的按平台各画一张，
 图下标出每个按钮的含义。不用美化，我要的是能指着说"这里不对"的草图。
 ```
 
 来回改了几轮，定下来就是下面这样：
 
-```text
-┌──────────────────────────────────────────────────────────────┐
-│ ● ● ●  ☰ ▶YouTube ← → ⟳ ⚙ ◐     [ 搜索 ]           ＋ 🔔 👤 │
-├──────────────────────────────────────────────────────────────┤
-│                                                              │
-│                  主窗口 YouTube 页面                          │
-│                                          ┌───────────────┐   │
-│                                          │ 标题…   ⤢  ✕  │   │
-│                                          │   368 × 207   │   │
-│                                          └───────────────┘   │
-└──────────────────────────────────────────────────────────────┘
-```
-图 1 主界面：回到主界面后，视频缩成右下角的悬浮窗继续播放。
-
-```text
-macOS
-┌───────────────────────────────────────────────────────────────────────────────┐
-│ ● ● ●   ☰  ▶YouTube   ←  →  ⟳  ⚙  ◐       [ 搜索                 🔍 ] 🎤    ＋ 🔔 👤 │
-└───────────────────────────────────────────────────────────────────────────────┘
-  └交通灯┘ └─YouTube──┘ └─客户端注入─┘
-x: 16     84         124 + logo 宽 + 12
-
-Windows
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│ ☰  ▶YouTube   ←  →  ⟳  ⚙  ◐      [ 搜索                 🔍 ] 🎤     ＋ 🔔 👤 │  ─   □   ✕ │
-└──────────────────────────────────────────────────────────────────────────────────┘
-  └─YouTube──┘ └─客户端注入─┘                                    └─左移让位─┘ └─ 三键 ─┘
-```
-主界面的顶栏在 macOS 和 Windows 上不一样，按平台各画了一张。macOS 那张最下面一行是各段起点的横坐标（px）。
-
-```text
+```plaintext
 macOS
 ┌────────────────────────────────────────────────────────────────────┐
-│ ● ● ●  [⌂ 打开主界面]  ←  →  ⟳     视频标题……            📌  ⧉  ⚙ │ 48px
+│ ● ● ●  ☰ ▶YouTube  ← → ⟳ ⚙ ◐       [ 搜索       🔍 ] 🎤   ＋ 🔔 👤 │
 ├────────────────────────────────────────────────────────────────────┤
-│                  YouTube 播放页（masthead 已隐藏）                   │
-
+│└交通灯┘ └─YouTube─┘ └客户端注入┘                                      │
+│                                                                    │
+│                  主窗口 YouTube 页面                                 │
+│                                             ┌───────────────┐      │
+│                                             │ 标题…   ⤢  ✕   │      │
+│                                             │   368 × 207   │      │
+│                                             └───────────────┘      │
+└────────────────────────────────────────────────────────────────────┘
 Windows
 ┌────────────────────────────────────────────────────────────────────┐
-│ [⌂ 打开主界面]  ←  →  ⟳       视频标题……            📌  ⧉  ⚙ │ ─  □  ✕ │
+│ ☰  ▶YouTube   ← → ⟳ ⚙ ◐     [ 搜索     🔍 ] 🎤  ＋ 🔔 👤 │ ─  □  ✕ │
+└────────────────────────────────────────────────────────────────────┘
+  └─YouTube──┘ └─客户端注入─┘                      └─左移让位─┘ └─ 三键 ─┘
+```
+
+_【主界面】：回到主界面后，视频缩成右下角的悬浮窗继续播放。Windows没有MacOS红绿灯，显示右侧窗口三键。_
+
+```plaintext
+macOS
+┌────────────────────────────────────────────────────────────────────┐
+│ ● ● ●  [⌂ 打开主页面]  ←  →  ⟳     视频标题……           📌  ⧉  ⚙  │ 48px
+├────────────────────────────────────────────────────────────────────┤
+│                                                                    │
+│                   WebContentsView：YouTube 播放页                   │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+Windows
+┌────────────────────────────────────────────────────────────────────┐
+│ [⌂ 打开主页面]  ←  →  ⟳       视频标题……          📌  ⧉  ⚙ │ ─  □  ✕ │
 └────────────────────────────────────────────────────────────────────┘
   ✕（关闭当前页）只在单窗口模式显示，位于“打开主界面”右边；后退 / 前进 / 刷新在它右边
 ```
-图 2 播放页：隐藏 YouTube 自己的顶栏，换成 48px 的客户端顶栏。
 
-```text
+_【播放页】：隐藏 YouTube 自己的顶栏，换成 48px 的客户端顶栏。_
+
+```plaintext
 ┌──────────────────────────────────────────────────────────┐
-│ (▶) 客户端设置                                     ✕    │
-│     单窗口模式 · 播放页在主窗口内打开                     │
+│ (▶) 客户端设置                                         ✕  │
+│     单窗口模式 · 播放页在主窗口内打开                         │
 ├──────────┬───────────────────────────────────────────────┤
-│ ▤ 通用   │ 语言                                          │
-│ ▣ 外观   │ 客户端语言                      [ 中文 ▾ ]      │
-│ ◉ 网络   │ 切换后重启客户端生效。                        │
-│ ⌨ 快捷键 │ 启动                                          │
-│ ⓘ 关于   │ 开机自启                              [开关]  │
-│          │ 登录系统后自动启动客户端。                    │
-│          │ 关闭主窗口时              [ 隐藏到托盘 ▾ ]      │
-│          │                                               │
-│ · 已应用 │                                               │
+│ ▤ 通用   │ 语言                                           │
+│ ▣ 外观   │ 客户端语言                        [ 中文 ▾ ]     │
+│ ◉ 网络   │ 切换后重启客户端生效。                            │
+│ ⌨ 快捷键 │ 启动                                           │
+│ ⓘ 关于   │ 开机自启                             [开关]    │
+│          │ 登录系统后自动启动客户端。                        │
+│          │ 关闭主窗口时                 [ 隐藏到托盘 ▾ ]     │
+│          │                                              │
+│ · 已应用  │                                               │
 ├──────────┴───────────────────────────────────────────────┤
-│ 设置会立即生效                                  [ 完成 ]  │
+│ 设置会立即生效                                    [ 完成 ]  │
 └──────────────────────────────────────────────────────────┘
 ```
-图 3 设置弹窗：左边是分组，右边一行一项，底部提示改动是立即生效还是要重启。
+
+_【设置弹窗】：左边是分组，右边一行一项，底部提示改动是立即生效还是要重启。_
 
 图里的符号：`● ● ●` 是 macOS 红绿灯，`☰` 是 YouTube 的菜单；`← → ⟳` 是后退、前进、刷新，`⚙` 设置，`◐` 主题；`[⌂ 打开主界面]` 回到主界面，`📌` 固定在最前，`⧉` 置顶小窗；悬浮窗上的 `⤢` 恢复铺满，`✕` 关闭播放页；Windows 最右边的 `─ □ ✕` 是最小化、最大化、关闭。
 
@@ -150,7 +146,7 @@ Windows
 
 最后一步，我用了项目管理里常用的一招，叫事前验尸：先假设项目已经失败，再倒推原因。
 
-```text
+```plaintext
 假设一个月后这个项目失败了。列出最可能的 5 个原因，
 每个原因改写成一条可以实测的假设，并给出：
 - 最便宜的验证方法，最好半小时内能跑完
@@ -228,7 +224,7 @@ flowchart TD
 
 两个模型都跑在 Claude Code 里，工具链一样，只换后端。Opus 那边正常登录，用 `/model` 选 Opus 5.5，写方案和查问题时我会把推理强度调到 high 以上。Flash 那边走 DeepSeek 的 Anthropic 兼容接口。官方文档给的是一串 `export`，直接执行会改掉整个终端的环境，我把它包成了一个函数：
 
-```bash
+```shell
 # ~/.zshrc。API Key 存在 macOS 钥匙串里，每次启动时读取，不进环境变量
 ds() {
   ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic \
@@ -262,7 +258,7 @@ ds() {
 
 所以第一个任务是写探针：
 
-```text
+```plaintext
 写方案之前，先帮我实测几件事。不要凭记忆回答，
 Electron 45 和现在的 YouTube 可能都和你印象里的不一样。
 
@@ -325,7 +321,7 @@ flowchart TB
 
 代码按四层组织：
 
-```text
+```plaintext
 src/
 ├─ index.ts     入口：决定加载安装包里的代码还是增量包
 ├─ main/        主进程：窗口编排、导航分流、IPC 校验、会话、设置、更新
@@ -352,7 +348,7 @@ docs/           技术方案、架构文档、更新机制
 
 方案是周五晚上写完的。要是照一节一节派活的做法，这一晚我得守在电脑前，做完一节派下一节。我换了个做法：让 Flash 自己读方案、定计划，然后照着计划一直干下去。
 
-```text
+```plaintext
 # 目标
 按 docs/youtube-desktop.md 第 15 节的里程碑，完成 M0 到 M3。
 
@@ -373,17 +369,17 @@ docs/           技术方案、架构文档、更新机制
 
 提示词一长，我习惯用 # 标题分块。目标、计划、执行各占一块，模型分得清哪些现在就做，哪些等我确认了再做。
 
-计划交上来，我只动了一处：把视频拦截提到了顶栏前面。主界面不播视频是这个客户端的立身之本，三层拦截里哪一层不灵，越早知道越好。调整后的 progress.md 是这样的（节选）：
+计划交上来，我只动了一处：把视频拦截提到了顶栏前面。主界面不播视频是这个客户端的立身之本，三层拦截里哪一层不灵，越早知道越好。调整后的 [progress.md](http://progress.md) 是这样的（节选）：
 
 ```markdown
-| # | 任务 | 方案章节 | 完成标准 | 依赖 |
-| --- | --- | --- | --- | --- |
-| 1 | 工程骨架：主进程、三个 preload 入口、构建配置 | 5.2、13.1、13.2 | pnpm dev 能打开 YouTube | 无 |
-| 2 | IPC 契约与调用方校验 | 6.3、10 | 漏写调用方角色时 typecheck 失败 | 1 |
-| 3 | 视频拦截：三层加兜底 | 7.8 | 14.3 主窗口第 5 条 | 2 |
-| 4 | 主窗口顶栏适配与五个按钮 | 7.3~7.6 | 14.3 主窗口第 1~3 条 | 2 |
-| … | … | … | … | … |
-| 12 | 单窗口模式与悬浮窗 | 9.1~9.5 | 14.3 单窗口第 1~5 条 | 8 |
+| #   | 任务                                          | 方案章节        | 完成标准                        | 依赖 |
+| --- | --------------------------------------------- | --------------- | ------------------------------- | ---- |
+| 1   | 工程骨架：主进程、三个 preload 入口、构建配置 | 5.2、13.1、13.2 | pnpm dev 能打开 YouTube         | 无   |
+| 2   | IPC 契约与调用方校验                          | 6.3、10         | 漏写调用方角色时 typecheck 失败 | 1    |
+| 3   | 视频拦截：三层加兜底                          | 7.8             | 14.3 主窗口第 5 条              | 2    |
+| 4   | 主窗口顶栏适配与五个按钮                      | 7.3~7.6         | 14.3 主窗口第 1~3 条            | 2    |
+| …   | …                                             | …               | …                               | …    |
+| 12  | 单窗口模式与悬浮窗                            | 9.1~9.5         | 14.3 单窗口第 1~5 条            | 8    |
 ```
 
 启动用的是 `ds --permission-mode acceptEdits`：改文件不用我一次次点确认，白名单以外的命令照样会停下来等我批。所以白名单要提前想全。这一晚的白名单里只有 typecheck、测试、构建和 git 的 add、commit，push 是禁掉的。
@@ -409,7 +405,7 @@ flowchart TD
 
 它一直干到周六凌晨四点。按方案里的记录，M0 原型和 M1 到 M3 的主体都跑起来了，主题、加载图、外观设置、多语言和快捷键也陆续做了出来。
 
-早上七点，我先看 progress.md，再看提交记录。"待确认"里有一条是竖屏小窗的尺寸：方案只写了横屏的最小尺寸，它按同样的长短边先做了 162×288，这条我直接认了。顺着这一条，我又发现了方案自己的一个坑：小窗里换成比例不同的视频时，方案写的是保持宽度不变，可 480 宽的横屏小窗切到竖屏视频，就成了 480×853。我改成保持长边不变、右下角不动，写进了方案第 17 节。
+早上七点，我先看 [progress.md](http://progress.md)，再看提交记录。"待确认"里有一条是竖屏小窗的尺寸：方案只写了横屏的最小尺寸，它按同样的长短边先做了 162×288，这条我直接认了。顺着这一条，我又发现了方案自己的一个坑：小窗里换成比例不同的视频时，方案写的是保持宽度不变，可 480 宽的横屏小窗切到竖屏视频，就成了 480×853。我改成保持长边不变、右下角不动，写进了方案第 17 节。
 
 > **照着做：让 AI 按方案自己跑一晚**
 >
@@ -443,7 +439,7 @@ timeline
 
 从周六早上开始，我改回一节一节地派活：修夜里留下的问题，补方案后面几节的功能。任务单都是同一个格式。需求不用写，方案里都有，任务单只写读什么、能动什么、怎样算做完：
 
-```text
+```plaintext
 # 任务
 实现方案 8.6 节：播放页小窗。
 
@@ -470,14 +466,14 @@ IPC 通道和允许的调用方都声明在一个文件里，类型是 `Record<�
 
 ```ts
 export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
-  'window:minimize': ALL,
-  'video:open': MAIN,
-  'main:open-url': PLAYER,
+  "window:minimize": ALL,
+  "video:open": MAIN,
+  "main:open-url": PLAYER,
   // ...
-}
+};
 ```
 
-新加一个通道却忘了写谁能调用，tsc 直接报错。主进程收到消息还要再查三样：发送方的角色、是不是顶层 frame、页面地址是不是 youtube.com。消息里带了 URL 的，主进程重新分类一遍，不信页面给的地址。
+新加一个通道却忘了写谁能调用，tsc 直接报错。主进程收到消息还要再查三样：发送方的角色、是不是顶层 frame、页面地址是不是 [youtube.com](http://youtube.com)。消息里带了 URL 的，主进程重新分类一遍，不信页面给的地址。
 
 三种语言的文案大多是 Flash 写的。有一个单元测试专门检查三份词表的 key 是否一致、每条翻译的 `{占位符}` 是否对得上，漏翻一条，`pnpm test` 就红。
 
@@ -590,7 +586,7 @@ flowchart LR
 
 我的第一反应是代理节点被 YouTube 盯上了。但我没有把这个猜测告诉 Opus。告诉了它，它多半会顺着去证明，所以我只给了现象和排查的规矩：
 
-```text
+```plaintext
 # 现象
 播放 45~50 秒后，播放器显示"出了点问题"，错误码 ump.spsrejectfailure。
 刷新后又能播 1 分钟左右。
@@ -679,11 +675,13 @@ flowchart TD
 
 ```js
 const app = await electron.launch({
-  args: ['.'],
-  env: { ...process.env, YTDC_INACTIVE: '1', YTDC_USER_DATA: dir },
-})
-const main = await app.firstWindow()
-await main.evaluate(() => { location.href = 'https://www.youtube.com/watch?v=jNQXAC9IVRw' })
+  args: ["."],
+  env: { ...process.env, YTDC_INACTIVE: "1", YTDC_USER_DATA: dir },
+});
+const main = await app.firstWindow();
+await main.evaluate(() => {
+  location.href = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+});
 // 等播放页出现，读 #ytdc-player-header、#movie_player 的位置和尺寸，再截图
 ```
 
@@ -737,7 +735,7 @@ flowchart LR
 
 **规定回复长什么样。** 输出比输入贵，Opus 5.5 的输出单价是输入的 5 倍。所以提示词结尾我会写清楚要什么样的回复：
 
-```text
+```plaintext
 回复只要三样：改了哪些文件（每个一行说明）、完成标准逐条的结果、遗留问题。
 不要复述代码，不要贴完整文件，diff 我自己看。
 ```
@@ -746,7 +744,7 @@ flowchart LR
 
 **报问题用同一个格式。** "小窗有点问题，你看看"，接下来至少两轮都在问"什么问题""怎么复现"。我报问题一直用这个格式：
 
-```text
+```plaintext
 # 现象
 退出小窗后，红绿灯跑回了系统默认位置，和播放页顶栏没对齐
 
@@ -773,16 +771,16 @@ flowchart LR
 
 两个模型的单价，单位都是每百万 token：
 
-| 计费项 | Claude Opus 5.5 | DeepSeek V4.1 Flash（高峰时段） |
-| --- | --- | --- |
-| 输入，没命中缓存 | 4 美元 | 2 元 |
-| 输入，命中缓存 | 0.2 美元 | 0.04 元 |
-| 输出 | 20 美元 | 8 元 |
+| 计费项           | Claude Opus 5.5 | DeepSeek V4.1 Flash（高峰时段） |
+| ---------------- | --------------- | ------------------------------- |
+| 输入，没命中缓存 | 4 美元          | 2 元                            |
+| 输入，命中缓存   | 0.2 美元        | 0.04 元                         |
+| 输出             | 20 美元         | 8 元                            |
 
-agent 每走一步，都要把前面的内容整个重发一遍：系统提示词、工具定义、CLAUDE.md，还有之前的全部对话。这一大段能不能命中缓存，决定了账单的大头：命中时，Opus 便宜 20 倍，Flash 便宜 50 倍。我的几个习惯，都是为了让缓存多命中、让要重发的内容少一点：
+agent 每走一步，都要把前面的内容整个重发一遍：系统提示词、工具定义、[CLAUDE.md](http://CLAUDE.md)，还有之前的全部对话。这一大段能不能命中缓存，决定了账单的大头：命中时，Opus 便宜 20 倍，Flash 便宜 50 倍。我的几个习惯，都是为了让缓存多命中、让要重发的内容少一点：
 
 - **会话中途不切模型。** 缓存按模型分开存，切过去就得从头算。
-- **规则文件改一次就定下来。** CLAUDE.md、AGENTS.md 每个会话开头都要加载，经常改，前缀就经常变。
+- **规则文件改一次就定下来。** [CLAUDE.md](http://CLAUDE.md)、[AGENTS.md](http://AGENTS.md) 每个会话开头都要加载，经常改，前缀就经常变。
 - **一节做完就 `/clear`。** 历史越长，每一步要重发的就越多，就算命中缓存也要花钱。
 - **大范围的搜索交给子 agent。** 比如"找出 src/render 里所有用到 masthead 选择器的地方，只回文件:行号"。主会话只收到一张清单，几十个文件的内容留在子 agent 那边。
 - **机械的活不开最高推理强度。** DeepSeek 文档里把推理强度设成了 max，我在 `ds` 里没有照抄。同步翻译、照方案改样式，用不着想那么深，想得越多，输出 token 就越多。
@@ -793,9 +791,9 @@ agent 每走一步，都要把前面的内容整个重发一遍：系统提示�
 
 ## 十五、沉淀下来的工作台
 
-两天半里，有些话我说了很多遍："先读 AGENTS.md""别动其它模块""typecheck 过了再说做完"。同一句话说到第三遍，我就把它变成一个文件、一个脚本或者一条命令。到周日晚上，这套东西是这样的：
+两天半里，有些话我说了很多遍："先读 [AGENTS.md](http://AGENTS.md)""别动其它模块""typecheck 过了再说做完"。同一句话说到第三遍，我就把它变成一个文件、一个脚本或者一条命令。到周日晚上，这套东西是这样的：
 
-```text
+```plaintext
 CLAUDE.md                     Claude Code 的入口，第一行 @AGENTS.md
 AGENTS.md                     规则清单，所有 agent 和人都读
 .mcp.json                     MCP 服务器：chrome-devtools
@@ -814,42 +812,45 @@ scripts/hooks/
 └─ stop-gate.sh               typecheck 和测试不过，不准收工
 ```
 
-### 规则：CLAUDE.md 只做入口
+### 规则：[CLAUDE.md](http://CLAUDE.md) 只做入口
 
-AGENTS.md 是写给所有 agent 的。Claude Code 启动时会自动读 CLAUDE.md，我让它第一行把 AGENTS.md 引进来，下面只补几条对 Claude Code 生效的说明：
+[AGENTS.md](http://AGENTS.md) 是写给所有 agent 的。Claude Code 启动时会自动读 [CLAUDE.md](http://CLAUDE.md)，我让它第一行把 [AGENTS.md](http://AGENTS.md) 引进来，下面只补几条对 Claude Code 生效的说明：
 
 ```markdown
 @AGENTS.md
 
 ## 只对 Claude Code 生效
+
 - 一个会话只做方案里的一节。开工前先说要读哪几节、改哪几个文件。
 - 不要运行 pnpm build:pkg，打包由我来做。
 - 收工前把新结论写进 docs/youtube-desktop.md 第 17 节，照已有条目的格式写。
 ```
 
-规则只写一份。CLAUDE.md 和 AGENTS.md 各写一套，迟早会互相矛盾。
+规则只写一份。[CLAUDE.md](http://CLAUDE.md) 和 [AGENTS.md](http://AGENTS.md) 各写一套，迟早会互相矛盾。
 
 ### 红线：能用脚本拦的，不写在提示词里
 
-AGENTS.md 里写着：render 层不准 import electron，不准用 innerHTML。Flash 大多数时候会遵守，可在长会话的后半段偶尔会忘。提示词只能提醒，要强制得靠 harness。我在 `.claude/settings.json` 里配了三样：
+[AGENTS.md](http://AGENTS.md) 里写着：render 层不准 import electron，不准用 innerHTML。Flash 大多数时候会遵守，可在长会话的后半段偶尔会忘。提示词只能提醒，要强制得靠 harness。我在 `.claude/settings.json` 里配了三样：
 
-| 机制 | 什么时候触发 | 做什么 |
-| --- | --- | --- |
-| 权限白名单 | 每次执行命令 | typecheck、测试、构建、git add 和 commit 直接放行；push、读 .env、改构建产物一律禁止 |
-| PostToolUse 钩子 | 每次改完文件 | 检查 src/render 有没有 import electron 或写 innerHTML |
-| Stop 钩子 | agent 准备收工 | typecheck 和单元测试不过，不让收工 |
+| 机制             | 什么时候触发   | 做什么                                                                               |
+| ---------------- | -------------- | ------------------------------------------------------------------------------------ |
+| 权限白名单       | 每次执行命令   | typecheck、测试、构建、git add 和 commit 直接放行；push、读 .env、改构建产物一律禁止 |
+| PostToolUse 钩子 | 每次改完文件   | 检查 src/render 有没有 import electron 或写 innerHTML                                |
+| Stop 钩子        | agent 准备收工 | typecheck 和单元测试不过，不让收工                                                   |
 
 两个钩子都靠退出码 2 起作用：脚本以 2 退出，报错信息会原样交给模型，它看到就会自己去改。改完文件后的检查只有这几行：
 
 ```js
 // scripts/hooks/guard-render.mjs：改完 src/render 下的文件，检查两条红线
-const { tool_input } = JSON.parse(readFileSync(0, 'utf8'))
-const file = tool_input?.file_path ?? ''
-if (!file.includes('/src/render/')) process.exit(0)
-const code = readFileSync(file, 'utf8')
+const { tool_input } = JSON.parse(readFileSync(0, "utf8"));
+const file = tool_input?.file_path ?? "";
+if (!file.includes("/src/render/")) process.exit(0);
+const code = readFileSync(file, "utf8");
 if (/from ['"]electron['"]|\.innerHTML\s*=/.test(code)) {
-  console.error(`${file}：render 层只能通过 jsb 调用主进程，创建节点用 render/shared/dom.ts`)
-  process.exit(2)
+  console.error(
+    `${file}：render 层只能通过 jsb 调用主进程，创建节点用 render/shared/dom.ts`,
+  );
+  process.exit(2);
 }
 ```
 
@@ -868,6 +869,7 @@ description: 对照技术方案审查当前分支的改动。实现完方案的�
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
+
 你是这个项目的评审，只读，不改任何文件。
 
 1. 用 git diff master...HEAD 拿到改动，确定它对应方案的哪一节。
@@ -880,7 +882,7 @@ model: opus
 
 这里有个细节。`ds` 会话把所有模型别名都映射到了 Flash，`CLAUDE_CODE_SUBAGENT_MODEL` 又让子 agent 一律用 Flash。所以评审要回到 `claude` 会话里跑，`model: opus` 才是真的 Opus。我也是有意这么安排的：让写代码的模型审自己的代码，它很容易认同自己；换一个模型来审，才看得出它的盲区。
 
-```text
+```plaintext
 用 plan-reviewer 审 feat/mini-window 相对 master 的改动，对应方案 8.6 节。
 ```
 
@@ -893,7 +895,10 @@ model: opus
   "mcpServers": {
     "chrome-devtools": {
       "command": "npx",
-      "args": ["chrome-devtools-mcp@latest", "--browser-url=http://127.0.0.1:9222"]
+      "args": [
+        "chrome-devtools-mcp@latest",
+        "--browser-url=http://127.0.0.1:9222"
+      ]
     }
   }
 }
@@ -903,11 +908,11 @@ model: opus
 
 ### Skills：重复三次的流程，收成一条命令
 
-| Skill | 什么时候用 | 做什么 |
-| --- | --- | --- |
-| `electron-probe` | 要验证一个关于 Electron 或 YouTube 的假设 | 在 /tmp 下生成最小应用，按探测项逐条跑，输出结论表 |
-| `app-smoke` | 改完窗口、注入 UI、导航 | 用独立数据目录和 `YTDC_INACTIVE=1` 后台启动应用，按用例编号实测并截图 |
-| `youtube-redesign-fix` | 按钮错位、视频没被拦截、顶栏没隐藏 | 按日志定位失效的那一层，核对选择器，修复并补测试 |
+| Skill                  | 什么时候用                                | 做什么                                                                |
+| ---------------------- | ----------------------------------------- | --------------------------------------------------------------------- |
+| `electron-probe`       | 要验证一个关于 Electron 或 YouTube 的假设 | 在 /tmp 下生成最小应用，按探测项逐条跑，输出结论表                    |
+| `app-smoke`            | 改完窗口、注入 UI、导航                   | 用独立数据目录和 `YTDC_INACTIVE=1` 后台启动应用，按用例编号实测并截图 |
+| `youtube-redesign-fix` | 按钮错位、视频没被拦截、顶栏没隐藏        | 按日志定位失效的那一层，核对选择器，修复并补测试                      |
 
 拿改版排查这个举例：
 
@@ -916,9 +921,10 @@ model: opus
 name: youtube-redesign-fix
 description: YouTube 改版导致按钮错位、视频没被拦截、播放页顶栏没隐藏时使用。按日志定位失效点，在真实页面上核对选择器，修复并补测试。
 ---
+
 1. 读 userData/logs/main.log，找 `[nav] fallback … hit` 和 `[page:*]` 告警，确定失效的是哪一层。
 2. 用 YTDC_DEBUG_PORT=9222 启动应用，交给 dom-scout 核对 src/render/shared/selectors.ts 里的选择器。
-3. 只改四类文件：selectors.ts、css/*.css、main-world-hook.ts、src/shared/urls.ts。
+3. 只改四类文件：selectors.ts、css/\*.css、main-world-hook.ts、src/shared/urls.ts。
 4. URL 规则有变化的，在 tests/unit/urls.spec.ts 补用例。
 5. 把新选择器和核对日期写进方案附录 A。
 ```
@@ -951,7 +957,7 @@ flowchart LR
 
 收工前的交接，我用的是这份模板：
 
-```text
+```plaintext
 这个会话要结束了。收工之前：
 1. 这次得到的、方案里还没有的结论，写进第 17 节：现象、证据、决定、理由。
 2. 方案原文和实际实现不一致的地方，在原文旁标注"已修改，见 17.x"。
@@ -965,12 +971,12 @@ flowchart LR
 
 两个模型、几十个会话之间没有共享的对话。能传下去的东西，我按用途放在不同的地方：
 
-| 层 | 位置 | 放什么 | 谁会读到 |
-| --- | --- | --- | --- |
-| 个人偏好 | `~/.claude/CLAUDE.md` | 和项目无关的习惯，比如让模型的思考过程用中文输出，我扫一眼就知道它在想什么 | 我在这台机器上的所有会话 |
-| 项目规则 | `AGENTS.md`、`CLAUDE.md` | 约束、入口、改哪类功能动哪些文件 | 所有 agent，以及接手项目的人 |
-| 项目事实 | 方案第 17 节、架构文档 | 实测结论、对照数据、决定和理由 | 所有 agent，以及接手项目的人 |
-| 自动记忆 | `~/.claude/projects/<项目>/memory/` | 我对这个项目的纠正和偏好，`MEMORY.md` 是索引 | 我在这台机器上打开这个项目的会话 |
+| 层       | 位置                                | 放什么                                                                     | 谁会读到                         |
+| -------- | ----------------------------------- | -------------------------------------------------------------------------- | -------------------------------- |
+| 个人偏好 | `~/.claude/CLAUDE.md`               | 和项目无关的习惯，比如让模型的思考过程用中文输出，我扫一眼就知道它在想什么 | 我在这台机器上的所有会话         |
+| 项目规则 | `AGENTS.md`、`CLAUDE.md`            | 约束、入口、改哪类功能动哪些文件                                           | 所有 agent，以及接手项目的人     |
+| 项目事实 | 方案第 17 节、架构文档              | 实测结论、对照数据、决定和理由                                             | 所有 agent，以及接手项目的人     |
+| 自动记忆 | `~/.claude/projects/<项目>/memory/` | 我对这个项目的纠正和偏好，`MEMORY.md` 是索引                               | 我在这台机器上打开这个项目的会话 |
 
 自动记忆是按项目目录存的，和后端用哪个模型没有关系，所以 Opus 和 Flash 两边的会话读到的是同一份。
 
@@ -985,7 +991,7 @@ flowchart LR
 
 图 17 一条经验的升级路径。
 
-记忆会过期。我每个周末清一次：文件已经改名、函数已经删掉的条目删掉；已经升级成 AGENTS.md 规则或 hook 的，也从 memory 里删掉，免得同一件事有两种说法。
+记忆会过期。我每个周末清一次：文件已经改名、函数已经删掉的条目删掉；已经升级成 [AGENTS.md](http://AGENTS.md) 规则或 hook 的，也从 memory 里删掉，免得同一件事有两种说法。
 
 ---
 
@@ -995,7 +1001,7 @@ flowchart LR
 
 文档的分量差不多是代码的四分之一，我觉得值。两个模型、几十个会话之间没有共享的记忆，能一直传下去的只有文件。每次 Opus 查完一个怪问题，我都让它把现象、对照数据和结论写回方案，下一个会话读到的就是最新的事实。
 
-方案和架构文档写得细，代价是长，加起来将近 2800 行。所以我又让 Opus 从里面提炼了一份 AGENTS.md，只列规则：哪些依赖方向不允许，哪些构建约束不能动，改某一类功能要动哪几个文件。以后谁接手这个项目，不管是人还是 agent，先读这一份就能开工。
+方案和架构文档写得细，代价是长，加起来将近 2800 行。所以我又让 Opus 从里面提炼了一份 [AGENTS.md](http://AGENTS.md)，只列规则：哪些依赖方向不允许，哪些构建约束不能动，改某一类功能要动哪几个文件。以后谁接手这个项目，不管是人还是 agent，先读这一份就能开工。
 
 也有不满意的地方。主进程的入口文件已经长到 570 多行，所有 IPC 处理都堆在里面；自动化测试只有单元测试，固定页面的端到端用例和线上冒烟用例还没写；整包更新还没打通。这些都记在架构文档最后一节的技术债里。
 
@@ -1015,33 +1021,33 @@ flowchart LR
 
 ## 附录：踩坑速查
 
-| 现象 | 原因 | 解决 |
-| --- | --- | --- |
-| 视频播放 45~50 秒后报错 `ump.spsrejectfailure` | UA 伪装成 Chrome，和 Client Hints 对不上 | 保留 Electron 默认 UA（第九节） |
-| preload 里给 innerHTML 赋值报错 | YouTube 的 CSP 要求 Trusted Types | 用 DOM API 创建节点 |
-| 隔离世界里读到的 `yt-navigate` detail 是 null | detail 是主世界的对象，隔离世界读不到 | 监听装进主世界，用 postMessage 传回（第七节） |
+| 现象                                                                              | 原因                                                          | 解决                                                                      |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 视频播放 45\~50 秒后报错 `ump.spsrejectfailure`                                   | UA 伪装成 Chrome，和 Client Hints 对不上                      | 保留 Electron 默认 UA（第九节）                                           |
+| preload 里给 innerHTML 赋值报错                                                   | YouTube 的 CSP 要求 Trusted Types                             | 用 DOM API 创建节点                                                       |
+| 隔离世界里读到的 `yt-navigate` detail 是 null                                     | detail 是主世界的对象，隔离世界读不到                         | 监听装进主世界，用 postMessage 传回（第七节）                             |
 | 在 IDE 的终端里 `pnpm dev`，报 `does not provide an export named 'BrowserWindow'` | 宿主传下来 `ELECTRON_RUN_AS_NODE=1`，Electron 退化成了纯 Node | 在 `electron.vite.config.ts` 里 `delete process.env.ELECTRON_RUN_AS_NODE` |
-| 安装包运行时缺依赖 | pnpm 默认的符号链接布局，electron-builder 收不全 | `.npmrc` 里设 `node-linker=hoisted` |
-| sandbox 下 preload 加载失败 | sandbox 的 preload 不能用 ESM，也不能 require 本地文件 | 每个 preload 打成一个 CJS 单文件 |
-| 配置文件里有一个非法值，应用就起不来 | electron-store 的 schema 校验失败时，构造函数直接抛错 | 不用 schema，读出后逐字段校验，非法值回退默认 |
-| macOS 托盘图标不跟随菜单栏深浅色 | `?asset` 导入给文件名加了 hash，`Template` 后缀失效 | 主进程资源原样复制，不用 `?asset` |
-| 退出小窗后，红绿灯回到了系统默认位置 | `setWindowButtonVisibility(true)` 会重置位置 | 显示之后再设一次位置 |
-| 关闭内置浏览器后，主窗口黑屏 | 页面的 WebGL 残留了 GPU 合成状态 | 内容视图禁用 WebGL |
-| 切换窗口模式后，原来暂停的视频自己播了 | YouTube 起播阶段被暂停后会再次自动播放 | 8 秒内用户没操作过，每次开始播放都暂停（第十二节） |
-| `ds` 会话按 deepseek-v4-pro 计费 | 漏配 `ANTHROPIC_DEFAULT_OPUS_MODEL`，opus 别名映射到了 Pro | 三个 `DEFAULT_*_MODEL` 都配上（第三节） |
-| `ds` 会话里，`model: opus` 的子 agent 跑的还是 Flash | 别名都映射到了 Flash，`CLAUDE_CODE_SUBAGENT_MODEL` 也是 Flash | 需要 Opus 评审时，回到 `claude` 会话（第十五节） |
-| 夜里的长跑停在半路不动了 | 碰到白名单以外的命令，在等人批准 | 开跑前把要用的命令放进白名单（第六节） |
+| 安装包运行时缺依赖                                                                | pnpm 默认的符号链接布局，electron-builder 收不全              | `.npmrc` 里设 `node-linker=hoisted`                                       |
+| sandbox 下 preload 加载失败                                                       | sandbox 的 preload 不能用 ESM，也不能 require 本地文件        | 每个 preload 打成一个 CJS 单文件                                          |
+| 配置文件里有一个非法值，应用就起不来                                              | electron-store 的 schema 校验失败时，构造函数直接抛错         | 不用 schema，读出后逐字段校验，非法值回退默认                             |
+| macOS 托盘图标不跟随菜单栏深浅色                                                  | `?asset` 导入给文件名加了 hash，`Template` 后缀失效           | 主进程资源原样复制，不用 `?asset`                                         |
+| 退出小窗后，红绿灯回到了系统默认位置                                              | `setWindowButtonVisibility(true)` 会重置位置                  | 显示之后再设一次位置                                                      |
+| 关闭内置浏览器后，主窗口黑屏                                                      | 页面的 WebGL 残留了 GPU 合成状态                              | 内容视图禁用 WebGL                                                        |
+| 切换窗口模式后，原来暂停的视频自己播了                                            | YouTube 起播阶段被暂停后会再次自动播放                        | 8 秒内用户没操作过，每次开始播放都暂停（第十二节）                        |
+| `ds` 会话按 deepseek-v4-pro 计费                                                  | 漏配 `ANTHROPIC_DEFAULT_OPUS_MODEL`，opus 别名映射到了 Pro    | 三个 `DEFAULT_*_MODEL` 都配上（第三节）                                   |
+| `ds` 会话里，`model: opus` 的子 agent 跑的还是 Flash                              | 别名都映射到了 Flash，`CLAUDE_CODE_SUBAGENT_MODEL` 也是 Flash | 需要 Opus 评审时，回到 `claude` 会话（第十五节）                          |
+| 夜里的长跑停在半路不动了                                                          | 碰到白名单以外的命令，在等人批准                              | 开跑前把要用的命令放进白名单（第六节）                                    |
 
 ---
 
-Tube Desktop 已经开源：https://github.com/CN-Tower/youtube-desktop 。技术方案、架构文档和 AGENTS.md 都在仓库里，可以直接拿去当模板。macOS、Windows、Linux 都能用，遇到问题欢迎提 Issue。
+Tube Desktop 已经开源：[GitHub - CN-Tower/youtube-desktop: bilibili-like YouTube desktop client. 仿B站油管第三方桌面客户端。](https://github.com/CN-Tower/youtube-desktop) 。技术方案、架构文档和 [AGENTS.md](http://AGENTS.md) 都在仓库里，可以直接拿去当模板。macOS、Windows、Linux 都能用，遇到问题欢迎提 Issue。
 
 > Tube Desktop 不去广告，不提供视频下载，与 YouTube、Google LLC 没有关联。YouTube 是 Google LLC 的商标。
 
 **参考资料**
 
-- DeepSeek API 文档：《模型 & 价格》《接入 Claude Code》，api-docs.deepseek.com
+- DeepSeek API 文档：《模型 &amp; 价格》《接入 Claude Code》，[api-docs.deepseek.com](http://api-docs.deepseek.com)
 - Anthropic 官方定价：Claude Opus 5.5
 - Claude Code 文档：Settings、权限模式、Hooks、Subagents、Skills、MCP 各章
-- chrome-devtools-mcp：github.com/ChromeDevTools/chrome-devtools-mcp
+- chrome-devtools-mcp：[github.com/ChromeDevTools/chrome-devtools-mcp](http://github.com/ChromeDevTools/chrome-devtools-mcp)
 - 文中价格为 2026 年 12 月查询的结果，以官方页面为准。
