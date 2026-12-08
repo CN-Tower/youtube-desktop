@@ -112,7 +112,7 @@ Get the installer for your platform from [Releases](https://github.com/CN-Tower/
 | --- | --- | --- | --- |
 | macOS 12 or later | Apple Silicon (arm64) / Intel (x64) | `TubeDesktop-macos-v<version>-<arch>.dmg`, where arch is `arm64`, `x64`, or `universal` (runs on both, about twice the size) | ✅ Tested |
 | Windows 10 / 11 | x64 / arm64 | `TubeDesktop-windows-v<version>-<arch>.exe` (NSIS installer, install location selectable) | 🧪 Not yet tested on real hardware |
-| Linux | x64 | `TubeDesktop-linux-v<version>-x86_64.AppImage`, `TubeDesktop-linux-v<version>-amd64.deb` | 🧪 Not yet tested on real hardware |
+| Linux | x64 / arm64 | `TubeDesktop-linux-v<version>-x86_64.AppImage`, `TubeDesktop-linux-v<version>-amd64.deb`; for arm64, `-arm64.AppImage` and `-arm64.deb` | 🧪 Not yet tested on real hardware |
 
 <details>
 <summary><b>macOS says the app "is damaged" or "the developer cannot be verified"</b></summary>
@@ -138,11 +138,11 @@ The installer is not code-signed yet, so SmartScreen warns about it. Click "More
 <summary><b>Installing on Linux</b></summary>
 
 ```bash
-# AppImage
+# AppImage (on arm64, replace x86_64 with arm64)
 chmod +x TubeDesktop-linux-v*-x86_64.AppImage
 ./TubeDesktop-linux-v*-x86_64.AppImage
 
-# deb (Debian / Ubuntu)
+# deb (Debian / Ubuntu; on arm64, replace amd64 with arm64)
 sudo apt install ./TubeDesktop-linux-v*-amd64.deb
 ```
 

@@ -76,8 +76,8 @@ export default {
     // 从 icns 拆出 16~1024 各尺寸装到 hicolor/<N>x<N>；单张 PNG 不会缩放，2048 的 logo.png 只装到 hicolor 不认的 2048x2048 目录
     icon: "build/icon.icns",
     target: [
-      { target: "AppImage", arch: ["x64"] },
-      { target: "deb", arch: ["x64"] },
+      { target: "AppImage", arch: ["x64", "arm64"] },
+      { target: "deb", arch: ["x64", "arm64"] },
     ],
     artifactName: artifactName("linux"),
     synopsis: "Tube Desktop",

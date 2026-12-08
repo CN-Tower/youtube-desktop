@@ -112,7 +112,7 @@ Tube Desktop 直接載入 YouTube 官方網頁，不替換播放器，不更動�
 | --- | --- | --- | --- |
 | macOS 12 以上 | Apple 晶片（arm64）/ Intel（x64） | `TubeDesktop-macos-v<版本>-<架構>.dmg`，架構為 `arm64`、`x64` 或 `universal`（兩種晶片通用，檔案約為兩倍大） | ✅ 已測試 |
 | Windows 10 / 11 | x64 / arm64 | `TubeDesktop-windows-v<版本>-<架構>.exe`（NSIS 安裝程式，可選擇安裝位置） | 🧪 尚未實機測試 |
-| Linux | x64 | `TubeDesktop-linux-v<版本>-x86_64.AppImage`、`TubeDesktop-linux-v<版本>-amd64.deb` | 🧪 尚未實機測試 |
+| Linux | x64 / arm64 | `TubeDesktop-linux-v<版本>-x86_64.AppImage`、`TubeDesktop-linux-v<版本>-amd64.deb`；arm64 為 `-arm64.AppImage`、`-arm64.deb` | 🧪 尚未實機測試 |
 
 <details>
 <summary><b>macOS 顯示「已損毀，無法打開」或「無法驗證開發者」</b></summary>
@@ -138,11 +138,11 @@ xattr -dr com.apple.quarantine "/Applications/Tube Desktop.app"
 <summary><b>Linux 安裝方式</b></summary>
 
 ```bash
-# AppImage
+# AppImage（arm64 裝置把 x86_64 換成 arm64）
 chmod +x TubeDesktop-linux-v*-x86_64.AppImage
 ./TubeDesktop-linux-v*-x86_64.AppImage
 
-# deb（Debian / Ubuntu）
+# deb（Debian / Ubuntu；arm64 裝置把 amd64 換成 arm64）
 sudo apt install ./TubeDesktop-linux-v*-amd64.deb
 ```
 
