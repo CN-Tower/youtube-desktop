@@ -110,9 +110,9 @@ Tube Desktop 直接載入 YouTube 官方網頁，不替換播放器，不更動�
 
 | 平台 | 架構 | 安裝檔 | 狀態 |
 | --- | --- | --- | --- |
-| macOS 12 以上 | Apple 晶片（arm64）/ Intel（x64） | `TubeDesktop-v<版本>-<架構>.dmg`，另有 `.zip` | ✅ 已測試 |
-| Windows 10 / 11 | x64 / arm64 | `TubeDesktop-v<版本>-<架構>.exe`（NSIS 安裝程式，可選擇安裝位置） | 🧪 尚未實機測試 |
-| Linux | x64 | `TubeDesktop-v<版本>-x86_64.AppImage`、`TubeDesktop-v<版本>-amd64.deb` | 🧪 尚未實機測試 |
+| macOS 12 以上 | Apple 晶片（arm64）/ Intel（x64） | `TubeDesktop-macos-v<版本>-<架構>.dmg`，另有 `.zip` | ✅ 已測試 |
+| Windows 10 / 11 | x64 / arm64 | `TubeDesktop-windows-v<版本>-<架構>.exe`（NSIS 安裝程式，可選擇安裝位置） | 🧪 尚未實機測試 |
+| Linux | x64 | `TubeDesktop-linux-v<版本>-x86_64.AppImage`、`TubeDesktop-linux-v<版本>-amd64.deb` | 🧪 尚未實機測試 |
 
 <details>
 <summary><b>macOS 顯示「已損毀，無法打開」或「無法驗證開發者」</b></summary>
@@ -139,11 +139,11 @@ xattr -dr com.apple.quarantine "/Applications/Tube Desktop.app"
 
 ```bash
 # AppImage
-chmod +x TubeDesktop-v*-x86_64.AppImage
-./TubeDesktop-v*-x86_64.AppImage
+chmod +x TubeDesktop-linux-v*-x86_64.AppImage
+./TubeDesktop-linux-v*-x86_64.AppImage
 
 # deb（Debian / Ubuntu）
-sudo apt install ./TubeDesktop-v*-amd64.deb
+sudo apt install ./TubeDesktop-linux-v*-amd64.deb
 ```
 
 </details>

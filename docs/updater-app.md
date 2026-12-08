@@ -94,8 +94,8 @@ publish: { provider: 'generic', url: 'https://example.com/tube-desktop/' },
 
 | 平台 | 上传的文件 |
 | --- | --- |
-| macOS | `latest-mac.yml`、`TubeDesktop-v<版本>-arm64.zip`、`-x64.zip` 和对应的 `.zip.blockmap`。dmg 只给新用户手动下载，自动更新用的是 zip |
-| Windows | `latest.yml`、`TubeDesktop-v<版本>-x64.exe`、`-arm64.exe` 和对应的 `.exe.blockmap` |
+| macOS | `latest-mac.yml`、`TubeDesktop-macos-v<版本>-arm64.zip`、`-x64.zip` 和对应的 `.zip.blockmap`。dmg 只给新用户手动下载，自动更新用的是 zip |
+| Windows | `latest.yml`、`TubeDesktop-windows-v<版本>-x64.exe`、`-arm64.exe` 和对应的 `.exe.blockmap` |
 | Linux | `latest-linux.yml`、AppImage、deb |
 
 yml 里的文件地址是相对路径，安装包要和 yml 放在同一个目录下。
@@ -107,13 +107,13 @@ electron-builder 生成的 `latest-mac.yml`：
 ```yaml
 version: 0.1.1
 files:
-  - url: TubeDesktop-v0.1.1-arm64.zip
+  - url: TubeDesktop-macos-v0.1.1-arm64.zip
     sha512: …
     size: 117969187
-  - url: TubeDesktop-v0.1.1-x64.zip
+  - url: TubeDesktop-macos-v0.1.1-x64.zip
     sha512: …
     size: 122267157
-path: TubeDesktop-v0.1.1-arm64.zip
+path: TubeDesktop-macos-v0.1.1-arm64.zip
 sha512: …
 releaseDate: '2026-12-06T00:00:00.000Z'
 ```
