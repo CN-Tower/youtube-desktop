@@ -2,9 +2,17 @@
 #masthead-container,
 ytd-miniplayer,
 .ytp-miniplayer-button,
-/* Shorts 页左侧的迷你导航栏，播放页只做播放，不显示 */
-ytd-mini-guide-renderer {
+/*
+ * Shorts 页左侧导航，播放页只做播放，不显示。
+ * 窄窗口是迷你导航；宽窗口（约 1313px 起，Windows 最大化时常见）YouTube 把抽屉改成常驻侧栏（tp-yt-app-drawer[persistent]）。
+ */
+ytd-mini-guide-renderer,
+tp-yt-app-drawer#guide {
   display: none !important;
+}
+/* 导航隐藏后 YouTube 仍按导航宽度给页面留左边距（常驻 240px、迷你 72px），Shorts 因此偏右 */
+ytd-page-manager#page-manager {
+  margin-left: 0 !important;
 }
 
 /*

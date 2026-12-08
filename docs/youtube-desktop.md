@@ -925,8 +925,14 @@ preload 顶层调用 `webFrame.insertCSS`，masthead 不会闪现（第 3 节第
 #masthead-container,
 ytd-miniplayer,                       /* YouTube 自带的页内小窗 */
 .ytp-miniplayer-button,
-ytd-mini-guide-renderer {             /* Shorts 页左侧的迷你导航栏 */
+ytd-mini-guide-renderer,              /* Shorts 页左侧的迷你导航栏 */
+tp-yt-app-drawer#guide {              /* 宽窗口（约 1313px 起）Shorts 页的常驻侧栏 */
   display: none !important;
+}
+
+/* 导航隐藏后 YouTube 仍按导航宽度留左边距（常驻 240px、迷你 72px），去掉后 Shorts 居中 */
+ytd-page-manager#page-manager {
+  margin-left: 0 !important;
 }
 
 /* Shorts 加载骨架给左侧导航留了 120px 内边距，去掉后加载中的播放器居中 */
