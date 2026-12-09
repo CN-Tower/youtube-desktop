@@ -940,6 +940,14 @@ ytd-page-manager#page-manager {
   padding-left: 0 !important;
 }
 
+/* 841px 起 YouTube 给 #shorts-container 留 96px 右边距放上下切换按钮，视频偏左 48px；
+   左边补同样的边距后视频居中。打开评论等面板（is-watch-while-mode）、小窗、悬浮窗时不改 */
+@media (min-width: 841px) {
+  html:not(.ytdc-mini):not(.ytdc-float) ytd-shorts:not([is-watch-while-mode]) #shorts-container {
+    margin-left: 96px !important;
+  }
+}
+
 /* 给客户端 header 让出 48px。变量设在 ytd-watch-flexy 自身，必须写在这个元素上（第 3 节第 10 条） */
 ytd-app { --ytd-masthead-height: 48px !important; }
 ytd-watch-flexy { --ytd-watch-flexy-masthead-height: 48px !important; }
@@ -1325,6 +1333,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 - 可移动范围：内容区内、masthead 下方（y ≥ 64）。Windows 下主页面的拖拽区域会盖过视图（9.7 第 1 条），悬浮窗不能移到 header 上。
 - 位置按到右、下边缘的距离记录，主窗口改变大小时保持在右下角；只保存在内存。
 - 页面布局：`player:state.float` 为 true 时加 `ytdc-float`，样式与小窗相同（播放器铺满视口，8.6，含 Shorts 居中处理），再加圆角 8px。
+- 背景与边框：固定黑底、1px 深色边框（`#2f3134`），不跟随主题，纯白视频叠在浅色主页面上也能分出边界。页面 `html`、`body` 和播放视图底色在悬浮窗期间都是黑色（恢复铺满的过渡里仍为透明）。视图四边各放大 1px（370×209），播放器向内缩进 1px，视频区域仍是 368×207、宽高比不变。边框画在 `body::after` 上，宽度和圆角按 `--ytdc-zoom` 换算成 DIP；恢复铺满的过渡里 `body` 透明，边框一起隐藏。
 - 顶部悬浮条：渐变背景，左侧标题，右侧"恢复"（⤢，调用 `show()`）和"关闭"（✕，调用 `closePlayer()`）。悬停显示，与 YouTube 控制栏同步。
 - 恢复铺满的过渡（9.7 第 4 条）：`show()` 先给页面加 `ytdc-float-exiting`（背景透明、`body` 透明度 0）并等两帧，视图背景设为透明后原地放大；页面收到 `player:state.float = false` 后切换为完整布局，渲染两帧、再等 120ms 后发 `player:float-exit-ready`，主进程收到后移除隐藏类、恢复视图背景并聚焦。等待有超时兜底（隐藏 300ms / 完整布局 500ms），过渡期间回到悬浮窗或关闭播放页会作废这次过渡。
 - 恢复铺满通常没有导航，不会触发打开视频时的加载图，所以过渡开始时也先显示加载图（沿悬浮窗位置展开到铺满），页面按完整布局显示出来后隐藏。过渡期间若开始了新的导航，或当前文档还没到 `dom-ready`，加载图交给导航的 `dom-ready` 隐藏；其余情况过渡结束时隐藏。判断用 `documentReady`（跨文档导航开始时清零、`dom-ready` 时置位），不能用 `isLoading()`：`dom-ready` 之后子资源还在加载时它仍为 true，这次的 `dom-ready` 已经过去，加载图要等 15s 超时才收起（2026-12-05 修复，刚打开视频就从悬浮窗恢复铺满时出现）。
@@ -1419,6 +1428,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `app:install-update` | 页面 → 主进程 | - | main | 下载完成后重启并安装更新 |
 | `app:restart` | 页面 → 主进程 | - | main | 设置底部"重启客户端"、"关于"里增量更新的"立即重启"：`app.relaunch()` + `app.exit(0)` |
 | `app:patch-status` | 页面 → 主进程 | - | main | 增量更新状态 `{ ready, version? }`：主页面加载、设置弹窗挂载时读取 |
+| `app:patch-applied` | 页面 → 主进程 | - | main | 增量更新后第一次启动时返回新版本号，只返回一次，其它情况返回空字符串：主页面提示"版本已更新到 vx"（docs/updater-patch.md） |
 | `patch:status` | 主进程 → 页面 | `{ ready, version? }` | - | 增量包下载好（或被撤回）时推送给主页面：header 更新按钮、"关于"里的提示 |
 | `app:open-folder` | 页面 → 主进程 | `{ folder: 'userData' \| 'logs' }` | main | 设置"开发"分组：用系统文件管理器打开目录，返回 `{ ok, error? }`（17.10） |
 | `account:get` | 页面 → 主进程 | - | main | 返回 `{ signedIn, browser, task }`（17.9） |
@@ -1841,6 +1851,11 @@ IPC 在第 10 节的基础上增加了这些通道（`src/shared/ipc.ts`）：`p
 - 停在本地页面时（包括 YouTube 还没响应时，`getURL()` 是已提交的本地页面）刷新按钮、`Cmd+R`、代理变更都重新加载目标地址：启动时为首页（或启动参数里的地址），失败后为失败的地址。
 - 历史清理：打开过本地页面后，之后每次 `did-navigate` 都在下一轮事件循环用 `navigationHistory.removeEntryAtIndex` 去掉历史里的本地页面，直到 YouTube 页面提交。YouTube 页面的历史保留，后退会跳过提示页回到之前的 YouTube 页面（原来是整个 `clear()`）。
 - 实测（Electron 45.6.1）：用只接受连接、不响应的代理启动，启动页 1s 内出现，按钮可用；20s 后出现提示页，后退仍为禁用（启动页已从历史去掉）；在提示页的设置里改为自定义代理并应用后，YouTube 正常加载，按钮挪进 masthead（x=273，与浮动 header 中的位置相同），历史只有首页。限速 40KB/s 打开 `/feed/trending`：按钮先在浮动 header，正式 masthead 渲染后挪进 `#start`，位置不变，刷新图标旋转。
+
+补充（2026-12-09）：在主界面打开"频道状态和功能"（`/features`）后，内置浏览器正常打开，但 20s 后主界面显示"连接超时"。原因：`/features` 由服务器 301 重定向到 `studio.youtube.com`，`will-redirect` 把它交给内置浏览器并取消了主窗口的导航（6.4）。导航被取消时页面留在原地，不会触发 `did-navigate`、`did-fail-load`，20s 的计时器没有被清掉，到点后把主界面换成了提示页。被重定向到登录页的地址（如 `/account_advanced`）也一样。
+
+- 计时器到点时先看 `webContents.isWaitingForResponse()`：为 false 说明已经没有在等响应的导航，记一条 `[net] commit timeout skipped` 日志，不显示提示页。连接一直挂着时它仍为 true，照常显示提示页。
+- 实测（Electron 45.6.1）：打开 `/features` 后内置浏览器打开 Studio，主界面 30s 后仍停在首页；用只接受连接、不响应的代理启动，20s 后照常出现提示页。
 
 ### 17.5 M0 验证清单结论（16.2）
 

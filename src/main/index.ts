@@ -19,7 +19,7 @@ import { applyLanguageCookie, applyProxy, applySessionLanguage, effectiveProxy, 
 import { settings } from './settings'
 import { applyThemeCookie, effectivePlayerTheme, initTheme, resolveMainTheme, setCurrentTheme, themeBackground } from './theme'
 import { destroyTray, ensureTray, refreshTray } from './tray'
-import { deviceId, patchStatus, startPatchUpdater } from './update'
+import { deviceId, patchStatus, startPatchUpdater, takePatchApplied } from './update'
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
 import { BrowserManager } from './windows/browser-host'
 import { openLoginWindow, setLoginBrowserHandler, setLoginFallback } from './windows/login-window'
@@ -358,6 +358,7 @@ function registerIpc() {
   onInvoke('app:check-update', () => checkForUpdates())
   onInvoke('app:install-update', () => installUpdate())
   onInvoke('app:patch-status', () => patchStatus())
+  onInvoke('app:patch-applied', () => takePatchApplied())
   onInvoke('app:restart', () => {
     log.info('[app] restart requested')
     app.relaunch()

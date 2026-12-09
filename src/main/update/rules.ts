@@ -120,3 +120,16 @@ export function pickPatch(list: PatchInfo[], ctx: PatchContext): PatchInfo | nul
   }
   return best
 }
+
+/**
+ * 本次启动是否是增量更新后第一次运行新版本（主页面提示"版本已更新到 vx"）：
+ * - 运行的是安装包（running 等于 base）：不提示，全量安装、重新安装都走这里；
+ * - 没有上次运行的记录：提示。记录由这段代码写入，没有记录说明带这段代码的增量包是第一次运行，
+ *   也就是从不带记录的旧版本刚更新过来；
+ * - 比上次运行的版本高才提示，回滚到较低的增量版本不提示。
+ */
+export function isJustUpdated(running: string, base: string, last: string | undefined) {
+  if (running === base || !semver.valid(running)) return false
+  if (!last || !semver.valid(last)) return true
+  return semver.gt(running, last)
+}

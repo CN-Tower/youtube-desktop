@@ -95,7 +95,7 @@ Switch modes in Settings at any time. The current video continues from the same 
 - **Zoom**: ten steps from 50% to 200%, adjustable with shortcuts.
 - **Proxy**: use system proxy settings, no proxy, or a custom HTTP / HTTPS / SOCKS5 proxy. When YouTube can't be reached, a network error page lets you change the proxy right there.
 - **System integration**: launch at login; hide to tray or quit when closing the main window; disable GPU acceleration if you see black screens or flicker.
-- **Updates**: new versions download in the background. When one is ready, an update button with a red dot appears in the header, and the update applies after a restart.
+- **Updates**: new versions download in the background. When one is ready, an update button with a red dot appears in the header, and the update applies after a restart, followed by an "Updated to vx" notice. The current version is shown in the bottom-left corner of the main window.
 
 ### Security and privacy
 

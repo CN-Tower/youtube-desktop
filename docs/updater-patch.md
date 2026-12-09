@@ -271,6 +271,7 @@ sequenceDiagram
 | 位置 | 显示 | 代码 |
 | --- | --- | --- |
 | 主界面 header | 主题按钮右边的更新按钮，右上角小红点。点击在按钮下方弹出"新版本已就绪，重启生效"（popover，再点一次、点其它位置或按 Esc 关闭） | `src/render/main/masthead.ts` 的 `initUpdateButton`，样式在 `main.css` |
+| 主界面左下角 | 正在运行的版本号 `v<版本>`（`app:info` 的 `version`，运行增量包时是增量版本）。盖在 YouTube 左侧导航上（z-index 2029：高于常驻侧栏 2021、迷你导航 2028，低于展开的导航抽屉 2030），不响应鼠标 | `src/render/main/version.ts` 的 `initVersionLabel`，样式在 `main.css` |
 | 设置"关于" | "检查更新"下面一行："立即重启"按钮和"新版本 x 已就绪，重启生效"。"立即重启"走 `app:restart`（`app.relaunch()` + `app.exit(0)`） | `src/render/settings/App.vue` |
 
 ```mermaid
@@ -291,6 +292,15 @@ sequenceDiagram
 ```
 
 - 主页面每次加载（切换主题、语言、登录状态变化都会重新加载）都会重新读一次状态，所以页面重新加载后按钮还在。
+
+### 更新后的提示
+
+增量更新后第一次启动，主页面底部居中提示"版本已更新到 v<版本>"，显示 4 秒（和缩放提示共用一个元素，`src/render/main/version.ts` 的 `initPatchAppliedTip`）。
+
+- 主进程启动时（`startPatchUpdater` 开头）把正在运行的版本和 electron-store 的 `lastVersion` 比较，再把 `lastVersion` 改成正在运行的版本。判断规则在 `rules.ts` 的 `isJustUpdated`：运行的是安装包时不提示（全量安装、重新安装都走这里）；运行增量包、并且比 `lastVersion` 高，或者没有 `lastVersion` 时提示。没有记录说明带这段代码的增量包是第一次运行，也就是刚从旧版本更新过来。回滚到较低的增量版本不提示。
+- 页面通过 `app:patch-applied` 取版本号，主进程只返回一次，之后返回空字符串，所以页面重新加载不会再提示。只在 YouTube 页面上取：启动页很快会被替换，在启动页提示看不到。主窗口隐藏着启动时，等页面可见再提示。
+- 开发环境不读写 `lastVersion`：开发时可能和安装版共用 `userData`，写入开发版本号会让安装版误判。
+- 判断放在主进程（`src/main/update`），不放在 `app/index.js`，所以这个功能可以随增量包下发。
 - 开发环境只在设置了 `YTDC_PATCH_URL` 时显示。开发环境不加载增量包，重启后按钮仍在。
 
 ## 本地文件

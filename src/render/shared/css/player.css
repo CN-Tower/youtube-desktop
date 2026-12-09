@@ -22,6 +22,17 @@ ytd-page-manager#page-manager {
 #player.skeleton.shorts {
   padding-left: 0 !important;
 }
+/*
+ * Shorts 在窗口内居中：841px 起 YouTube 给 #shorts-container 留 96px 右边距放上下切换按钮，
+ * 视频在剩下的宽度里居中，整体偏左 48px。左边补同样的边距，视频和右侧操作栏回到窗口中间。
+ * 打开评论等面板时（is-watch-while-mode）YouTube 把视频移到左侧给面板让位，不改；
+ * 小窗、悬浮窗里播放器铺满视口，也不改。
+ */
+@media (min-width: 841px) {
+  html:not(.ytdc-mini):not(.ytdc-float) ytd-shorts:not([is-watch-while-mode]) #shorts-container {
+    margin-left: 96px !important;
+  }
+}
 
 /* 给客户端 header 让出 48px。变量设在 ytd-watch-flexy 自身，必须写在这个元素上 */
 ytd-app { --ytd-masthead-height: 48px !important; }
@@ -227,6 +238,33 @@ html.ytdc-float .ytdc-fill-player {
 html.ytdc-mini .ytdc-fill-player video,
 html.ytdc-float .ytdc-fill-player video {
   visibility: visible !important;
+}
+
+/*
+ * 悬浮窗固定黑底、深色边框，不跟随主题（docs 9.4）：纯白视频叠在浅色主页面上分不出边界。
+ * 主进程把视图四边各放大 1 DIP（FLOAT.border），播放器向内缩进同样宽度，视频区域仍是 368×207。
+ * 宽度、圆角按 DIP 换算，页面缩放后仍和视图对齐（docs 17.7）。
+ * 边框画在 body 的伪元素上：恢复铺满的过渡里 body 透明（ytdc-float-exiting），边框跟着隐藏，不会闪在左上角。
+ */
+html.ytdc-float { --ytdc-float-border: calc(1px / var(--ytdc-zoom, 1)); }
+/* 过渡期间背景必须透明，排除 ytdc-float-exiting */
+html.ytdc-float:not(.ytdc-float-exiting),
+html.ytdc-float:not(.ytdc-float-exiting) body {
+  background: #000 !important;
+}
+html.ytdc-float .ytdc-fill-player {
+  inset: var(--ytdc-float-border) !important;
+  width: calc(100vw - 2 * var(--ytdc-float-border)) !important;
+  height: calc(100vh - 2 * var(--ytdc-float-border)) !important;
+}
+html.ytdc-float body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  border: var(--ytdc-float-border) solid #2f3134;
+  border-radius: calc(8px / var(--ytdc-zoom, 1)); /* 与视图圆角 setBorderRadius(8) 一致 */
+  pointer-events: none;
+  z-index: 2147483001; /* 盖过悬浮条的渐变 */
 }
 
 /* 悬浮窗恢复铺满的过渡（docs 9.7 第 4 条）：隐藏全部内容、背景透明。

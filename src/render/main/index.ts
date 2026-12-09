@@ -17,6 +17,7 @@ import { createSettingsModal } from '../settings/mount'
 import { initVideoIntercept } from './video-intercept'
 import { initOfflinePage, isOfflinePage } from './offline'
 import { initShortsOpen } from './shorts-open'
+import { initPatchAppliedTip, initVersionLabel } from './version'
 import { SEL } from '../shared/selectors'
 
 /**
@@ -43,7 +44,9 @@ export function startMainPage() {
   // 3. 平台类名；窗口缩放（docs 17.7）：--ytdc-zoom 与缩放提示
   htmlClass(platform.isMacUi ? 'ytdc-mac' : 'ytdc-win', true)
   initZoom()
-  initZoomTip()
+  const showTip = initZoomTip()
+  // 左下角版本号
+  initVersionLabel()
 
   jsb.on('window:state', (s) => htmlClass('ytdc-fullscreen', s.fullscreen))
   jsb.on('main:covered', (covered) => htmlClass('ytdc-main-covered', covered))
@@ -136,6 +139,8 @@ export function startMainPage() {
       }
       initVideoIntercept(token)
       initMediaBlock()
+      // 增量更新后第一次启动：提示"版本已更新到 vx"（docs/updater-patch.md）
+      initPatchAppliedTip(showTip)
     })
   }
 }

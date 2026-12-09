@@ -18,6 +18,8 @@ export interface StoreShape {
   theme?: 'dark' | 'light'
   /** 随机生成的设备 ID，只在本地用于增量更新的分桶和黑白名单（src/main/update） */
   deviceId?: string
+  /** 上次运行的版本，判断是否刚完成增量更新、主页面提示"版本已更新到 vx"（src/main/update） */
+  lastVersion?: string
 }
 
 let store: Store<StoreShape> | null = null

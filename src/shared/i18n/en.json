@@ -65,6 +65,7 @@
   "patchReadyHint": "A new version is ready. Restart to apply.",
   "patchReadyVersion": "Version {version} is ready. Restart to apply.",
   "patchRestart": "Restart now",
+  "patchApplied": "Updated to v{version}",
   "restart": "Restart",
   "licenses": "Open-source licenses",
   "electronLicense": "Electron license",

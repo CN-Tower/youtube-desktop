@@ -9,7 +9,7 @@ import { IS_DEV } from '../env'
 import { log } from '../log'
 import { getStore } from '../store'
 import { readAsarFile, unzipFile } from './archive'
-import { parsePatches, patchUrl, pickPatch, type PatchContext } from './rules'
+import { isJustUpdated, parsePatches, patchUrl, pickPatch, type PatchContext } from './rules'
 
 /**
  * 增量更新（docs/updater-patch.md）：按 update.json 的配置下载新版本的 app.asar，下次启动时由 app/index.js 加载。
@@ -192,8 +192,42 @@ async function check(url: string) {
   }
 }
 
+/** 刚完成增量更新时的新版本号，主页面取走一次后清空（app:patch-applied） */
+let appliedNotice = ''
+
+/**
+ * 启动时记下正在运行的版本，和上次运行的版本比较，判断是不是刚完成增量更新（isJustUpdated）。
+ * 开发环境不记录：开发时可能和安装版共用 userData，写入开发版本号会让安装版下次启动误判为刚更新。
+ */
+function recordRunningVersion() {
+  if (IS_DEV) return
+  try {
+    const store = getStore()
+    const running = app.getVersion()
+    const last = store.get('lastVersion')
+    if (isJustUpdated(running, baseVersion(), last)) {
+      appliedNotice = running
+      log.info(`[patch] updated to v${running} (last run v${last ?? 'unknown'})`)
+    }
+    if (last !== running) store.set('lastVersion', running)
+  } catch (e) {
+    log.warn('[patch] record running version failed:', (e as Error).message)
+  }
+}
+
+/**
+ * 刚完成增量更新时返回新版本号，只返回一次，主页面据此提示"版本已更新到 vx"；其它情况返回空字符串。
+ * 只在 YouTube 页面上取：启动页很快会被 YouTube 页面替换，在启动页取走的话提示看不到。
+ */
+export function takePatchApplied() {
+  const v = appliedNotice
+  appliedNotice = ''
+  return v
+}
+
 /** 启动 10s 后检查一次增量更新，之后每小时一次；增量包就绪状态变化时调用 onStatus */
 export function startPatchUpdater(onStatus: (s: PatchStatus) => void) {
+  recordRunningVersion()
   if (!ENABLED) return
   notify = onStatus
   const url = DEV_URL || UPDATE_JSON
