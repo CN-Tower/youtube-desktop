@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { crc32, deflateRawSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import { readAsarFile, unzipFile } from '../../src/main/update/archive'
-import { matchPatch, parsePatches, patchBucket, pickPatch, type PatchContext, type PatchInfo } from '../../src/main/update/rules'
+import { isJustUpdated, matchPatch, parsePatches, patchBucket, pickPatch, type PatchContext, type PatchInfo } from '../../src/main/update/rules'
 
 const ctx: PatchContext = { base: '0.1.0', running: '0.1.0', platform: 'darwin', deviceId: 'device-a', failed: '' }
 
@@ -157,4 +157,20 @@ test('readAsarFile + unzipFile: real dist/update-<platform>-v<version>.zip when 
     // 文件名里的版本和增量包里 package.json 的版本一致（客户端下载后按 update.json 的 v 校验后者）
     expect(name).toBe(`update-${name.split('-')[1]}-v${pkg.version}.zip`)
   }
+})
+
+test('isJustUpdated: only the first run of a higher patch version', () => {
+  // 运行安装包：全量安装、重新安装都不提示
+  expect(isJustUpdated('0.1.0', '0.1.0', undefined)).toBe(false)
+  expect(isJustUpdated('0.2.0', '0.2.0', '0.1.3')).toBe(false)
+  // 运行增量包，从旧版本更新过来
+  expect(isJustUpdated('0.1.2', '0.1.0', '0.1.0')).toBe(true)
+  expect(isJustUpdated('0.1.2', '0.1.0', '0.1.1')).toBe(true)
+  // 旧版本不写记录：带这段代码的增量包第一次运行
+  expect(isJustUpdated('0.1.2', '0.1.0', undefined)).toBe(true)
+  expect(isJustUpdated('0.1.2', '0.1.0', 'junk')).toBe(true)
+  // 同一版本再次启动、回滚到较低版本
+  expect(isJustUpdated('0.1.2', '0.1.0', '0.1.2')).toBe(false)
+  expect(isJustUpdated('0.1.1', '0.1.0', '0.1.2')).toBe(false)
+  expect(isJustUpdated('junk', '0.1.0', '0.1.0')).toBe(false)
 })

@@ -131,7 +131,7 @@ flowchart LR
     subgraph Single["单窗口模式：全部挂在主窗口上"]
         direction TB
         S0["主页面（窗口自身的 webContents）"]
-        S1["播放视图：铺满，或右下角 368×207 悬浮窗"]
+        S1["播放视图：铺满，或右下角 368×207 悬浮窗（外加 1px 边框）"]
         S2["浏览器壳页视图 + 内容视图"]
         S3["加载图视图"]
         S0 --- S1 --- S2 --- S3
@@ -201,7 +201,7 @@ flowchart BT
 
 | 目录 | 内容 |
 | --- | --- |
-| `main/` | 主页面：注入流程（`index.ts`）、masthead 让位与五个按钮、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、Shorts 入口、启动页 / 错误页逻辑 |
+| `main/` | 主页面：注入流程（`index.ts`）、masthead 让位与五个按钮、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
 | `player/` | 播放页：隐藏 masthead、48px header、小窗 / 悬浮窗顶部条、站内跳转分流、标题同步、回到顶部 |
 | `browser/` | 内置浏览器壳页的 header |
 | `settings/` | Vue 3 设置 modal，挂在 closed Shadow DOM 里，分为通用、外观、网络、快捷键、关于五个分组 |
@@ -618,7 +618,7 @@ flowchart LR
 
 | 存储 | 位置 | 内容 |
 | --- | --- | --- |
-| electron-store | `userData/config.json` | `settings`：读出后由 `normalizeSettings` 逐字段校验，非法值回退默认，带版本迁移（v1 → v2）。`windowState`：`main` / `player` / `browser` / `mini` 的位置和尺寸，以及 `playerWasMini`。`theme`：最近一次页面主题 |
+| electron-store | `userData/config.json` | `settings`：读出后由 `normalizeSettings` 逐字段校验，非法值回退默认，带版本迁移（v1 → v2）。`windowState`：`main` / `player` / `browser` / `mini` 的位置和尺寸，以及 `playerWasMini`。`theme`：最近一次页面主题。`deviceId`：增量更新的设备 ID。`lastVersion`：上次运行的版本，判断是否刚完成增量更新 |
 | Chromium 分区 | `userData/Partitions/…` | 两个分区的 Cookie、缓存、站点数据 |
 | 日志 | `userData/logs/main.log` | electron-log，单文件上限 5MB |
 

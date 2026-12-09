@@ -435,3 +435,33 @@ html[dark] #ytdc-shorts-open {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
 }
 html[dark] #ytdc-shorts-open:hover { background: #3f3f3f; }
+
+/* ===== 左下角版本号 ===== */
+/*
+ * 盖在 YouTube 左侧导航上：z-index 高于常驻侧栏（2021）和迷你导航（2028），
+ * 低于展开的导航抽屉（2030，带遮罩）和 YouTube 的弹层，抽屉打开时被盖住。不接收鼠标事件。
+ * 背景和页面底色一致，导航栏滚动到底部时文字不会和下面的内容叠在一起。
+ */
+#ytdc-version {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  z-index: 2029;
+  padding: 0 10px;
+  /* 紧贴窗口左下角，只有朝向页面内容的右上角是圆角 */
+  border-radius: 0 4px 0 0;
+  background: var(--yt-spec-base-background, #fff);
+  color: var(--yt-spec-text-secondary, #606060);
+  font-family: 'Roboto', 'Arial', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+#ytdc-version:empty { display: none; }
+html[dark] #ytdc-version {
+  background: var(--yt-spec-base-background, #0f0f0f);
+  color: var(--yt-spec-text-secondary, #aaa);
+}

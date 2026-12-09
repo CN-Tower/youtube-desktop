@@ -65,6 +65,7 @@
   "patchReadyHint": "新版本已就绪，重启生效",
   "patchReadyVersion": "新版本 {version} 已就绪，重启生效",
   "patchRestart": "立即重启",
+  "patchApplied": "版本已更新到 v{version}",
   "restart": "重启",
   "licenses": "开源许可",
   "electronLicense": "Electron 许可",

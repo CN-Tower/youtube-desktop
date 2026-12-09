@@ -250,6 +250,13 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
     // 直连被墙时 TCP 连接会一直挂着（实测 90s 仍未失败），20s 没有响应就停止并显示提示页
     commitTimer = setTimeout(() => {
       commitTimer = null
+      // 导航被取消时页面留在原地，不会有 did-navigate / did-fail-load，计时器清不掉。例如"频道状态和功能"
+      // （/features）被服务器重定向到 studio.youtube.com，nav-guard 的 will-redirect 拦下交给内置浏览器。
+      // 到点时已经没有进行中的导航，不是网络问题，不显示提示页（2026-12-09 修复）
+      if (!wc.isWaitingForResponse()) {
+        log.info('[net] commit timeout skipped: navigation already canceled')
+        return
+      }
       wc.stop()
       showOffline(details.url, 'TIMEOUT', 'connection timed out')
     }, COMMIT_TIMEOUT)

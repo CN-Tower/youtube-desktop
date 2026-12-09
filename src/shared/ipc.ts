@@ -171,6 +171,8 @@ export interface InvokeChannels {
   'app:install-update': { args: void; result: void }
   /** 增量更新的当前状态：页面加载、设置弹窗挂载时读取，之后跟随 patch:status 推送 */
   'app:patch-status': { args: void; result: PatchStatus }
+  /** 增量更新后第一次启动时返回新版本号，只返回一次，其它情况为空字符串；主页面据此提示"版本已更新到 vx" */
+  'app:patch-applied': { args: void; result: string }
   'app:restart': { args: void; result: void }
   'app:info': { args: void; result: AppInfo }
   'app:open-external': { args: { url: string }; result: void }
@@ -271,6 +273,7 @@ export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
   'app:check-update': MAIN,
   'app:install-update': MAIN,
   'app:patch-status': MAIN,
+  'app:patch-applied': MAIN,
   'app:restart': MAIN,
   'app:info': MAIN,
   'app:open-external': MAIN,
