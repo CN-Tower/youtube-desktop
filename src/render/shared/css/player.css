@@ -240,31 +240,10 @@ html.ytdc-float .ytdc-fill-player video {
   visibility: visible !important;
 }
 
-/*
- * 悬浮窗固定黑底、深色边框，不跟随主题（docs 9.4）：纯白视频叠在浅色主页面上分不出边界。
- * 主进程把视图四边各放大 1 DIP（FLOAT.border），播放器向内缩进同样宽度，视频区域仍是 368×207。
- * 宽度、圆角按 DIP 换算，页面缩放后仍和视图对齐（docs 17.7）。
- * 边框画在 body 的伪元素上：恢复铺满的过渡里 body 透明（ytdc-float-exiting），边框跟着隐藏，不会闪在左上角。
- */
-html.ytdc-float { --ytdc-float-border: calc(1px / var(--ytdc-zoom, 1)); }
-/* 过渡期间背景必须透明，排除 ytdc-float-exiting */
+/* 悬浮窗固定黑底，不跟随主题（docs 9.4）；过渡期间背景必须透明，排除 ytdc-float-exiting */
 html.ytdc-float:not(.ytdc-float-exiting),
 html.ytdc-float:not(.ytdc-float-exiting) body {
   background: #000 !important;
-}
-html.ytdc-float .ytdc-fill-player {
-  inset: var(--ytdc-float-border) !important;
-  width: calc(100vw - 2 * var(--ytdc-float-border)) !important;
-  height: calc(100vh - 2 * var(--ytdc-float-border)) !important;
-}
-html.ytdc-float body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  border: var(--ytdc-float-border) solid #232527;
-  border-radius: calc(8px / var(--ytdc-zoom, 1)); /* 与视图圆角 setBorderRadius(8) 一致 */
-  pointer-events: none;
-  z-index: 2147483001; /* 盖过悬浮条的渐变 */
 }
 
 /* 悬浮窗恢复铺满的过渡（docs 9.7 第 4 条）：隐藏全部内容、背景透明。

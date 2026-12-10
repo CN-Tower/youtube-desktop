@@ -54,10 +54,9 @@ export interface HostCallbacks {
 }
 
 /**
- * width / height 是视频显示区域。border 是页面画的 1px 边框（纯白视频叠在浅色主页面上分不出边界），
- * 视图四边各放大 border，视频区域仍是 368×207。background：悬浮窗固定黑底，不跟随主题（docs 9.4）
+ * width / height 是悬浮窗尺寸。background：悬浮窗固定黑底，不跟随主题（docs 9.4）
  */
-const FLOAT = { width: 368, height: 207, border: 1, margin: 24, minTop: 64, background: '#000000' }
+const FLOAT = { width: 368, height: 207, margin: 24, minTop: 64, background: '#000000' }
 /** 主界面右下角悬浮按钮的宽度和间距：悬浮窗默认位置让出这一块，不盖住按钮（docs 9.4） */
 const FLOAT_BUTTON = { width: 44, gap: 12 }
 const BAR_HEIGHT = 48
@@ -982,8 +981,8 @@ export class SingleWindowHost extends PlayerHost {
     const main = getMainWindow()
     if (!main) return null
     const { width, height } = main.getContentBounds()
-    const w = FLOAT.width + 2 * FLOAT.border
-    const h = FLOAT.height + 2 * FLOAT.border
+    const w = FLOAT.width
+    const h = FLOAT.height
     const x = Math.max(0, Math.min(width - w, width - w - this.floatPos.right))
     const y = Math.max(FLOAT.minTop, Math.min(height - h, height - h - this.floatPos.bottom))
     return { x: Math.round(x), y: Math.round(y), width: w, height: h }
