@@ -261,7 +261,7 @@ html.ytdc-float body::after {
   content: '';
   position: fixed;
   inset: 0;
-  border: var(--ytdc-float-border) solid #2f3134;
+  border: var(--ytdc-float-border) solid #232527;
   border-radius: calc(8px / var(--ytdc-zoom, 1)); /* 与视图圆角 setBorderRadius(8) 一致 */
   pointer-events: none;
   z-index: 2147483001; /* 盖过悬浮条的渐变 */
