@@ -1941,7 +1941,7 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 
 ## 附录 A：YouTube 选择器
 
-均放在 `src/render/shared/selectors.ts`，2026-12-04 在 Chrome 158 上核对。
+均放在 `src/render/shared/selectors.ts`，2026-12-04 在 Chrome 158 上核对；首页网格和常驻菜单两项 2026-12-14 在 Electron 45 上核对。
 
 | 用途 | 选择器 | 备注 |
 | --- | --- | --- |
@@ -1958,6 +1958,8 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 | Shorts 布局 | `ytd-shorts` | 变量 `--ytd-shorts-masthead-height` 在此元素上，覆盖为 48px 生效 |
 | 抽屉内菜单列表 | `tp-yt-app-drawer#guide ytd-guide-renderer#guide-renderer` | 固定 240px，抽屉加宽后要跟着设为 100% |
 | 频道预告片 | `ytd-channel-video-player-renderer` | |
+| 首页网格 | `ytd-browse[page-subtype="home"] ytd-rich-grid-renderer` | 每行个数由控制器 `refreshGridLayout` 计算，`elements-per-row` 属性可读；只有主世界能读到控制器（方案 home-grid 2.1） |
+| 左侧菜单常驻展开 | `ytd-app[guide-persistent-and-visible]` | 窗口宽度 1313px 及以上出现，常驻 240px；宽度读网格计算样式里的 `--app-drawer-width`（方案 home-grid 1.2） |
 | 视频元素 | `#movie_player video` | |
 | 视频标题 | `<title>`，或 `ytd-watch-metadata h1` | 优先用 `<title>` |
 | 悬停预览 | `ytd-video-preview`、`#video-preview` | |

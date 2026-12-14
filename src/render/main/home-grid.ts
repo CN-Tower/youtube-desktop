@@ -1,0 +1,156 @@
+import { HOME_GRID_BREAKPOINTS, HOME_GRID_MIN_COLUMNS, homeGridColumns } from '../../shared/home-grid'
+import { jsb, logToMain } from '../shared/jsb'
+import { SEL } from '../shared/selectors'
+
+/** YouTube 按卡片宽度决定是否加大标题字号，阈值约 400px（home-grid 5.3） */
+const TYPOGRAPHY_BUMP_MIN_WIDTH = 400
+/** 读不到 --app-drawer-width 时的常驻菜单宽度（home-grid 5.2） */
+const GUIDE_FALLBACK_WIDTH = 240
+/** 核对前等 YouTube 的 ResizeObserver 排完，拖动窗口时合并成一次（home-grid 5.4） */
+const CHECK_DELAY = 1000
+/** 冷启动时网格还没挂上，隔 1s 再看，最多看这么多次（home-grid 5.4） */
+const CHECK_RETRIES = 10
+
+/**
+ * 首页列数（home-grid 5.2）：改写 rich grid 控制器的 refreshGridLayout，YouTube 算完后按断点重新指定列数。
+ *
+ * 只能改主世界：列数是 YouTube 在 JS 里算的，只覆盖 CSS 变量会让行边界（Shorts 栏插在哪）和第一列标记
+ * 仍按旧列数排（home-grid 2.3）。和 installNavHook 一样在 preload 顶层调用，抢在 YouTube 脚本之前。
+ * hook 不和隔离世界通信，失败时保持 YouTube 默认列数，由 initHomeGridCheck 核对告警。
+ */
+export function installHomeGridHook() {
+  jsb.executeInMainWorld({
+    // func 会被序列化后在主世界执行，不能引用外部变量，参数通过 args 传入
+    func: (breakpoints: ReadonlyArray<readonly [number, number]>, minColumns: number, bumpMin: number) => {
+      const columns = (width: number) => {
+        for (const [min, n] of breakpoints) if (width >= min) return n
+        return minColumns
+      }
+      // 判断宽度：视口宽度，常驻菜单展开时减去菜单宽度；迷你导航、悬浮抽屉不减（home-grid 1.2）
+      const effectiveWidth = (host: HTMLElement) => {
+        let width = innerWidth
+        // ytd-app 上的属性与 selectors.ts 的 guidePersistent 对应（主世界拿不到 SEL）
+        if (document.querySelector('ytd-app')?.hasAttribute('guide-persistent-and-visible')) {
+          const guide = parseFloat(getComputedStyle(host).getPropertyValue('--app-drawer-width'))
+          width -= guide > 0 ? guide : 240
+        }
+        return width
+      }
+      // 与 selectors.ts 的 homeGrid 对应：只处理首页的顶层网格
+      const isHomeGrid = (host: HTMLElement) =>
+        host.closest('ytd-browse')?.getAttribute('page-subtype') === 'home' &&
+        !host.parentElement?.closest('ytd-rich-grid-renderer')
+
+      const patched = new WeakSet<object>()
+      const patch = (el: any): boolean => {
+        const ctrl = el.polymerController ?? el
+        const proto = Object.getPrototypeOf(ctrl)
+        if (patched.has(proto)) return true
+        // 方法不全说明 YouTube 改版了：不改写，保持 YouTube 默认列数，由隔离世界的核对告警（home-grid 5.4）
+        if (typeof proto.refreshGridLayout !== 'function' || typeof proto.reflowContent !== 'function') return false
+        patched.add(proto)
+        const original = proto.refreshGridLayout
+        proto.refreshGridLayout = function (this: any, ...args: unknown[]) {
+          const changed = original.apply(this, args)
+          try {
+            const host: HTMLElement = this.hostElement ?? this
+            if (!this.data?.contents || !this.containerWidth) return changed
+            if (this.isShortsGrid || this.isCompactGrid || this.isShortsPanel || !isHomeGrid(host)) return changed
+            const n = columns(effectiveWidth(host))
+            if (this.elementsPerRow === n) return changed
+            const gutter = parseFloat(getComputedStyle(host).getPropertyValue('--ytd-rich-grid-item-margin')) || 16
+            this.elementsPerRow = n
+            // 卡片宽度和字号按新列数重算，公式与 YouTube 一致：(容器宽度 − 列间距 × (n − 1)) / n
+            this.itemWidth = (this.containerWidth - gutter * (n - 1)) / n
+            this.typographyBump = this.itemWidth >= bumpMin
+            // 首屏第一次排版时 isReflowing 要到下一帧才复位，这次重排会被跳过，下一帧补一次
+            const skipped = this.isReflowing
+            this.reflowContent()
+            if (skipped) requestAnimationFrame(() => this.elementsPerRow === n && this.reflowContent())
+            host.style.setProperty('--ytd-rich-grid-items-per-row', String(n))
+            this.updateElementsPerRow?.()
+            // 返回 true 时 resizeObserved() 会派发卡片序号更新，和 YouTube 自己改列数时的流程一致
+            return true
+          } catch {
+            return changed
+          }
+        }
+        // 已经排过版的实例重排一次
+        for (const g of document.querySelectorAll('ytd-rich-grid-renderer')) (g as any).polymerController?.refreshGridLayout?.(true)
+        return true
+      }
+      const scan = () => {
+        for (const g of document.querySelectorAll('ytd-rich-grid-renderer')) patch(g)
+      }
+      // 新增节点可能是网格本身，也可能是包着它的容器（addedNodes 只给最外层节点）
+      const gridIn = (node: Node): Element | null => {
+        if (!(node instanceof Element)) return null
+        if (node.localName === 'ytd-rich-grid-renderer') return node
+        return node.querySelector('ytd-rich-grid-renderer')
+      }
+
+      // 等第一个网格出现，改写后断开，不长期监听整页的 DOM 变化
+      const observer = new MutationObserver((records) => {
+        for (const r of records)
+          for (const node of r.addedNodes) {
+            const grid = gridIn(node)
+            if (grid && patch(grid)) {
+              observer.disconnect()
+              return
+            }
+          }
+      })
+      observer.observe(document, { childList: true, subtree: true })
+      // 其他页面的网格如果是另一个类，首页网格的类就没有改写到：每次站内跳转完成后补扫一次
+      document.addEventListener('yt-navigate-finish', scan)
+    },
+    args: [HOME_GRID_BREAKPOINTS, HOME_GRID_MIN_COLUMNS, TYPOGRAPHY_BUMP_MIN_WIDTH],
+  })
+}
+
+/**
+ * 隔离世界核对（home-grid 5.4）：hook 失效时首页会退回 YouTube 默认列数，用户看不出是功能坏了还是没生效。
+ * 读网格反射到 DOM 的 elements-per-row 属性和规则算出的列数比较，不一致时写一次 [grid] 告警。
+ * 同一次页面生命周期只写一次，拖动窗口不会重复刷日志。
+ */
+export function initHomeGridCheck() {
+  let warned = false
+  let timer = 0
+  let retries = 0
+
+  const check = () => {
+    if (warned) return
+    // 只在首页、网格可见时检查：
+    // - 冷启动时网格还没挂上，隔 1s 再看
+    // - 站内跳到其他页面后，首页会缓存成 hidden（getClientRects 为空），不能拿旧列数误报
+    const grid = document.querySelector<HTMLElement>(SEL.homeGrid)
+    if (!grid || !grid.getClientRects().length || !grid.querySelector('ytd-rich-item-renderer')) {
+      if (retries++ < CHECK_RETRIES) timer = window.setTimeout(check, CHECK_DELAY)
+      return
+    }
+    const actual = Number(grid.getAttribute('elements-per-row'))
+    if (!Number.isFinite(actual) || actual <= 0) return
+    const guide = document.querySelector(SEL.guidePersistent)
+      ? parseFloat(getComputedStyle(grid).getPropertyValue('--app-drawer-width')) || GUIDE_FALLBACK_WIDTH
+      : 0
+    const expected = homeGridColumns(innerWidth, guide)
+    if (actual === expected) return
+    warned = true
+    const width = Math.round(innerWidth - guide)
+    logToMain(
+      'warn',
+      `[grid] 首页列数未生效，hook 可能因 YouTube 改版失效（期望 ${expected} 列，实际 ${actual} 列，判断宽度 ${width}）`,
+    )
+  }
+
+  const schedule = () => {
+    retries = 0
+    clearTimeout(timer)
+    timer = window.setTimeout(check, CHECK_DELAY)
+  }
+
+  document.addEventListener('yt-navigate-finish', schedule)
+  window.addEventListener('resize', schedule)
+  // 冷启动的 yt-navigate-finish 不一定晚于 DOMContentLoaded，先排一次
+  schedule()
+}

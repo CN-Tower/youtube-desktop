@@ -48,10 +48,19 @@ webFrame.executeJavaScript(`(() => {
 
 验证完把逻辑搬进 `src/render/`，用 `jsb.executeInMainWorld` 注入，不要保留会话 preload。
 
+## 验证正式实现
+
+正式代码实现之后，不用 `--hook`：先 `pnpm build:vite`，直接 `probe.mjs` 量构建产物。首页列数的 hook 生效时，网格的 `elements-per-row` 和行内 `--ytd-rich-grid-items-per-row` 都等于规则值，`layout` 里每行个数一致、Shorts 栏在行边界，`firstColumnOk` 和 `alignedX` 正常。
+
+想确认 hook 失效时有没有告警，可以临时把 `src/render/main/home-grid.ts` 里判断的方法名改成一个不存在的名字，重新构建后量一次，再 `grep '\[grid\]' <数据目录>/logs/main.log`，最后改回并重新构建。
+
 ## 已知的坑
 
 - **新数据目录的首页是空的**：未登录且没有观看记录时，YouTube 首页不给推荐，网格里没有卡片。测首页要加 `--warm`，或用 `--data` 复用预热过的目录。
 - **测量函数跑在主世界**：Playwright 的 `page.evaluate` 在主世界执行，能读到 `el.polymerController` 等 YouTube 组件字段。正式代码的隔离世界读不到这些字段，只能读 DOM 属性（如网格的 `elements-per-row`）。
+- **`ELECTRON_RUN_AS_NODE=1`**：某些 Agent / CI 环境会设置这个变量，Electron 会当 Node 跑，Playwright 报 `Process failed to launch!`，直接启动则报 `does not provide an export named 'app'`。启动前 `unset ELECTRON_RUN_AS_NODE`（或 `env -u ELECTRON_RUN_AS_NODE node …`）。
+- **启动后先等窗口状态恢复再 `setSize`**：`--data` 目录里存着上次的窗口尺寸，应用启动后会异步恢复，恢复时可能被屏幕宽度收窄。紧接着 `setSize` 的话第一次测量的宽度可能不是你设的值；启动后等 2s 左右再设宽度，或每次改完宽度重新读 `viewport` 确认。
+- **缩放档位**：设置里的 `ZOOM_STEPS` 没有 150%，写 150 会被当成无效值回退 100%。要测更大缩放用 125 / 175 / 200。
 - **`loadURL` 可能以 `ERR_ABORTED (-3)` 拒绝**：YouTube 自己发起跳转时出现，脚本已忽略。
 - **改尺寸后要等**：网格的 ResizeObserver 有节流，每次 `setSize` 后至少等 1.5s 再测。
 - **宽度单位**：`setSize` 用 DIP，测量结果的 `viewport` 是 CSS 像素，缩放 100% 时两者相等。`setSize` 可以超出屏幕宽度。

@@ -201,7 +201,7 @@ flowchart BT
 
 | 目录 | 内容 |
 | --- | --- |
-| `main/` | 主页面：注入流程（`index.ts`）、masthead 让位与五个按钮、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
+| `main/` | 主页面：注入流程（`index.ts`）、masthead 让位与五个按钮、首页网格列数（主世界 hook 与隔离世界核对）、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
 | `player/` | 播放页：隐藏 masthead、48px header、小窗 / 悬浮窗顶部条、站内跳转分流、标题同步、回到顶部 |
 | `browser/` | 内置浏览器壳页的 header |
 | `settings/` | Vue 3 设置 modal，挂在 closed Shadow DOM 里，分为通用、外观、网络、快捷键、关于五个分组 |
@@ -643,7 +643,7 @@ flowchart LR
 flowchart LR
     subgraph Untrusted["不可信：远程页面主世界"]
         YTJS["YouTube 和第三方脚本"]
-        Hook["主世界 hook<br/>只调用 postMessage"]
+        Hook["主世界 hook<br/>导航 hook：只调用 postMessage<br/>首页网格 hook：改写 YouTube 组件方法"]
     end
     subgraph Isolated["隔离世界：preload，sandbox"]
         Render["src/render 页面代码"]
@@ -664,7 +664,7 @@ flowchart LR
 
 | 威胁 | 措施 |
 | --- | --- |
-| 页面脚本调用 Node 或 Electron API | `contextIsolation`、`sandbox`、`nodeIntegration: false`。不向主世界暴露任何对象，主世界 hook 用 `executeInMainWorld` 注入，只能 `postMessage` |
+| 页面脚本调用 Node 或 Electron API | `contextIsolation`、`sandbox`、`nodeIntegration: false`。不向主世界暴露任何对象，主世界 hook 用 `executeInMainWorld` 注入。导航 hook 只能 `postMessage`；首页网格 hook 会改写 YouTube 自己的网格控制器方法，但不接收任何客户端对象，参数只有断点表等数字，失败时退回 YouTube 默认排版（方案 home-grid 5.2） |
 | 页面伪造 hook 消息 | 隔离世界校验 `source`、`origin` 和每次加载随机生成的 token。即使伪造成功，主进程也只接受 `classify` 为 `video` 的地址，最坏结果是打开一个 YouTube 视频 |
 | 非预期页面调用 IPC | 角色登记 + 通道白名单 + 顶层 frame + 页面 URL 校验（5.3）。浏览器内容视图、登录窗口不登记角色，不能调用 IPC |
 | 主窗口被导航到任意站点 | `nav-guard` 分流加 `did-navigate` 兜底。主页面和播放页只停留在 youtube.com，站外地址进内置浏览器 |
@@ -774,6 +774,7 @@ flowchart LR
 | 日志前缀 | 含义与用途 |
 | --- | --- |
 | `[nav] fallback … hit` | 兜底拦截命中，说明前面的拦截层漏掉了入口，通常是 YouTube 改版 |
+| `[grid] 首页列数未生效…` | 隔离世界核对发现首页列数不是规则值，说明网格 hook 没装上或被 YouTube 改版绕过（方案 home-grid 5.4） |
 | `[ipc] rejected …` | 调用方校验失败，附带原因（未登记、角色不符、非顶层 frame、URL 不符） |
 | `[mode] switched` / `switch failed` | 窗口模式切换结果和恢复进度 |
 | `[player]` / `[browser]` | 承载的打开、关闭、小窗切换 |
@@ -870,7 +871,7 @@ flowchart LR
 | Windows、Linux 未实测 | 三键、托盘、系统缩放、`WebContentsView` 在 Windows 上的表现（方案 9.7）均未验证 | 需要 Windows / Linux 机器按方案 14.3 复测 |
 | Linux 没有导航快捷键 | `Alt+←/→`、`Ctrl+R` 只在 `IS_WIN` 下注册，Linux 也没有菜单栏 | 把快捷键条件改为非 macOS |
 | 自动化测试只有两个单元测试文件 | 改版和回归主要靠手测 | 落地方案 14.1 的固定页面用例和线上冒烟用例 |
-| 依赖 YouTube 非公开实现 | `yt-navigate` 结构、选择器、CSS 变量、`PREF` 字段随时可能变化 | 兜底日志加线上冒烟用例，尽早发现 |
+| 依赖 YouTube 非公开实现 | `yt-navigate` 结构、选择器、CSS 变量、`PREF` 字段、首页网格控制器字段（`refreshGridLayout`、`reflowContent`、`elementsPerRow` 等）随时可能变化 | 兜底日志加线上冒烟用例，尽早发现；首页网格 hook 失效时退回 YouTube 默认列数并写 `[grid]` 告警 |
 | 主进程有少量 `executeJavaScript` 进入播放页 | 读取播放进度（`readResume`）、悬浮窗过渡、等待首帧，是"主进程不读 DOM"原则的例外 | 范围小且有超时；如果继续增加，改为页面通过 IPC 上报 |
 | 全量更新未打通 | `publish: null`，electron-updater 不检查更新；只有增量更新可用，改 Electron 版本、`app/index.js` 时没有途径推给已安装的用户 | 确定更新源后配置 `publish` |
 | `index.ts` 职责集中 | 组合根和全部 IPC handler 在同一个文件（约 450 行） | 通道继续增加时，按领域拆出 `registerXxxIpc()` |

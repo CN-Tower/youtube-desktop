@@ -11,6 +11,7 @@ import zoomTipCss from '../shared/css/zoom-tip.css?inline'
 import { initZoom } from '../shared/zoom'
 import { initZoomTip } from '../shared/zoom-tip'
 import { initFixedButtons } from './fixed-buttons'
+import { initHomeGridCheck, installHomeGridHook } from './home-grid'
 import { initNav } from './masthead'
 import { initMediaBlock } from './media-block'
 import { createSettingsModal } from '../settings/mount'
@@ -32,7 +33,10 @@ export function startMainPage() {
 
   // 1. 主世界 hook：要在 YouTube 脚本执行前完成，放在顶层
   const token = onYouTube ? randomToken() : ''
-  if (onYouTube) installNavHook(token, 'main')
+  if (onYouTube) {
+    installNavHook(token, 'main')
+    installHomeGridHook()
+  }
 
   // 2. 样式：顶层 insertCSS 即可生效，首帧就是让位后的布局
   jsb.insertCSS(mainCss)
@@ -139,6 +143,8 @@ export function startMainPage() {
       }
       initVideoIntercept(token)
       initMediaBlock()
+      // 首页列数没有按规则生效时告警（home-grid 5.4）
+      initHomeGridCheck()
       // 增量更新后第一次启动：提示"版本已更新到 vx"（docs/updater-patch.md）
       initPatchAppliedTip(showTip)
     })
