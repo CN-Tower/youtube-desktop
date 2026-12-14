@@ -13,7 +13,7 @@ export function initPlayerToTop() {
   const btn = h(
     'button',
     { class: 'ytdc-fixed-btn ytdc-fixed-to-top', type: 'button', title: t('backToTop'), 'aria-label': t('backToTop'), hidden: true },
-    icon(ICONS.arrowUp, 20),
+    icon(ICONS.arrowUp, 28),
   )
   const box = h('div', { id: 'ytdc-fixed-buttons' }, btn)
 

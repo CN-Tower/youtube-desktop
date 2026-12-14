@@ -388,11 +388,15 @@ html.ytdc-main-covered #ytdc-fixed-buttons,
 html.ytdc-modal-open #ytdc-fixed-buttons {
   display: none !important;
 }
-/* 播放页按钮固定在回到顶部按钮上方（44px + 10px 间距），回到顶部隐藏时也不下移 */
-.ytdc-fixed-player { bottom: 54px; }
-/* 浏览器按钮在播放页按钮上方；播放页没有打开时占用播放页按钮的位置 */
-.ytdc-fixed-browser { bottom: 54px; }
-#ytdc-fixed-buttons:has(.ytdc-fixed-player:not([hidden])) .ytdc-fixed-browser { bottom: 108px; }
+/* 刷新按钮固定在回到顶部按钮上方（44px + 10px 间距），回到顶部隐藏时也不下移 */
+.ytdc-fixed-reload { bottom: 54px; }
+/* 播放页按钮在刷新按钮上方 */
+.ytdc-fixed-player { bottom: 108px; }
+/* 浏览器按钮在播放页按钮上方；播放页没有打开时占用播放页按钮的位置（刷新按钮上方） */
+.ytdc-fixed-browser { bottom: 108px; }
+#ytdc-fixed-buttons:has(.ytdc-fixed-player:not([hidden])) .ytdc-fixed-browser { bottom: 162px; }
+/* 页面加载中，刷新图标和 header 的刷新按钮一样旋转 */
+.ytdc-fixed-btn.ytdc-loading svg { animation: ytdc-spin 0.9s linear infinite; }
 
 /* 播放中的动态图标：音量条 */
 .ytdc-playing {
