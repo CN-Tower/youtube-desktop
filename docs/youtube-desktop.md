@@ -499,6 +499,7 @@ html.ytdc-win ytd-masthead #container {
 - 三键所在区域必须从 masthead 的 `-webkit-app-region: drag` 拖拽区域里减掉，否则会被当成标题栏（没有 hover、按下变拖动窗口）。Chromium 不会减掉画在 masthead 图层之外的 fixed 元素的 no-drag，所以 `controls.css` 在 `ytd-masthead #container` 和本地页面的 `#ytdc-header` 上用 `::after` 挖了一块同尺寸的 no-drag 洞（`pointer-events: none`），三键挂载位置改为 `document.body`。
 - 最大化状态由主进程在 `maximize` / `unmaximize` 时通过 `window:state` 推送，用于切换最大化 / 还原图标。
 - 点击关闭按钮调用 `window:close`，按设置"关闭主窗口时"处理（11.1）。
+- 页面滚动条（2026-12-14）：Windows / Linux 的页面滚动条轨道从 header 下沿开始（主界面 64px、播放页 48px），thumb 不会进入 header；macOS 的覆盖式滚动条保持系统行为。原因、YouTube 的 `body` 伪元素行为和实测见 [specs/scrollbar-below-header.md](../specs/scrollbar-below-header.md)。
 
 ### 7.5 header 按钮
 

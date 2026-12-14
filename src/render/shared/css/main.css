@@ -9,6 +9,25 @@ html {
   --ytdc-masthead-pad: 8px;
   --ytd-toolbar-height: calc(56px + var(--ytdc-masthead-pad)) !important;
 }
+/*
+ * 滚动条轨道从 masthead 下沿开始（scrollbar 4.4）。::-webkit-scrollbar-* 里不能用 var()，
+ * 顶部偏移按 masthead 高度写死 64px（56 + 8）；改 --ytdc-masthead-pad 时这里一起改。
+ * 轨道上方铺 masthead 底色，避免 header 和滚动条之间出现一条缝。
+ * YouTube 页面用 body 的伪元素，本地页面用 html 的，两套都写。
+ */
+html.ytdc-win::-webkit-scrollbar,
+html.ytdc-win body::-webkit-scrollbar {
+  background: linear-gradient(to bottom, #fff 0 64px, transparent 64px) !important;
+}
+html.ytdc-win[dark]::-webkit-scrollbar,
+html.ytdc-win[dark] body::-webkit-scrollbar {
+  background: linear-gradient(to bottom, #0f0f0f 0 64px, transparent 64px) !important;
+}
+html.ytdc-win::-webkit-scrollbar-track,
+html.ytdc-win body::-webkit-scrollbar-track {
+  margin-top: 64px !important;
+  background: transparent !important;
+}
 ytd-masthead {
   padding-top: var(--ytdc-masthead-pad) !important;
   -webkit-app-region: drag; /* 下移后的顶部空隙也可以拖动窗口 */

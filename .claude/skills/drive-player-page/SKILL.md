@@ -1,6 +1,6 @@
 ---
 name: drive-player-page
-description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换）。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
+description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换），以及主界面 / 播放页页面滚动条下移到 header 以下的验证场景。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
 ---
 
 # 驱动播放页验证
@@ -58,6 +58,36 @@ done
 ```
 
 全部通过时只剩 `全部通过` 和 `main.log` 告警。告警里出现 `[theater]` 说明 X 键转发的 T 键没生效。
+
+## 页面滚动条场景
+
+`scenario-scrollbar.mjs` 对应 `specs/scrollbar-below-header.md` 第 6.2 节。方案只处理 Windows / Linux 的经典滚动条，所以在 macOS 上要加 `YTDC_UI_PLATFORM=win32` 让页面带上 `ytdc-win` 类，`scrollbar.css` 才会生效：
+
+```bash
+YTDC_UI_PLATFORM=win32 YTDC_PROXY=<代理地址> \
+  node .claude/skills/drive-player-page/run.mjs \
+  --mode single --scenario .claude/skills/drive-player-page/scenario-scrollbar.mjs \
+  --shots /tmp/scrollbar-shots
+```
+
+场景检查主界面 64px / 播放页 48px header、`clientWidth` 比 `innerWidth` 少 16px、两页可滚动，并截 `main-top` / `main-scroll` / `player-top` / `player-scroll` / `player-theater`。thumb 的可见上沿用同目录的 Python 脚本量（PIL 环境）：
+
+```bash
+python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py /tmp/scrollbar-shots/main-top.png --scale 2 --expect-top 68
+python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py /tmp/scrollbar-shots/player-top.png --scale 2 --expect-top 52
+```
+
+`--scale` 是截图相对 CSS px 的倍率：Retina 默认 2，Windows 100% 用 1。改 `main.css` / `player.css` 的轨道偏移、header 高度、主题底色之后重新跑一遍；只改了滚动条颜色时看截图即可。
+
+### 滚动条的坑
+
+- **YouTube 页面实际使用 `body::-webkit-scrollbar-*`**，不是 `html`。`html` 上的 track margin 规则能查到但画面不生效；`body` 和 `html` 两套都要写（本地启动页 / 错误页走 `html`）。
+- **`::-webkit-scrollbar-*` 不解析 `var()`**：偏移写成 CSS 变量时计算值能拿到，但 thumb 不动。用字面量，改 header 高度时同步改 CSS。
+- **必须先覆盖 `html { scrollbar-color }`**：YouTube 设了 `scrollbar-color`，不覆盖的话 Chromium 用系统滚动条，`::-webkit-scrollbar-track` 的 margin 不生效。
+- **thumb 顶部会比轨道顶部多 4px**：YouTube 的 thumb 自带 4px 透明边框，主界面 thumb 可见上沿是 68、播放页是 52，不是 64 / 48。
+- **macOS 默认是覆盖式滚动条**：不加 `YTDC_UI_PLATFORM=win32` 时场景直接 `SKIP`；本方案不改 macOS 覆盖式滚动条（`specs/scrollbar-below-header.md` 3.3）。
+- **缩放会改变截图倍率**：`--zoom 125` 时截图和 CSS px 不再简单 2 倍；先用几何检查，像素核对另算 `--scale`。
+
 
 ## 已知的坑
 

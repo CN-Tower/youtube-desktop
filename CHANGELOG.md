@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 未发布
+
+### Bug 修复
+
+- Windows / Linux 主界面和播放页的页面滚动条不再盖住 header，轨道从 header 下沿开始（主界面 64px、播放页 48px），thumb 不会再滚进 header 区域；macOS 的覆盖式滚动条保持系统行为
+
 ## v0.1.2
 
 ### 新增功能

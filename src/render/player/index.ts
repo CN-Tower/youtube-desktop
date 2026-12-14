@@ -8,6 +8,7 @@ import { watchTheme } from '../shared/theme'
 import controlsCss from '../shared/css/controls.css?inline'
 import fixedButtonsCss from '../shared/css/fixed-buttons.css?inline'
 import playerCss from '../shared/css/player.css?inline'
+import scrollbarCss from '../shared/css/scrollbar.css?inline'
 import zoomTipCss from '../shared/css/zoom-tip.css?inline'
 import { initZoom } from '../shared/zoom'
 import { initZoomTip } from '../shared/zoom-tip'
@@ -30,6 +31,7 @@ export function startPlayerPage() {
   installNavHook(token, 'player')
 
   // 顶层 insertCSS：masthead 第一次出现时就已经是 display: none，不会闪（docs 3 第 4 条）
+  jsb.insertCSS(scrollbarCss)
   jsb.insertCSS(playerCss)
   jsb.insertCSS(fixedButtonsCss)
   jsb.insertCSS(zoomTipCss)

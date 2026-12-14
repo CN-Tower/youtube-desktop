@@ -1,0 +1,32 @@
+/* ===== 页面滚动条：轨道从 header 下沿开始（scrollbar 4.3）===== */
+/*
+ * Chromium 把根滚动条画在整个视口高度上，固定 header 盖不住它：主界面和播放页的滚动条
+ * 都会从 y=0 开始，压住 header 右侧。根滚动条不在 DOM 里，z-index 管不到，只能改滚动条本身。
+ *
+ * ::-webkit-scrollbar-track 的 margin-top 在 Chromium 里有效（Electron 45.6.1 实测，scrollbar 2.3）：
+ * 轨道和 thumb 的可移动范围整体下移，上方那段用 header 底色填掉，视觉上滚动条就从 header 下沿开始，
+ * thumb 也不会再爬进 header。thumb 的尺寸、颜色、hover 和拖动仍然由 Chromium / YouTube 维护，
+ * 不需要接管滚动。
+ *
+ * 只对经典滚动条生效（Windows / Linux）：macOS 默认的覆盖式滚动条不占布局宽度，只在滚动时
+ * 浮在所有内容（包括 header）上方，属于系统行为。把它强制改成经典滚动条会让所有页面窄 16px、
+ * 固定右侧的按钮整体左移，还会在不需要滚动的页面留一条空轨道，不在本方案范围内。
+ */
+html.ytdc-win {
+  /*
+   * YouTube 在 html 上设置了 scrollbar-color，Chromium 会改用系统滚动条（macOS 上是覆盖式），
+   * ::-webkit-scrollbar 的轨道样式随之失效。改回 auto，滚动条交给页面自己的规则画（scrollbar 3.2）。
+   * 放在 html 上会继承给 body：YouTube 页面真正的页面滚动条挂在 body 的伪元素上（scrollbar 2.3）。
+   */
+  scrollbar-color: auto !important;
+  scrollbar-width: auto !important;
+}
+
+/*
+ * 注意：页面滚动条用哪一套 ::-webkit-scrollbar-* 取决于滚动元素的 overflow 设置。
+ * YouTube 给 body 设了 overflow-y: scroll，页面滚动条的样式实际来自 body 的伪元素；
+ * 本地页面（启动页 / 网络错误页）没有这条设置时来自 html。两套都写，避免只在其中一种页面上生效。
+ *
+ * 伪元素不解析 var()（实测 var() 的 margin-top 不生效），顶部偏移和底色都是字面量，
+ * 主界面 / 播放页各自的数值见 main.css、player.css。
+ */

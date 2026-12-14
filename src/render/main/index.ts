@@ -7,6 +7,7 @@ import { buildWindowControls } from '../shared/window-controls'
 import controlsCss from '../shared/css/controls.css?inline'
 import fixedButtonsCss from '../shared/css/fixed-buttons.css?inline'
 import mainCss from '../shared/css/main.css?inline'
+import scrollbarCss from '../shared/css/scrollbar.css?inline'
 import zoomTipCss from '../shared/css/zoom-tip.css?inline'
 import { initZoom } from '../shared/zoom'
 import { initZoomTip } from '../shared/zoom-tip'
@@ -39,6 +40,7 @@ export function startMainPage() {
   }
 
   // 2. 样式：顶层 insertCSS 即可生效，首帧就是让位后的布局
+  jsb.insertCSS(scrollbarCss)
   jsb.insertCSS(mainCss)
   jsb.insertCSS(fixedButtonsCss)
   jsb.insertCSS(zoomTipCss)
