@@ -101,7 +101,8 @@ tests/unit/   src/shared 的单元测试
 
 实现需求、排查问题时用到的、验证有效的方法、工具和经验，要封装成 skill 放进仓库，方便其他研发和 Agent 复用。
 
-- 位置：`.claude/skills/<skill-name>/SKILL.md`，Claude Code 会自动发现，其他 Agent 按这个路径读取。skill 名用英文短横线命名，如 `locate-youtube-breakage`。
+- 位置：`.claude/skills/<skill-name>/SKILL.md`，Claude Code 会自动发现。skill 名用英文短横线命名，如 `locate-youtube-breakage`。
+- `.agents/skills` 是指向 `../.claude/skills` 的目录软链，供其他 Agent 读取，新建、删除 skill 不用单独处理。skill 只在 `.claude/skills/` 下增删改，不要把 `.agents/skills` 换成真实目录。
 - 适合封装的内容：会反复用到的排查步骤（如从 main.log 定位 YouTube 改版的失效点）、驱动真实应用验证的脚本（如 `.tmp-theater-inspect.mjs` 这类 Playwright 启动方式）、绕开 Electron / Chromium / YouTube 行为的经验和判断依据。一次性操作，以及代码、文档里已经写清楚的内容，不需要封装。
 - `SKILL.md` 开头的 frontmatter 写 `name` 和 `description`。`description` 说清楚它做什么、在什么场景下用，Agent 靠它判断要不要加载。正文写前提、步骤、怎么确认结果、已知的坑。配套脚本放在同一目录，用相对路径引用，不要依赖 `/tmp` 里的临时文件。
 - 新建前先看 `.claude/skills/` 下有没有覆盖同一场景的 skill，有就更新，不要重复建。发现已有 skill 的步骤失效（如 YouTube 改版、依赖升级），要修正或删除。
