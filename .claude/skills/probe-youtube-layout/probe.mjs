@@ -19,6 +19,8 @@ const { values: opt } = parseArgs({
     shots: { type: 'string' },
     data: { type: 'string' },
     keep: { type: 'boolean', default: false },
+    theme: { type: 'string', default: 'light' },
+    block: { type: 'string' },
   },
 })
 
@@ -33,7 +35,7 @@ const dir = opt.data ? path.resolve(opt.data) : fs.mkdtempSync(path.join(os.tmpd
 fs.mkdirSync(dir, { recursive: true })
 const configFile = path.join(dir, 'config.json')
 if (!fs.existsSync(configFile)) {
-  const settings = { version: 2, windowMode: 'single', mainTheme: 'light', language: 'zh' }
+  const settings = { version: 2, windowMode: 'single', mainTheme: opt.theme, language: 'zh' }
   if (opt.zoom) settings.zoom = Number(opt.zoom)
   fs.writeFileSync(configFile, JSON.stringify({ settings, windowState: {} }))
 }
@@ -81,6 +83,17 @@ try {
     await app.evaluate(({ session }, p) => {
       session.fromPartition('persist:youtube').registerPreloadScript({ type: 'frame', id: 'ytdc-probe-hook', filePath: p })
     }, filePath)
+  }
+
+  if (opt.block) {
+    // 挡住匹配的请求（如 YouTube 主脚本），页面停在加载中的状态（骨架 masthead 等），方便测量
+    const urls = opt.block.split(',')
+    await win.evaluate(async (bw, list) => {
+      const d = bw.webContents.debugger
+      if (!d.isAttached()) d.attach('1.3')
+      await d.sendCommand('Network.enable')
+      await d.sendCommand('Network.setBlockedURLs', { urls: list })
+    }, urls)
   }
 
   await setWidth(Number(opt.widths.split(',')[0]))

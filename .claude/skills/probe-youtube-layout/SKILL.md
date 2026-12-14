@@ -1,6 +1,6 @@
 ---
 name: probe-youtube-layout
-description: 后台启动 Tube Desktop，在多个窗口宽度下测量 YouTube 页面的布局（如首页网格每行几张卡片、左侧菜单状态、网格控制器字段），并可在写正式代码前把一段主世界 hook 抢在 YouTube 脚本之前注入，验证改写 YouTube 组件的思路是否可行。用于调研或验证首页网格、侧栏、masthead 等随宽度变化的布局，以及排查 YouTube 改版后的布局问题。
+description: 后台启动 Tube Desktop，在多个窗口宽度下测量 YouTube 页面的布局（如首页网格每行几张卡片、左侧菜单状态、网格控制器字段），并可在写正式代码前把一段主世界 hook 抢在 YouTube 脚本之前注入，验证改写 YouTube 组件的思路是否可行；也能挡住 YouTube 主脚本，让页面停在加载中的骨架 masthead 阶段再测量。用于调研或验证首页网格、侧栏、masthead 等随宽度变化的布局，排查启动 / 刷新时骨架 header 的让位问题（交通灯、Windows 三键），以及排查 YouTube 改版后的布局问题。
 ---
 
 # 测量 YouTube 页面布局
@@ -31,6 +31,8 @@ YTDC_PROXY=<代理地址> node .claude/skills/probe-youtube-layout/probe.mjs \
 | `--zoom <percent>` | 写入配置的缩放比例，必须是设置里的档位（如 125） |
 | `--shots <dir>` | 每个宽度截一张图 |
 | `--data <dir>` | 指定数据目录并保留，下次可以跳过 `--warm`；不指定时用临时目录，结束后删除 |
+| `--theme <light\|dark>` | 新数据目录写入的主界面主题，默认 `light` |
+| `--block <patterns>` | 逗号分隔的 URL 通配符，加载页面前用 CDP `Network.setBlockedURLs` 挡住，页面停在加载中的状态 |
 
 每个宽度输出一行 JSON。默认的测量函数给出：`guide`（`persistent` / `mini`）、`elementsPerRow`、`layout`（行序列，如 `v5 s1 v5`，v 是视频行、s 是栏目行）、`cardWidth`、`rowsFull`、`firstColumnOk`、`alignedX`、`controller`（网格控制器的 `containerWidth`、`itemWidth`、`typographyBump`、`sizing`）。
 
@@ -54,6 +56,23 @@ webFrame.executeJavaScript(`(() => {
 
 想确认 hook 失效时有没有告警，可以临时把 `src/render/main/home-grid.ts` 里判断的方法名改成一个不存在的名字，重新构建后量一次，再 `grep '\[grid\]' <数据目录>/logs/main.log`，最后改回并重新构建。
 
+## 测量加载中的骨架 masthead
+
+YouTube 首屏 HTML 先输出骨架 masthead（`ytd-masthead.shell`，右侧三个灰色占位圆点），正式 header 渲染后移除。正常网速下骨架只存在几百毫秒，截图、轮询都很难抓到。挡住 YouTube 的主脚本，页面会一直停在骨架阶段：
+
+```bash
+YTDC_PROXY=<代理地址> YTDC_UI_PLATFORM=win32 node .claude/skills/probe-youtube-layout/probe.mjs \
+  --widths 1000,1280 --theme dark \
+  --block '*ytmainappweb*/js/*' \
+  --measure .claude/skills/probe-youtube-layout/measure-skeleton-masthead.mjs \
+  --shots <截图目录>
+```
+
+- `YTDC_UI_PLATFORM=win32` 在 mac 上预览 Windows 的注入 UI（三键）；不设时测 mac 的交通灯让位。
+- 输出里 `mastheadClass` 要包含 `shell`，否则说明没挡住，量到的是正式 masthead。
+- `overflow` 为 `true` 表示骨架比窗口宽；`overlapControls` 为 `true` 表示占位圆点伸进了三键。`iconsRight` 是圆点右边缘，`windowControls` 是三键的矩形。
+- 只挡 `/js/`：主脚本 URL 形如 `…/_/ytmainappweb/_/js/k=…`，同一路径下还有 `…/_/ss/…` 样式表。用 `*ytmainappweb*` 会把样式表也挡掉，`ytd-masthead { width: 100% }` 这类规则跟着消失，量出来的布局和真实加载过程不一样。
+
 ## 已知的坑
 
 - **新数据目录的首页是空的**：未登录且没有观看记录时，YouTube 首页不给推荐，网格里没有卡片。测首页要加 `--warm`，或用 `--data` 复用预热过的目录。
@@ -64,4 +83,5 @@ webFrame.executeJavaScript(`(() => {
 - **`loadURL` 可能以 `ERR_ABORTED (-3)` 拒绝**：YouTube 自己发起跳转时出现，脚本已忽略。
 - **改尺寸后要等**：网格的 ResizeObserver 有节流，每次 `setSize` 后至少等 1.5s 再测。
 - **宽度单位**：`setSize` 用 DIP，测量结果的 `viewport` 是 CSS 像素，缩放 100% 时两者相等。`setSize` 可以超出屏幕宽度。
+- **骨架阶段 YouTube 的样式表已经生效**：外链样式表（如 `ytd-masthead { width: 100% }`）在主脚本之前加载，同样作用在骨架 masthead 上。给骨架加内边距时，要同时考虑它的 `position: fixed` 和这些规则。
 - **左侧菜单阈值**：2026-12 实测窗口 1313px 起 YouTube 自动显示 240px 常驻菜单（`ytd-app[guide-persistent-and-visible]`），1312px 及以下是 72px 迷你导航。YouTube 改版后可能变化，以测量结果为准。

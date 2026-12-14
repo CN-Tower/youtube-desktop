@@ -401,6 +401,7 @@ mainWindow.once('ready-to-show', () => mainWindow.show())
    - Windows 下插入三键（挂到 `<body>` 下：画在 masthead 拖拽区域之外时会被当成标题栏，见 7.4）；
    - 设置 modal 首次打开时才挂载 Vue 应用，挂载点放在 `<body>` 下，`<body>` 还没有时放在 `<html>` 下。
    YouTube 首屏 HTML 先输出骨架 masthead（`ytd-masthead.shell`，`position: fixed`，菜单图标在最左边），`<head>` 有几百 KB，网络慢时骨架阶段会持续十几秒。`main.css` 给骨架 masthead 同样做交通灯 / 三键让位，并设为拖拽区域。
+   **2026-12-14**：骨架 masthead 是 `position: fixed; left: 0; right: 0`，但 YouTube 的 `ytd-masthead { width: 100% }` 也作用在它上面（内容盒宽度），加上让位内边距后总宽超出窗口（1280px 窗口实测 1416px）。右侧三个骨架占位圆点因此被推到窗口右边缘：Windows 上盖住三键，macOS 上超出窗口。`main.css` 给 `ytd-masthead.shell` 设 `width: auto !important`，宽度由 `left` / `right` 决定，内边距在窗口内让位。不改成 `border-box`：骨架高度 56px 会把顶部 8px 内边距算进去，图标上移。修正后实测（Windows UI，1280px）：圆点右边缘 x=1120，三键从 x=1144 开始；1000px 窗口为 840 / 864。
 5. `DOMContentLoaded` 后：
    - 安装隔离世界的视频拦截、禁止播放逻辑；
    - 监听 `html[dark]` 变化，同步客户端 UI 主题，并通知主进程。

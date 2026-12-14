@@ -144,6 +144,12 @@ html.ytdc-main-covered * { -webkit-app-region: no-drag !important; }
 
 /* ===== 加载中的 header（docs 7.2 第 4 步）===== */
 /* YouTube 首屏 HTML 先输出骨架 masthead（ytd-masthead.shell），正式 header 渲染前菜单图标在最左边，mac 上会被交通灯挡住 */
+/*
+ * 骨架 masthead 是 position: fixed + left/right: 0，但 YouTube 的 ytd-masthead { width: 100% } 也作用在它上面，
+ * 加上让位内边距后总宽超出窗口（1280px 窗口里是 1416px），右侧三个骨架圆点被推到 Windows 三键下面。
+ * 宽度交给 left/right 决定，内边距才是在窗口内让位。不用 border-box：高度 56px 会把顶部 8px 内边距也算进去。
+ */
+ytd-masthead.shell { width: auto !important; }
 html.ytdc-mac ytd-masthead.shell { padding-left: var(--ytdc-tl-space) !important; }
 html.ytdc-mac.ytdc-fullscreen ytd-masthead.shell { padding-left: 0 !important; }
 html.ytdc-win ytd-masthead.shell { padding-right: var(--ytdc-wc-space) !important; }
