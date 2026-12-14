@@ -97,6 +97,17 @@ tests/unit/   src/shared 的单元测试
 
 目前只在 macOS 上实测过。Windows、Linux 相关的改动要在结果里说明未实测。
 
+## 沉淀 Skills
+
+实现需求、排查问题时用到的、验证有效的方法、工具和经验，要封装成 skill 放进仓库，方便其他研发和 Agent 复用。
+
+- 位置：`.claude/skills/<skill-name>/SKILL.md`，Claude Code 会自动发现，其他 Agent 按这个路径读取。skill 名用英文短横线命名，如 `locate-youtube-breakage`。
+- 适合封装的内容：会反复用到的排查步骤（如从 main.log 定位 YouTube 改版的失效点）、驱动真实应用验证的脚本（如 `.tmp-theater-inspect.mjs` 这类 Playwright 启动方式）、绕开 Electron / Chromium / YouTube 行为的经验和判断依据。一次性操作，以及代码、文档里已经写清楚的内容，不需要封装。
+- `SKILL.md` 开头的 frontmatter 写 `name` 和 `description`。`description` 说清楚它做什么、在什么场景下用，Agent 靠它判断要不要加载。正文写前提、步骤、怎么确认结果、已知的坑。配套脚本放在同一目录，用相对路径引用，不要依赖 `/tmp` 里的临时文件。
+- 新建前先看 `.claude/skills/` 下有没有覆盖同一场景的 skill，有就更新，不要重复建。发现已有 skill 的步骤失效（如 YouTube 改版、依赖升级），要修正或删除。
+- skill 里不能写 Cookie、账号、Token、代理的账号密码和本机私有路径，用环境变量或占位符代替。
+- 新建或更新了 skill，要在结果里说明。
+
 ## 代码风格
 
 - 2 空格缩进、LF、UTF-8、行尾无空格、文件末尾留空行（`.editorconfig`）。
@@ -107,6 +118,10 @@ tests/unit/   src/shared 的单元测试
 
 ## 文档与提交
 
+- 一般文档（架构、需求、更新机制、发布说明等）放在 `docs/` 下。
+- 技术方案以 Markdown 文档放在 `specs/` 下，文件名用英文短横线命名，如 `specs/download-videos.md`。方案里尽量配图辅助理解：有 UI 实现的画线框草图（` ```text ` 代码块），并按需补模块图、流程图、时序图（Mermaid），写法参考已有方案。
+- 按技术方案实现功能后，改动说明和改动清单写到 `specs/` 下同名加 `_changes` 后缀的文件，如 `specs/download-videos_changes.md`。
+- 新增功能和 Bug 修复要更新 `CHANGELOG.md`。
 - 改动了结构、流程、IPC 契约或安全措施时，同步更新 `docs/architecture.md` 对应章节。
 - 用户可见的功能变化要同步三份 README：`README.md`（简体）、`README_zh-tw.md`（繁体）、`README_en-us.md`（英文），必要时也更新 `app/README.md`。
 - 提交信息沿用 `feat:` / `fix:` / `chore:` 前缀加简短描述。
