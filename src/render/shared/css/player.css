@@ -175,6 +175,55 @@ html.ytdc-embedded .ytdc-ph-close-page { display: inline-flex; }
 /* 播放器全屏：隐藏客户端 header，交给 YouTube 自己的全屏布局 */
 html.ytdc-html-fullscreen #ytdc-player-header { display: none !important; }
 
+/* ===== 剧场模式（theater 4.1）===== */
+/*
+ * YouTube 剧场模式的播放器高度是 min(按视频比例, 100vh - 169px)，最小 480px，第一屏底部露出标题。
+ * 改为 header 以下整块窗口，标题、简介、评论都在第一屏之下，向下滚动查看。
+ * 全屏（[fullscreen]）和 YouTube 的网页全屏（[full-window-mode_]）有自己的尺寸，不改。
+ */
+html:not(.ytdc-html-fullscreen) ytd-watch-flexy[full-bleed-player][theater]:not([fullscreen]):not([full-window-mode_]) #full-bleed-container {
+  height: calc(100vh - 48px) !important;
+  max-height: none !important;
+  min-height: 0 !important;
+}
+
+/*
+ * 右下角小播放器（theater 4.2）：默认模式、剧场模式下播放器整块滚出可视区后，
+ * 把 #movie_player 本身 fixed 到右下角，不换节点，播放不中断。
+ * 放在"回到顶部"按钮上方（按钮 bottom 24px、高 44px，再隔 16px），右边缘和按钮对齐。
+ * 宽度最多 400px、不超过窗口 40%；窗口很矮时按高度收窄，顶边不压到 header。
+ */
+html.ytdc-corner {
+  --ytdc-corner-w: min(400px, 40vw, calc((100vh - 48px - 84px - 24px) * 16 / 9));
+}
+html.ytdc-corner .ytdc-corner-player {
+  position: fixed !important;
+  top: auto !important;
+  left: auto !important;
+  right: 24px !important;
+  bottom: 84px !important;
+  width: var(--ytdc-corner-w) !important;
+  height: calc(var(--ytdc-corner-w) * 9 / 16) !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  background: #000 !important;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28);
+}
+/*
+ * 播放器的祖先带 view-transition-name（剧场切换动画），自成层叠上下文，播放器自己的 z-index 出不去，
+ * 会被后面的推荐列表盖住：默认模式是 #player-container，剧场模式是 #player-full-bleed-container。
+ * 抬高这几层：高于页面内容，低于 YouTube 的弹出层（实测菜单 2202），菜单、对话框仍然盖在小播放器上面。
+ * 这些容器此时都已滚到 header 下面，抬高不会盖住别的内容。
+ */
+html.ytdc-corner ytd-watch-flexy #full-bleed-container,
+html.ytdc-corner ytd-watch-flexy #player-full-bleed-container,
+html.ytdc-corner ytd-watch-flexy #player-container {
+  z-index: 2100 !important;
+}
+
 /* ===== 右下角"回到顶部"（docs 8.11）===== */
 /* 小窗、悬浮窗、播放器全屏时不显示（按钮基础样式在 fixed-buttons.css） */
 html.ytdc-mini #ytdc-fixed-buttons,

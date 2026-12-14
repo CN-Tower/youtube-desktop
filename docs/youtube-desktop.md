@@ -1178,11 +1178,12 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 | --- | --- | --- |
 | A / B / Ctrl+Tab | 回到主界面 | A 同参考项目；B、Ctrl+Tab 也可从主界面切到播放页（7.11） |
 | S | 进入 / 退出小窗 | 同参考项目 |
-| Esc | 小窗中退出小窗 | 播放器全屏时 Esc 由 YouTube 退出全屏，不处理 |
+| Esc | 小窗中退出小窗 | 播放器全屏时 Esc 由 YouTube 退出全屏，不处理；其他时候交给 YouTube（会退出剧场模式） |
+| X | 切换剧场模式，与 YouTube 的 T 相同 | 在原按键目标上派发 `t` 键；小窗、悬浮窗、Shorts 只拦截（方案 theater 4.3） |
 | i | 拦截 | 见 8.7 |
 
 - 在 `window` 捕获阶段监听 `keydown`，焦点在输入框、文本域、`contenteditable`（评论框）时不处理；Ctrl+Tab 在主进程的 `before-input-event` 里处理（7.11），输入时也生效。
-- 命中后 `stopImmediatePropagation()`。A、B、S、Ctrl+Tab 目前不是 YouTube 的快捷键，拦截不影响播放器。
+- 命中后 `stopImmediatePropagation()`。A、B、S、X、Ctrl+Tab 目前不是 YouTube 的快捷键，拦截不影响播放器。
 
 ### 8.10 播放页主题
 
@@ -1213,6 +1214,7 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 - 按钮和容器复用 `fixed-buttons.css` 里的基础样式（44×44 圆形、`html[dark]` 配色），位置在右、下各 24px；按钮隐藏时容器不占位置。
 - 小窗（`html.ytdc-mini`）、悬浮窗（`html.ytdc-float`）、播放器全屏（`html.ytdc-html-fullscreen`）时整组隐藏。
 - 在 `window` 捕获阶段监听 `scroll`，另在 `yt-navigate-finish` 时重算，单页应用切换视频后滚动位置归零也能正确隐藏。
+- 播放器整块滚出可视区后（默认模式、剧场模式都是），右下角小播放器放在这个按钮上方（`bottom: 84px`，右边缘对齐），不遮挡按钮（[specs/theater-mode.md](../specs/theater-mode.md) 4.2）。
 
 ## 9. 窗口模式
 
@@ -1953,7 +1955,9 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 | 浮层抽屉 | `tp-yt-app-drawer#guide`，其中 `#header` | 窄窗口下出现，`z-index` 2030 |
 | 弹出层 | `ytd-popup-container`、`tp-yt-iron-dropdown` | 账号菜单、通知等 |
 | 播放页内容区 | `ytd-page-manager#page-manager` | `margin-top` 56px |
-| 播放页布局 | `ytd-watch-flexy` | 变量 `--ytd-watch-flexy-masthead-height` 在此元素上 |
+| 播放页布局 | `ytd-watch-flexy` | 变量 `--ytd-watch-flexy-masthead-height` 在此元素上；剧场模式带 `theater`、`full-bleed-player` 属性，全屏带 `fullscreen` |
+| 剧场模式容器 | `ytd-watch-flexy #full-bleed-container` | 剧场模式下整宽，默认高度 `min(按比例, 100vh - 169px)`、最小 480px；默认模式下高度为 0。子节点 `#player-full-bleed-container` 带 `view-transition-name`，自成层叠上下文（方案 theater 2.1、4.2）。2026-12-14 Electron 45 实测 |
+| 剧场模式按钮 | `#movie_player .ytp-size-button` | 与 T 键同一个切换；只用来判断当前状态能不能切剧场模式 |
 | 播放器 | `#movie_player`（`.html5-video-player`） | 控制栏隐藏时带 `ytp-autohide` 类 |
 | Shorts 播放器 | `#shorts-player`、`#shorts-player video` | 2026-12-04 Electron 45 实测。Shorts 页同时存在一个 0×0 的隐藏 `#movie_player`，要按页面类型选择 |
 | Shorts 布局 | `ytd-shorts` | 变量 `--ytd-shorts-masthead-height` 在此元素上，覆盖为 48px 生效 |

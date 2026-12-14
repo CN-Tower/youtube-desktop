@@ -44,6 +44,7 @@ const playerShortcuts: ShortcutItem[] = [
   { label: t('shortcutSwitchWindow'), keys: ['B', 'Ctrl+Tab'] },
   { label: t('shortcutMiniPlayer'), keys: ['S'] },
   { label: t('shortcutExitMini'), keys: ['Esc'] },
+  { label: t('shortcutTheater'), keys: ['X', 'T'] },
 ]
 
 const settings = ref<Settings | null>(null)

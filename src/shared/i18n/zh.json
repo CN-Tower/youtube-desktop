@@ -207,6 +207,7 @@
   "shortcutBackToMain": "回到主界面",
   "shortcutMiniPlayer": "小窗播放 / 恢复",
   "shortcutExitMini": "退出小窗",
+  "shortcutTheater": "剧场模式 / 恢复",
   "shortcutNote": "输入框、搜索框内不响应单字母快捷键；播放器全屏时 Esc 交给 YouTube。",
   "mainShortcuts": "主界面",
   "settingsAutoApplyHint": "设置会立即生效",

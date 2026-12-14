@@ -202,7 +202,7 @@ flowchart BT
 | 目录 | 内容 |
 | --- | --- |
 | `main/` | 主页面：注入流程（`index.ts`）、masthead 让位与五个按钮、首页网格列数（主世界 hook 与隔离世界核对）、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
-| `player/` | 播放页：隐藏 masthead、48px header、小窗 / 悬浮窗顶部条、站内跳转分流、标题同步、回到顶部 |
+| `player/` | 播放页：隐藏 masthead、48px header、小窗 / 悬浮窗顶部条、站内跳转分流、标题同步、回到顶部、剧场模式（铺满、X 键转发为 T）、播放器滚出可视区后的右下角小播放器（方案 theater） |
 | `browser/` | 内置浏览器壳页的 header |
 | `settings/` | Vue 3 设置 modal，挂在 closed Shadow DOM 里，分为通用、外观、网络、快捷键、关于五个分组 |
 | `shared/` | `jsb` 代理、主世界 hook、DOM 工具（不用 `innerHTML`）、选择器、图标、主题监听、i18n、Windows 三键、缩放变量、样式（`?inline` 导入） |
@@ -781,6 +781,7 @@ flowchart LR
 | `[net] main frame load failed` | 主窗口加载失败，显示网络错误页，附带当前代理模式 |
 | `[login]` | 登录窗口打开、完成、被 Google 拒绝 |
 | `[page:main]` / `[page:player]` | 页面上报，比如选择器找不到节点、YouTube 播放器报错 |
+| `[page:player] [theater] X 键转发的 T 键没有切换…` | X 键转发的 T 键 1s 后没有切换剧场模式，说明 YouTube 的快捷键处理改了（方案 theater 4.3） |
 | `[process] … gone` / `[render] wc#… gone` / `[preload] … failed` | 子进程崩溃、渲染进程退出、preload 异常 |
 
 **开发专用环境变量**（只在未打包时生效）：
@@ -870,8 +871,8 @@ flowchart LR
 | --- | --- | --- |
 | Windows、Linux 未实测 | 三键、托盘、系统缩放、`WebContentsView` 在 Windows 上的表现（方案 9.7）均未验证 | 需要 Windows / Linux 机器按方案 14.3 复测 |
 | Linux 没有导航快捷键 | `Alt+←/→`、`Ctrl+R` 只在 `IS_WIN` 下注册，Linux 也没有菜单栏 | 把快捷键条件改为非 macOS |
-| 自动化测试只有两个单元测试文件 | 改版和回归主要靠手测 | 落地方案 14.1 的固定页面用例和线上冒烟用例 |
-| 依赖 YouTube 非公开实现 | `yt-navigate` 结构、选择器、CSS 变量、`PREF` 字段、首页网格控制器字段（`refreshGridLayout`、`reflowContent`、`elementsPerRow` 等）随时可能变化 | 兜底日志加线上冒烟用例，尽早发现；首页网格 hook 失效时退回 YouTube 默认列数并写 `[grid]` 告警 |
+| 自动化测试只有少量单元测试 | 改版和回归主要靠手测；播放页剧场模式有一个驱动真实应用的场景（`.claude/skills/drive-player-page`），不在 `pnpm test` 里 | 落地方案 14.1 的固定页面用例和线上冒烟用例 |
+| 依赖 YouTube 非公开实现 | `yt-navigate` 结构、选择器、CSS 变量、`PREF` 字段、首页网格控制器字段（`refreshGridLayout`、`reflowContent`、`elementsPerRow` 等）、剧场模式的属性和容器（`ytd-watch-flexy[theater]`、`#full-bleed-container`）、合成按键能触发 T 键随时可能变化 | 兜底日志加线上冒烟用例，尽早发现；首页网格 hook 失效时退回 YouTube 默认列数并写 `[grid]` 告警 |
 | 主进程有少量 `executeJavaScript` 进入播放页 | 读取播放进度（`readResume`）、悬浮窗过渡、等待首帧，是"主进程不读 DOM"原则的例外 | 范围小且有超时；如果继续增加，改为页面通过 IPC 上报 |
 | 全量更新未打通 | `publish: null`，electron-updater 不检查更新；只有增量更新可用，改 Electron 版本、`app/index.js` 时没有途径推给已安装的用户 | 确定更新源后配置 `publish` |
 | `index.ts` 职责集中 | 组合根和全部 IPC handler 在同一个文件（约 450 行） | 通道继续增加时，按领域拆出 `registerXxxIpc()` |

@@ -13,7 +13,9 @@ import { initZoom } from '../shared/zoom'
 import { initZoomTip } from '../shared/zoom-tip'
 import { initBar } from './bar'
 import { initPlayerHeader } from './header'
+import { initCornerPlayer } from './corner-player'
 import { initNavSplit } from './nav-split'
+import { toggleTheater } from './theater'
 import { watchTitle } from './title'
 import { initPlayerToTop } from './to-top'
 
@@ -38,7 +40,8 @@ export function startPlayerPage() {
   initZoomTip()
   // 右下角"回到顶部"（docs 8.11）
   initPlayerToTop()
-
+  // 播放器整块滚出可视区后的右下角小播放器（theater 4.2）
+  const corner = initCornerPlayer()
 
   let state: PlayerPageState = { embedded: false, pinned: false, mini: false, float: false, startPaused: false, covered: false }
   let header: ReturnType<typeof initPlayerHeader> | null = null
@@ -87,6 +90,8 @@ export function startPlayerPage() {
     htmlClass('ytdc-embedded', state.embedded)
     header?.setState(state)
     bar?.setState(state)
+    // 先撤掉右下角小播放器，再让小窗 / 悬浮窗的铺满样式接管播放器
+    corner.setState(state)
     if (layoutChanged) applyLayout()
     if (floatExited) {
       // 悬浮窗恢复铺满：主进程先隐藏页面内容再放大视图。等完整布局渲染两帧（再加一点余量）后
@@ -177,7 +182,8 @@ export function startPlayerPage() {
   )
 
   // 快捷键（docs 8.9、7.11）：A 回到主界面，B 切到下一个打开着的页面，S 小窗，Esc 退出小窗，
-  // i 拦截（YouTube 页内小窗与客户端小窗冲突）；Ctrl+Tab 由主进程的 before-input-event 处理
+  // X 同 YouTube 的 T 切换剧场模式（theater 4.3），i 拦截（YouTube 页内小窗与客户端小窗冲突）；
+  // Ctrl+Tab 由主进程的 before-input-event 处理
   window.addEventListener(
     'keydown',
     (e) => {
@@ -190,6 +196,11 @@ export function startPlayerPage() {
       }
       else if (k === 's' || k === 'S') jsb.send('player:toggle-mini')
       else if (k === 'Escape' && state.mini && !document.fullscreenElement) jsb.send('player:exit-mini')
+      else if (k === 'x' || k === 'X') {
+        // 小窗、悬浮窗里播放器铺满窗口，没有剧场模式可切；Shorts 没有剧场模式，只拦截。
+        // 按住不放时只切一次，否则会来回切换
+        if (!e.repeat && !state.mini && !state.float && !isShorts()) toggleTheater(e)
+      }
       else if (k === 'i' || k === 'I') {
         /* 拦截 */
       } else handled = false

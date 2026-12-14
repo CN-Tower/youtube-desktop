@@ -85,6 +85,8 @@ Switch modes in Settings at any time. The current video continues from the same 
 
 - **Pin**: keep the player window above all other windows.
 - **Mini player**: an always-on-top small window that locks the video aspect ratio, including vertical Shorts. The title bar appears on hover.
+- **Theater mode**: press <kbd>X</kbd> or <kbd>T</kbd> and the player fills the whole window below the top bar. Scroll down for the title and comments.
+- **Corner player**: when you scroll down to comments or recommendations and the player leaves the window, the video keeps playing in a small player in the bottom-right corner. Scroll back up to restore it.
 - **Navigation inside the player**: related videos, playlists and autoplay stay in the player. Channels, hashtags and other non-video pages open in the main window without interrupting playback.
 
 ### Personalization and system integration
@@ -160,6 +162,7 @@ sudo apt install ./TubeDesktop-linux-v*-amd64.deb
 | Player | Back to the main window | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
 | Player | Toggle mini player | <kbd>S</kbd> | <kbd>S</kbd> |
 | Player | Exit mini player | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
+| Player | Toggle theater mode | <kbd>X</kbd> / <kbd>T</kbd> | <kbd>X</kbd> / <kbd>T</kbd> |
 | All windows | Zoom in / out / reset to 100% | <kbd>⌘</kbd>+<kbd>=</kbd> / <kbd>⌘</kbd>+<kbd>-</kbd> / <kbd>⌘</kbd>+<kbd>0</kbd> | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
 - Single-letter shortcuts are ignored while typing in the search box or a comment. In fullscreen, <kbd>Esc</kbd> is left to YouTube to exit fullscreen.

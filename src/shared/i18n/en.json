@@ -207,6 +207,7 @@
   "shortcutBackToMain": "Back to home",
   "shortcutMiniPlayer": "Mini player / restore",
   "shortcutExitMini": "Exit mini player",
+  "shortcutTheater": "Theater mode / restore",
   "shortcutNote": "Single-letter shortcuts are disabled while typing; Esc is handled by YouTube when the player is fullscreen.",
   "mainShortcuts": "Main interface",
   "settingsAutoApplyHint": "Settings apply immediately",

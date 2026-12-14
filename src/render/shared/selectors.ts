@@ -10,6 +10,12 @@ export const SEL = {
   drawer: 'tp-yt-app-drawer#guide',
   pageManager: 'ytd-page-manager#page-manager',
   watchFlexy: 'ytd-watch-flexy',
+  /** 剧场模式播放器所在的整宽容器（theater 2.1），剧场模式下 ytd-watch-flexy 带 theater、full-bleed-player 属性 */
+  theaterContainer: 'ytd-watch-flexy #full-bleed-container',
+  /** 播放器的占位容器：默认模式在 #primary 里，剧场模式在整宽容器里，播放器 fixed 后仍保持原尺寸（theater 2.1） */
+  playerContainer: 'ytd-watch-flexy #player-container',
+  /** 播放器控制栏的剧场模式按钮，T 键和它是同一个切换 */
+  theaterButton: '#movie_player .ytp-size-button',
   /** 播放器：普通播放页 / Shorts（docs 8.6，M0 确认） */
   player: '#movie_player',
   shortsPlayer: '#shorts-player',

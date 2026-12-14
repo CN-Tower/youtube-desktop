@@ -85,6 +85,8 @@ Tube Desktop 直接載入 YouTube 官方網頁，不替換播放器，不更動�
 
 - **固定（置頂）**：播放視窗保持在所有視窗之上。
 - **小視窗播放**：縮成置頂小視窗，鎖定影片長寬比，直式 Shorts 也適用；滑鼠移入時顯示標題列。
+- **劇院模式**：按 <kbd>X</kbd> 或 <kbd>T</kbd>，播放器鋪滿頂欄以下的整個視窗，標題和留言向下捲動查看。
+- **右下角小播放器**：往下看留言、推薦時，播放器捲出視窗後影片縮到右下角繼續播放，捲回來就還原。
 - **播放頁內跳轉**：推薦影片、播放清單、自動播放在目前的播放頁切換；點選頻道、主題標籤等非影片頁面會在主畫面開啟，播放不中斷。
 
 ### 個人化與系統整合
@@ -160,6 +162,7 @@ sudo apt install ./TubeDesktop-linux-v*-amd64.deb
 | 播放頁 | 回到主畫面 | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
 | 播放頁 | 小視窗播放 / 還原 | <kbd>S</kbd> | <kbd>S</kbd> |
 | 播放頁 | 離開小視窗 | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
+| 播放頁 | 劇院模式 / 還原 | <kbd>X</kbd> / <kbd>T</kbd> | <kbd>X</kbd> / <kbd>T</kbd> |
 | 所有視窗 | 放大 / 縮小 / 恢復 100% | <kbd>⌘</kbd>+<kbd>=</kbd> / <kbd>⌘</kbd>+<kbd>-</kbd> / <kbd>⌘</kbd>+<kbd>0</kbd> | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
 - 在搜尋框、留言框中輸入時，單一字母的快速鍵不會作用。播放器全螢幕時，<kbd>Esc</kbd> 交給 YouTube 離開全螢幕。
