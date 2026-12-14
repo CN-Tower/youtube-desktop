@@ -15,16 +15,16 @@ html {
  * 轨道上方铺 masthead 底色，避免 header 和滚动条之间出现一条缝。
  * YouTube 页面用 body 的伪元素，本地页面用 html 的，两套都写。
  */
-html.ytdc-win::-webkit-scrollbar,
-html.ytdc-win body::-webkit-scrollbar {
+html::-webkit-scrollbar,
+html body::-webkit-scrollbar {
   background: linear-gradient(to bottom, #fff 0 64px, transparent 64px) !important;
 }
-html.ytdc-win[dark]::-webkit-scrollbar,
-html.ytdc-win[dark] body::-webkit-scrollbar {
+html[dark]::-webkit-scrollbar,
+html[dark] body::-webkit-scrollbar {
   background: linear-gradient(to bottom, #0f0f0f 0 64px, transparent 64px) !important;
 }
-html.ytdc-win::-webkit-scrollbar-track,
-html.ytdc-win body::-webkit-scrollbar-track {
+html::-webkit-scrollbar-track,
+html body::-webkit-scrollbar-track {
   margin-top: 64px !important;
   background: transparent !important;
 }

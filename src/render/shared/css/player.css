@@ -48,26 +48,26 @@ html:not(.ytdc-html-fullscreen) ytd-page-manager#page-manager {
  * 偏移和 header 底色都写死；上方铺 header 底色，避免 header 和滚动条之间出现一条浅色缝。
  * YouTube 页面用 body 的伪元素，本地页面用 html 的，两套都写。
  */
-html.ytdc-win::-webkit-scrollbar,
-html.ytdc-win body::-webkit-scrollbar {
+html::-webkit-scrollbar,
+html body::-webkit-scrollbar {
   background: linear-gradient(to bottom, #f8f8f8 0 48px, transparent 48px) !important;
 }
-html.ytdc-win[dark]::-webkit-scrollbar,
-html.ytdc-win[dark] body::-webkit-scrollbar {
+html[dark]::-webkit-scrollbar,
+html[dark] body::-webkit-scrollbar {
   background: linear-gradient(to bottom, #1a1a1a 0 48px, transparent 48px) !important;
 }
-html.ytdc-win::-webkit-scrollbar-track,
-html.ytdc-win body::-webkit-scrollbar-track {
+html::-webkit-scrollbar-track,
+html body::-webkit-scrollbar-track {
   margin-top: 48px !important;
   background: transparent !important;
 }
 /* 播放器全屏时客户端 header 隐藏，滚动条回到窗口顶部 */
-html.ytdc-win.ytdc-html-fullscreen::-webkit-scrollbar,
-html.ytdc-win.ytdc-html-fullscreen body::-webkit-scrollbar {
+html.ytdc-html-fullscreen::-webkit-scrollbar,
+html.ytdc-html-fullscreen body::-webkit-scrollbar {
   background: transparent !important;
 }
-html.ytdc-win.ytdc-html-fullscreen::-webkit-scrollbar-track,
-html.ytdc-win.ytdc-html-fullscreen body::-webkit-scrollbar-track {
+html.ytdc-html-fullscreen::-webkit-scrollbar-track,
+html.ytdc-html-fullscreen body::-webkit-scrollbar-track {
   margin-top: 0 !important;
 }
 
@@ -268,16 +268,16 @@ html.ytdc-float body {
   overflow: hidden !important;
 }
 /* 小窗、悬浮窗没有 header，播放器铺满视口；即使出现滚动条也不留顶部空隙（scrollbar 4.5） */
-html.ytdc-win.ytdc-mini::-webkit-scrollbar,
-html.ytdc-win.ytdc-mini body::-webkit-scrollbar,
-html.ytdc-win.ytdc-float::-webkit-scrollbar,
-html.ytdc-win.ytdc-float body::-webkit-scrollbar {
+html.ytdc-mini::-webkit-scrollbar,
+html.ytdc-mini body::-webkit-scrollbar,
+html.ytdc-float::-webkit-scrollbar,
+html.ytdc-float body::-webkit-scrollbar {
   background: transparent !important;
 }
-html.ytdc-win.ytdc-mini::-webkit-scrollbar-track,
-html.ytdc-win.ytdc-mini body::-webkit-scrollbar-track,
-html.ytdc-win.ytdc-float::-webkit-scrollbar-track,
-html.ytdc-win.ytdc-float body::-webkit-scrollbar-track {
+html.ytdc-mini::-webkit-scrollbar-track,
+html.ytdc-mini body::-webkit-scrollbar-track,
+html.ytdc-float::-webkit-scrollbar-track,
+html.ytdc-float body::-webkit-scrollbar-track {
   margin-top: 0 !important;
 }
 html.ytdc-mini ytd-app,

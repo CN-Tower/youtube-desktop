@@ -61,20 +61,20 @@ done
 
 ## 页面滚动条场景
 
-`scenario-scrollbar.mjs` 对应 `specs/scrollbar-below-header.md` 第 6.2 节。方案只处理 Windows / Linux 的经典滚动条，所以在 macOS 上要加 `YTDC_UI_PLATFORM=win32` 让页面带上 `ytdc-win` 类，`scrollbar.css` 才会生效：
+`scenario-scrollbar.mjs` 对应 `specs/scrollbar-below-header.md` 第 6.2 节。所有平台（macOS / Windows / Linux）现在都统一使用经典滚动条，macOS 上直接跑：
 
 ```bash
-YTDC_UI_PLATFORM=win32 YTDC_PROXY=<代理地址> \
+YTDC_PROXY=<代理地址> \
   node .claude/skills/drive-player-page/run.mjs \
   --mode single --scenario .claude/skills/drive-player-page/scenario-scrollbar.mjs \
   --shots /tmp/scrollbar-shots
 ```
 
-场景检查主界面 64px / 播放页 48px header、`clientWidth` 比 `innerWidth` 少 16px、两页可滚动，并截 `main-top` / `main-scroll` / `player-top` / `player-scroll` / `player-theater`。thumb 的可见上沿用同目录的 Python 脚本量（PIL 环境）：
+场景检查主界面 64px / 播放页 48px header、`clientWidth` 比 `innerWidth` 少 16px、两页可滚动，并截 `main-top` / `main-scroll` / `player-top` / `player-scroll` / `player-theater` / `player-fullscreen` / `player-mini`。截图前会把页面滚回顶部，thumb 上沿才是 64 / 48。thumb 的可见上沿用同目录的 Python 脚本量（PIL 环境）：
 
 ```bash
-python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py /tmp/scrollbar-shots/main-top.png --scale 2 --expect-top 68
-python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py /tmp/scrollbar-shots/player-top.png --scale 2 --expect-top 52
+python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py /tmp/scrollbar-shots/main-top.png --scale 2 --expect-top 64
+python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py /tmp/scrollbar-shots/player-top.png --scale 2 --expect-top 48
 ```
 
 `--scale` 是截图相对 CSS px 的倍率：Retina 默认 2，Windows 100% 用 1。改 `main.css` / `player.css` 的轨道偏移、header 高度、主题底色之后重新跑一遍；只改了滚动条颜色时看截图即可。
@@ -84,9 +84,10 @@ python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py /tmp/scrollba
 - **YouTube 页面实际使用 `body::-webkit-scrollbar-*`**，不是 `html`。`html` 上的 track margin 规则能查到但画面不生效；`body` 和 `html` 两套都要写（本地启动页 / 错误页走 `html`）。
 - **`::-webkit-scrollbar-*` 不解析 `var()`**：偏移写成 CSS 变量时计算值能拿到，但 thumb 不动。用字面量，改 header 高度时同步改 CSS。
 - **必须先覆盖 `html { scrollbar-color }`**：YouTube 设了 `scrollbar-color`，不覆盖的话 Chromium 用系统滚动条，`::-webkit-scrollbar-track` 的 margin 不生效。
-- **thumb 顶部会比轨道顶部多 4px**：YouTube 的 thumb 自带 4px 透明边框，主界面 thumb 可见上沿是 68、播放页是 52，不是 64 / 48。
-- **macOS 默认是覆盖式滚动条**：不加 `YTDC_UI_PLATFORM=win32` 时场景直接 `SKIP`；本方案不改 macOS 覆盖式滚动条（`specs/scrollbar-below-header.md` 3.3）。
+- **thumb 上沿已经和轨道顶部对齐**：YouTube 的 thumb 自带上下 4px 透明边框，`scrollbar.css` 已把上下边框改成 0，主界面可见上沿是 64、播放页是 48（左右 4px 保留，thumb 仍居中）。不要为了消除"和 header 的缝"再调轨道 margin。
+- **macOS 现在也是经典滚动条**：`scrollbar.css` 覆盖了 YouTube 的 `scrollbar-color`，覆盖式滚动条被换成常驻的 16px 经典滚动条。页面会窄 16px、固定右侧元素左移，不需要滚动的页面会留一条空轨道；这是方案 3.3 明确接受的代价。
 - **缩放会改变截图倍率**：`--zoom 125` 时截图和 CSS px 不再简单 2 倍；先用几何检查，像素核对另算 `--scale`。
+- **播放页场景的右边缘用 `clientWidth`**：经典滚动条下 `position: fixed; right: 24px` 相对 `clientWidth`，不是 `innerWidth`；`scenario-theater.mjs` 已改成 `cw`（CSS `40vw` 仍按 `innerWidth`）。
 
 
 ## 已知的坑

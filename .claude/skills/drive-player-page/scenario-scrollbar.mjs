@@ -1,5 +1,5 @@
 // 主界面 / 播放页页面滚动条下移到 header 以下（specs/scrollbar-below-header.md 6.2）：
-// 在 Windows UI 预览下确认两条页面滚动条都是经典滚动条，截图留给 check-scrollbar-pixels.py 量 thumb 上沿。
+// 确认两条页面滚动条都是经典滚动条，截图留给 check-scrollbar-pixels.py 量 thumb 上沿。
 import path from 'node:path'
 
 /** 页面滚动条的几何：clientWidth 比 innerWidth 少一条 16px 滚动条；header 高度固定 */
@@ -21,11 +21,6 @@ const measure = (page, headerSelector) =>
   }, headerSelector)
 
 export async function run({ main, player, sleep, ev, check, opt, dataDir }) {
-  const mainWin = await ev(main, () => document.documentElement.classList.contains('ytdc-win'))
-  if (mainWin !== true) {
-    console.log('SKIP 滚动条验证需要经典滚动条：用 YTDC_UI_PLATFORM=win32 运行（macOS 默认覆盖式滚动条不在方案范围）')
-    return
-  }
   const shotDir = opt.shots
   const save = async (page, name) => {
     if (shotDir) await page.screenshot({ path: path.join(shotDir, `${name}.png`) })
@@ -34,13 +29,14 @@ export async function run({ main, player, sleep, ev, check, opt, dataDir }) {
 
   // 1. 主界面：打开搜索结果页（未登录也有内容），确认页面实际可滚动
   let m = await measure(main, 'ytd-masthead')
-  check('主界面是 ytdc-win', String(m.cls).includes('ytdc-win'), m.cls)
   check('主界面 header 64px', near(m.headerHeight, 64), m.headerHeight)
   await main.evaluate(() => { location.href = 'https://www.youtube.com/results?search_query=music' }).catch(() => {})
   await sleep(6000)
   m = await measure(main, 'ytd-masthead')
   check('主界面滚动条为 16px 经典滚动条', m.scrollbarWidth === 16, m.scrollbarWidth)
   check('主界面可以滚动', m.scrollable, { scrollHeight: m.scrollHeight, viewport: m.innerHeight })
+  await ev(main, () => window.scrollTo(0, 0))
+  await sleep(400)
   await save(main, 'main-top')
   await ev(main, () => window.scrollTo(0, 500))
   await sleep(700)
@@ -50,10 +46,12 @@ export async function run({ main, player, sleep, ev, check, opt, dataDir }) {
 
   // 2. 播放页：48px header，页面滚动条同样 16px
   let p = await measure(player, '#ytdc-player-header')
-  check('播放页是 ytdc-win', String(p.cls).includes('ytdc-win'), p.cls)
   check('播放页 header 48px', near(p.headerHeight, 48), p.headerHeight)
   check('播放页滚动条为 16px 经典滚动条', p.scrollbarWidth === 16, p.scrollbarWidth)
   check('播放页可以滚动', p.scrollable, { scrollHeight: p.scrollHeight, viewport: p.innerHeight })
+  // 播放页可能从上次会话恢复滚动位置；像素断言需要页面在顶部
+  await ev(player, () => window.scrollTo(0, 0))
+  await sleep(400)
   await save(player, 'player-top')
   await ev(player, () => window.scrollTo(0, 500))
   await sleep(700)
@@ -108,9 +106,9 @@ export async function run({ main, player, sleep, ev, check, opt, dataDir }) {
   if (opt.zoom && Number(opt.zoom) !== 100) {
     console.log(`像素截图在 --zoom ${opt.zoom} 下会按缩放后的视口重新采样，--scale 不是固定的 2；先看上面的几何检查`)
   } else {
-    console.log('像素核对（截图缩放 2x 时）：主界面 thumb 可见上沿应为 68px，播放页为 52px')
-    console.log(`  python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py ${path.join(shotDir ?? '<shots>', 'main-top.png')} --scale 2 --expect-top 68`)
-    console.log(`  python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py ${path.join(shotDir ?? '<shots>', 'player-top.png')} --scale 2 --expect-top 52`)
+    console.log('像素核对（截图缩放 2x 时）：主界面 thumb 可见上沿应为 64px，播放页为 48px')
+    console.log(`  python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py ${path.join(shotDir ?? '<shots>', 'main-top.png')} --scale 2 --expect-top 64`)
+    console.log(`  python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py ${path.join(shotDir ?? '<shots>', 'player-top.png')} --scale 2 --expect-top 48`)
   }
   console.log(`数据目录：${dataDir}`)
 }

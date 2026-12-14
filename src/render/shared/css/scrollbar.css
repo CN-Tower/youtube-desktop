@@ -5,14 +5,15 @@
  *
  * ::-webkit-scrollbar-track 的 margin-top 在 Chromium 里有效（Electron 45.6.1 实测，scrollbar 2.3）：
  * 轨道和 thumb 的可移动范围整体下移，上方那段用 header 底色填掉，视觉上滚动条就从 header 下沿开始，
- * thumb 也不会再爬进 header。thumb 的尺寸、颜色、hover 和拖动仍然由 Chromium / YouTube 维护，
- * 不需要接管滚动。
+ * thumb 也不会再爬进 header。thumb 的颜色、hover、左右内缩和拖动仍然由 Chromium / YouTube 维护，
+ * 只把上下 4px 透明边框去掉，让 thumb 的可见上沿紧贴 header 下沿；不需要接管滚动。
  *
- * 只对经典滚动条生效（Windows / Linux）：macOS 默认的覆盖式滚动条不占布局宽度，只在滚动时
- * 浮在所有内容（包括 header）上方，属于系统行为。把它强制改成经典滚动条会让所有页面窄 16px、
- * 固定右侧的按钮整体左移，还会在不需要滚动的页面留一条空轨道，不在本方案范围内。
+ * 所有平台统一使用经典滚动条：macOS 默认的覆盖式滚动条不占布局宽度，只在滚动时浮在所有内容
+ * （包括 header）上方，无法用轨道 margin 下移；本方案把它也改成经典滚动条，和 Windows / Linux
+ * 一致。代价是 macOS 所有页面窄 16px、固定右侧的按钮左移 16px，不需要滚动的页面也会留一条空轨道
+ * （scrollbar 3.3）。
  */
-html.ytdc-win {
+html {
   /*
    * YouTube 在 html 上设置了 scrollbar-color，Chromium 会改用系统滚动条（macOS 上是覆盖式），
    * ::-webkit-scrollbar 的轨道样式随之失效。改回 auto，滚动条交给页面自己的规则画（scrollbar 3.2）。
@@ -20,6 +21,18 @@ html.ytdc-win {
    */
   scrollbar-color: auto !important;
   scrollbar-width: auto !important;
+}
+
+/*
+ * 去掉 YouTube thumb 的上下 4px 透明边框（scrollbar 4.7）：
+ * 轨道从 header 下沿开始，但 thumb 自带的上下边框会让可见的 thumb 再缩进 4px，
+ * 页面没滚动时和 header 之间就空出一条。只去掉上下，左右各 4px 保留，thumb 仍然居中。
+ * 颜色、hover、圆角和拖动还是用 YouTube / Chromium 的。
+ */
+html::-webkit-scrollbar-thumb,
+html body::-webkit-scrollbar-thumb {
+  border-top-width: 0 !important;
+  border-bottom-width: 0 !important;
 }
 
 /*

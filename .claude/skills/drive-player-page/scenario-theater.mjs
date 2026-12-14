@@ -16,6 +16,7 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
       const top = document.querySelector('.ytdc-fixed-to-top')
       return {
         vw: innerWidth,
+        cw: document.documentElement.clientWidth,
         vh: innerHeight,
         scrollY: Math.round(scrollY),
         corner: document.documentElement.classList.contains('ytdc-corner'),
@@ -39,7 +40,7 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
   const ruleOk = (s) => s.corner === (s.slot.h > 0 && s.slot.b <= 48)
   const cornerAt = (s) => {
     const w = Math.min(400, s.vw * 0.4, ((s.vh - 48 - 84 - 24) * 16) / 9)
-    return s.mp && near(s.mp.r, s.vw - 24) && near(s.mp.b, s.vh - 84) && near(s.mp.w, w) && near(s.mp.h, (w * 9) / 16)
+    return s.mp && near(s.mp.r, s.cw - 24) && near(s.mp.b, s.vh - 84) && near(s.mp.w, w) && near(s.mp.h, (w * 9) / 16)
   }
 
   // 0. 默认模式：播放器滚出可视区后显示右下角小播放器
@@ -92,7 +93,7 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
   s = await m()
   const w = Math.min(400, s.vw * 0.4, ((s.vh - 48 - 84 - 24) * 16) / 9)
   check('滚过一屏后显示右下角播放器', s.corner && ruleOk(s), { scrollY: s.scrollY })
-  check('位置：右 24px、下 84px', s.mp && near(s.mp.r, s.vw - 24) && near(s.mp.b, s.vh - 84), s.mp)
+  check('位置：右 24px、下 84px', s.mp && near(s.mp.r, s.cw - 24) && near(s.mp.b, s.vh - 84), s.mp)
   check('尺寸：宽 min(400, 40vw)，16:9', s.mp && near(s.mp.w, w) && near(s.mp.h, (w * 9) / 16), { mp: s.mp, expectW: Math.round(w) })
   check('画面和控制栏按小尺寸重排', s.video && s.video.w <= s.mp.w + 1 && s.bar && s.bar.w < s.mp.w, { video: s.video, bar: s.bar })
   check('小播放器在页面内容上层（可点击）', s.hitPlayer)
@@ -104,7 +105,7 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
   await ev(player, () => window.scrollTo(0, 3000))
   await sleep(2500)
   s = await m()
-  check('深滚动后仍在右下角', s.corner && near(s.mp.r, s.vw - 24) && near(s.mp.b, s.vh - 84) && s.hitPlayer, s.mp)
+  check('深滚动后仍在右下角', s.corner && near(s.mp.r, s.cw - 24) && near(s.mp.b, s.vh - 84) && s.hitPlayer, s.mp)
 
   // 6. YouTube 的弹出层要盖在小播放器上
   const z = await ev(player, () => {
@@ -177,7 +178,7 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
   await sleep(1500)
   s = await m()
   const w2 = Math.min(400, s.vw * 0.4, ((s.vh - 48 - 84 - 24) * 16) / 9)
-  check('窄窗口：右下角播放器按比例收窄', s.corner && near(s.mp.w, w2) && near(s.mp.r, s.vw - 24), { vw: s.vw, vh: s.vh, mp: s.mp, expectW: Math.round(w2) })
+  check('窄窗口：右下角播放器按比例收窄', s.corner && near(s.mp.w, w2) && near(s.mp.r, s.cw - 24), { vw: s.vw, vh: s.vh, mp: s.mp, expectW: Math.round(w2) })
   check('窄窗口：剧场容器仍为窗口减 48px', near(s.box.h, s.vh - 48), s.box)
   await shot('4-narrow-corner')
 
