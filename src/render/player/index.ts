@@ -45,7 +45,7 @@ export function startPlayerPage() {
   // 播放器整块滚出可视区后的右下角小播放器（theater 4.2）
   const corner = initCornerPlayer()
 
-  let state: PlayerPageState = { embedded: false, pinned: false, mini: false, float: false, startPaused: false, covered: false }
+  let state: PlayerPageState = { embedded: false, pinned: false, mini: false, float: false, shrinking: false, startPaused: false, covered: false }
   let header: ReturnType<typeof initPlayerHeader> | null = null
   let bar: ReturnType<typeof initBar> | null = null
   let startPausedConsumed = false
@@ -60,6 +60,15 @@ export function startPlayerPage() {
     isShorts()
       ? (document.querySelector<HTMLVideoElement>(SEL.shortsVideo) ?? document.querySelector<HTMLVideoElement>(SEL.playerVideo))
       : (document.querySelector<HTMLVideoElement>(SEL.playerVideo) ?? document.querySelector<HTMLVideoElement>(SEL.shortsVideo))
+
+  /**
+   * 小窗按视频比例锁定窗口，视频始终铺满播放器（cover 裁切）：刚进小窗、缩放动画、退出小窗后窗口已经放大
+   * 但页面还没切回正常布局的短暂瞬间，YouTube 仍按旧尺寸摆视频，会露出页面底色或缩在角落，这里都用同一套遮住。
+   * 悬浮窗固定 16:9、可能长期和视频比例不一致，只在切换过程中（shrinking）铺满，静止后保留原本的黑边。
+   */
+  const syncCover = () => {
+    htmlClass('ytdc-cover', state.mini || (state.float && state.shrinking))
+  }
 
   /** 小窗、悬浮窗：给播放器加铺满类名，再派发一次 resize 让播放器按新尺寸布局（docs 3 第 11 条） */
   let filled: Element | null = null
@@ -95,6 +104,8 @@ export function startPlayerPage() {
     // 先撤掉右下角小播放器，再让小窗 / 悬浮窗的铺满样式接管播放器
     corner.setState(state)
     if (layoutChanged) applyLayout()
+    // 小窗 / 悬浮窗的铺满状态跟着 player:state 变化
+    syncCover()
     if (floatExited) {
       // 悬浮窗恢复铺满：主进程先隐藏页面内容再放大视图。等完整布局渲染两帧（再加一点余量）后
       // 通知主进程显示，避免放大后在左上角闪出悬浮窗的旧画面（docs 9.7 第 4 条）

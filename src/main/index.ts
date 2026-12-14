@@ -86,7 +86,8 @@ function onMainCloseRequest(): boolean {
   const win = getMainWindow()
   if (!win) return false
   if (settings().get().closeMainWindow === 'tray') {
-    ensureTray()
+    // 托盘图标创建失败时不隐藏窗口，避免窗口消失后找不到恢复入口
+    if (!ensureTray()) return false
     if (win.isFullScreen()) {
       win.once('leave-full-screen', () => win.hide())
       win.setFullScreen(false)
@@ -482,6 +483,8 @@ app.whenReady().then(async () => {
     event.returnValue = zoomPercent()
   })
   createMainWindow(mainHooks)
+  // 三端启动就常驻托盘图标，与"关闭主窗口时"设置无关（docs 9.6）
+  ensureTray()
 
   players = new PlayerManager(
     s.windowMode,
@@ -550,7 +553,6 @@ app.whenReady().then(async () => {
         if (pwc && players.current.state.opened) pwc.reload()
       })
     }
-    if (next.closeMainWindow === 'quit' && prev.closeMainWindow === 'tray') destroyTray()
   })
 
   registerIpc()

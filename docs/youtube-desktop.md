@@ -1083,14 +1083,15 @@ async function enterMini(ratio = state.videoRatio) {
   if (state.preMini.maximized) win.unmaximize()
   win.setMaximizable(false)
   win.setFullScreenable(false)
+  state.mini = true
+  pushPlayerState()
+  await waitPlayerLayout('ytdc-mini')   // 等页面切到小窗布局（隐藏 header）并渲染两帧
   win.setMinimumSize(MINI.minWidth, MINI.minHeight)
   win.setBounds(miniWindowState.boundsFor(ratio), true)   // 上次的小窗位置；首次为当前屏幕工作区右下角，边距 24px
   win.setAspectRatio(ratio)
   miniWindowState.manage(win)
   setPinned(true)
   if (IS_MAC) win.setWindowButtonVisibility(false)
-  state.mini = true
-  pushPlayerState()
   startCursorWatch(win)
 }
 
@@ -1113,6 +1114,8 @@ function exitMini() {
 }
 ```
 
+- 先推 `player:state` 并等页面按小窗布局渲染完，再 `setBounds`：`setBounds(..., true)` 的 macOS 缩放动画会阻塞主进程，若动画结束后才推状态，页面在整个动画期间还是旧布局，header 会在小窗里露出约 400ms（2026-12 实测）。等待由 `waitPlayerLayout()` 完成：轮询页面上的 `ytdc-mini` class，再等两帧，超时 300ms；页面还没 `dom-ready`（例如隐藏状态复用窗口）时不等。悬浮窗（9.4）进入时同理，等 `ytdc-float`。
+- 小窗里页面始终给 `<html>` 加 `ytdc-cover`，让视频用 `cover` 裁切铺满播放器：小窗窗口按视频比例锁定，静止时 cover 和 contain 效果一样；进入小窗、退出小窗后窗口已经缩放但 YouTube 还按旧尺寸摆视频的那几帧，这样既不会露出 header 位置的页面底色，视频也不会缩在窗口角落。悬浮窗固定 16:9、可能长期和视频比例不一致，只在切换过程中（`player:state.shrinking` 为 true）铺满，缩放到目标尺寸后主进程推 `shrinking: false` 移除类名，非 16:9 视频仍保留原本的黑边。
 - 小窗尺寸按视频比例计算，长边 480px：横屏 16:9 为 480×270，竖屏（Shorts）为 270×480。
 - 宽高比来自页面：preload 在捕获阶段监听 `loadedmetadata`，读取 `videoWidth / videoHeight` 后发 `player:video-ratio`。小窗期间换了比例不同的视频，保持宽度不变，重算高度并重新 `setAspectRatio`。
 - 小窗状态写入 `miniWindowState`。关闭播放窗口时正处于小窗的，下次打开视频仍以小窗打开（与参考项目一致）。
@@ -1338,6 +1341,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 - 可移动范围：内容区内、masthead 下方（y ≥ 64）。Windows 下主页面的拖拽区域会盖过视图（9.7 第 1 条），悬浮窗不能移到 header 上。
 - 位置按到右、下边缘的距离记录，主窗口改变大小时保持在右下角；只保存在内存。
 - 页面布局：`player:state.float` 为 true 时加 `ytdc-float`，样式与小窗相同（播放器铺满视口，8.6，含 Shorts 居中处理），再加圆角 8px。
+- 进入悬浮窗也和小窗一样先让页面切到 `ytdc-float` 布局、渲染完再缩小视图（8.6 的 `waitPlayerLayout()`），否则 header 会先露在悬浮窗里再消失；切换期间用 `player:state.shrinking` + `ytdc-cover` 让视频铺满，避免先空出一块（2026-12 修复）。
 - 背景：固定黑底，不跟随主题。页面 `html`、`body` 和播放视图底色在悬浮窗期间都是黑色（恢复铺满的过渡里仍为透明）。
 - 顶部悬浮条：渐变背景，左侧标题，右侧"恢复"（⤢，调用 `show()`）和"关闭"（✕，调用 `closePlayer()`）。悬停显示，与 YouTube 控制栏同步。
 - 恢复铺满的过渡（9.7 第 4 条）：`show()` 先给页面加 `ytdc-float-exiting`（背景透明、`body` 透明度 0）并等两帧，视图背景设为透明后原地放大；页面收到 `player:state.float = false` 后切换为完整布局，渲染两帧、再等 120ms 后发 `player:float-exit-ready`，主进程收到后移除隐藏类、恢复视图背景并聚焦。等待有超时兜底（隐藏 300ms / 完整布局 500ms），过渡期间回到悬浮窗或关闭播放页会作废这次过渡。
@@ -1365,7 +1369,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | macOS 红灯、`Cmd+W` | 关闭当前聚焦的窗口 | 播放页铺满时：`closePlayer()` 后按设置隐藏到托盘或退出客户端；主界面显示时：同左（悬浮窗随之隐藏） |
 | 主窗口 ✕ | 按设置隐藏到托盘或退出客户端 | 同左；悬浮窗随主窗口处理 |
 
-默认迁移后 macOS 上主窗口关闭会隐藏到托盘（菜单栏），点 Dock 图标或托盘图标重新显示主界面；也可以在设置里改为退出客户端。macOS 点击托盘图标直接显示主界面，不弹出菜单；右键或 Ctrl+点击才弹出菜单（显示主界面、退出客户端）。Windows 左键显示主界面，右键弹出菜单。
+默认迁移后 macOS 上主窗口关闭会隐藏到托盘（菜单栏），点 Dock 图标或托盘图标重新显示主界面；也可以在设置里改为退出客户端。macOS 点击托盘图标直接显示主界面，不弹出菜单；右键或 Ctrl+点击才弹出菜单（显示主界面、退出客户端）。Windows / Linux 左键显示主界面，右键弹出菜单。三端都是启动后就创建并常驻托盘图标，与"关闭主窗口时"设置无关（设为退出客户端时关闭窗口仍会退出并销毁托盘）。
 
 ### 9.7 参考项目踩过的坑
 
@@ -1408,7 +1412,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `player:float-exit-ready` | 页面 → 主进程 | - | player | 单窗口悬浮窗恢复铺满：页面已在完整布局下渲染，可以显示（9.4 / 9.7） |
 | `player:video-ratio` | 页面 → 主进程 | `number` | player | 小窗锁定比例 |
 | `player:float-drag` | 页面 → 主进程 | `{ phase: 'start' \| 'move' \| 'end' }` | player | 只在悬浮窗状态处理 |
-| `player:state` | 主进程 → 页面 | `{ embedded, pinned, mini, float, startPaused, covered }` | - | 变化时推送；`covered`：单窗口模式被内置浏览器页盖住，播放页暂停（9.3） |
+| `player:state` | 主进程 → 页面 | `{ embedded, pinned, mini, float, shrinking, startPaused, covered }` | - | 变化时推送；`covered`：单窗口模式被内置浏览器页盖住，播放页暂停（9.3）；`shrinking`：正在切到小窗 / 悬浮窗，页面让视频铺满（8.6） |
 | `player:main-state` | 主进程 → 页面 | `{ opened }` | - | 主界面右下角悬浮按钮的状态 |
 | `player:hover` | 主进程 → 页面 | `{ inWindow, inBar }` | - | 小窗期间的鼠标位置 |
 | `browser:go-main` | 页面 → 主进程 | - | browser | 打开主页面：多窗口切到主窗口，单窗口关闭浏览器页 |
@@ -1552,9 +1556,11 @@ sequenceDiagram
     M->>MP: main:covered(false)
     MP->>MP: 恢复拖拽区域
     M->>M: 交通灯切回 { x: 16, y: 20 }
-    M->>PV: player:state { float: true }
-    PV->>PV: 切换悬浮窗样式，派发 resize
+    M->>PV: player:state { float: true, shrinking: true }
+    PV->>PV: 切换悬浮窗样式，视频铺满（ytdc-cover），派发 resize
+    M->>M: 等页面渲染两帧
     M->>M: playerView.setBounds(右下角 368×207)
+    M->>PV: player:state { shrinking: false }
     M->>MP: 聚焦主页面
 ```
 

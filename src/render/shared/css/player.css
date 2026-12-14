@@ -329,6 +329,19 @@ html.ytdc-mini .ytdc-fill-player video,
 html.ytdc-float .ytdc-fill-player video {
   visibility: visible !important;
 }
+/*
+ * ytdc-cover：小窗里始终生效（小窗按视频比例锁定窗口，静止时 cover 和 contain 效果一样），遮住进入 / 退出小窗时
+ * 窗口已经缩放、YouTube 还没按新尺寸摆视频的那几帧，避免露出页面底色或视频缩在角落；悬浮窗里只在切换过程
+ * （player:state.shrinking）生效，静止后非 16:9 视频保留原本的黑边。
+ */
+/* 全屏时窗口比例不再跟着视频走，交回 YouTube 自己的 contain 布局，避免裁切画面 */
+html.ytdc-cover:not(.ytdc-html-fullscreen):not(.ytdc-fullscreen) .ytdc-fill-player video {
+  width: 100vw !important;
+  height: 100vh !important;
+  left: 0 !important;
+  top: 0 !important;
+  object-fit: cover !important;
+}
 
 /* 悬浮窗固定黑底，不跟随主题（docs 9.4）；过渡期间背景必须透明，排除 ytdc-float-exiting */
 html.ytdc-float:not(.ytdc-float-exiting),

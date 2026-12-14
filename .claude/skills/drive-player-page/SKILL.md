@@ -49,7 +49,7 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode s
 
 ## 剧场模式场景
 
-`scenario-theater.mjs` 对应 `specs/theater-mode.md` 第 7 节。改了 `src/render/player/theater.ts`、`corner-player.ts`、`player.css` 的剧场和小播放器部分、播放页快捷键之后，单窗口、多窗口各跑一次，再加 `--zoom 125 --theme dark --size 1400x900` 跑一次：
+`scenario-theater.mjs` 对应 `specs/theater-mode.md` 第 7 节。第 9 节在按 S 进入小窗前后按帧采样 `ytdc-mini`、header 可见性和视频是否铺满，确认 header 没有在小窗里露出过、顶部也没有空出页面底色（主进程要先推 `player:state` 再缩放窗口，期间 `shrinking` 让视频 cover 铺满；2026-12 修复的 header 闪现和空白回归）。改了 `src/render/player/theater.ts`、`corner-player.ts`、`player.css` 的剧场和小播放器部分、播放页快捷键之后，单窗口、多窗口各跑一次，再加 `--zoom 125 --theme dark --size 1400x900` 跑一次：
 
 ```bash
 for mode in single multi; do

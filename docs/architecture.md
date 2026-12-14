@@ -290,7 +290,7 @@ classDiagram
 
 ### 5.2 播放页状态
 
-状态定义在 `PlayerHost.state`：`opened`、`shown`、`pinned`、`mini`、`float`、`videoRatio`、`startPaused`。页面收到的是它的投影 `player:state`（`PlayerPageState`）。
+状态定义在 `PlayerHost.state`：`opened`、`shown`、`pinned`、`mini`、`float`、`shrinking`、`videoRatio`、`startPaused`。页面收到的是它的投影 `player:state`（`PlayerPageState`）。`shrinking` 表示正在切到小窗 / 悬浮窗：小窗期间页面一直用 `ytdc-cover` 让视频铺满播放器，悬浮窗只在 `shrinking` 期间铺满（见 6.4）。
 
 **单窗口模式**
 
@@ -499,6 +499,8 @@ sequenceDiagram
 
 过渡用序号 `floatExitSeq` 标识。过渡期间回到悬浮窗、关闭或销毁播放页时，序号递增，进行中的过渡全部作废。
 
+反过来缩为小窗或悬浮窗时，也是先推 `player:state`（`shrinking: true`）并等页面按新布局渲染两帧（`waitPlayerLayout()`，轮询客户端注入的 class），再缩放窗口或视图：`setBounds(..., true)` 的 macOS 缩放动画会阻塞主进程，若动画结束后才推状态，header 会在小窗 / 悬浮窗里露出整个动画时长。小窗期间页面一直用 `ytdc-cover` 让视频 cover 铺满（小窗按视频比例锁定窗口，静止时与 contain 等价），避免进入 / 退出小窗时窗口已缩放而 YouTube 还没重排的那几帧露出底色或把视频缩在角落；悬浮窗固定 16:9，只在 `shrinking` 期间铺满，缩放到目标尺寸后主进程推 `shrinking: false` 移除类名，非 16:9 视频静止时仍保留黑边。等待期间状态被撤销（退出小窗、关闭播放页）时放弃这次缩放。
+
 ### 6.5 切换窗口模式
 
 ```mermaid
@@ -694,6 +696,7 @@ flowchart LR
 | 所有窗口关闭后 | 不退出；点 Dock 图标重新显示或重建主窗口 | 退出 | 退出 |
 | 菜单与导航快捷键 | 应用菜单：`Cmd+[`、`Cmd+]`、`Cmd+R`、`Cmd+,` | 无菜单栏，`before-input-event` 处理 `Alt+←/→`、`Ctrl+R`、`F5` | 无菜单栏，暂无导航快捷键 |
 | 托盘图标 | `MacTemplate.png`，模板图，跟随菜单栏深浅色 | `WinTemplate.png` | `WinTemplate.png` |
+| 托盘何时创建 | 启动即创建并常驻，与"关闭主窗口时"设置无关 | 同左 | 同左 |
 | 双击标题栏 | 页面上报后等 250ms，系统没有处理就按 `AppleActionOnDoubleClick` 补做 | 由系统处理拖拽区域 | 由系统处理 |
 | 安装包 | dmg + zip，arm64、x64 分别打包 | NSIS，x64、arm64 | AppImage + deb，x64 |
 | 实测状态 | 已实测（方案 17.5、17.6） | 未实测 | 未实测 |

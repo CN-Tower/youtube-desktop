@@ -104,6 +104,7 @@ export abstract class PlayerHost {
     pinned: false,
     mini: false,
     float: false,
+    shrinking: false,
     videoRatio: 16 / 9,
     startPaused: false,
   }
@@ -166,6 +167,29 @@ export abstract class PlayerHost {
   protected endLoading() {
     this.loadingSeq++
     this.hideLoading()
+  }
+
+  /**
+   * 小窗 / 悬浮窗切换前，等页面按新布局（隐藏 header、播放器铺满）渲染完成，再改窗口或视图尺寸。
+   * macOS 的窗口缩放动画会占住主进程：动画结束后才推 state 的话，页面整个动画期间都是旧布局，
+   * header 会在小窗 / 悬浮窗里露出来（2026-12 实测约 400ms）。页面被隐藏时 rAF 不执行，靠超时兜底。
+   * 轮询的是客户端自己注入的 class，不读 YouTube DOM。
+   */
+  protected async waitPlayerLayout(cls: 'ytdc-mini' | 'ytdc-float', timeout = 300) {
+    // 窗口隐藏时（例如上次在小窗状态下关闭、重新打开视频时先进入小窗再显示）没什么可闪的，不必等
+    const win = this.hostWindow()
+    if (!win || !win.isVisible() || !this.documentReady) return
+    const wc = this.contents()
+    if (!wc || wc.isDestroyed()) return
+    await runScript(
+      wc,
+      `new Promise((resolve) => {
+        const done = () => requestAnimationFrame(() => requestAnimationFrame(resolve))
+        const check = () => (document.documentElement.classList.contains('${cls}') ? done() : requestAnimationFrame(check))
+        check()
+      })`,
+      timeout,
+    )
   }
 
   /** DOM 就绪后等两帧（首帧渲染）再移除，期间来了新的导航则不隐藏 */
@@ -247,6 +271,7 @@ export abstract class PlayerHost {
       pinned: s.pinned,
       mini: s.mini,
       float: s.float,
+      shrinking: s.shrinking,
       startPaused: s.startPaused,
       covered: this.coveredByBrowser,
     }
@@ -362,6 +387,12 @@ export abstract class PlayerHost {
     if (this.preMini.maximized) win.unmaximize()
     win.setMaximizable(false)
     win.setFullScreenable(false)
+    // 先切页面布局再缩放窗口：setBounds 的 macOS 动画会阻塞主进程，动画后再推 state 会慢一整段动画
+    this.state.mini = true
+    this.state.shrinking = true
+    this.pushState()
+    await this.waitPlayerLayout('ytdc-mini')
+    if (!this.state.mini || win.isDestroyed()) return
     const ratio = this.state.videoRatio
     const [mw, mh] = miniMinSize(ratio)
     win.setMinimumSize(mw, mh)
@@ -370,7 +401,7 @@ export abstract class PlayerHost {
     miniWindowState.manage(win)
     this.setPinned(true, true)
     setTrafficLightVisible(win, false)
-    this.state.mini = true
+    this.state.shrinking = false
     this.pushState()
     this.startCursorWatch(win)
     log.info(`[player] enter mini (${this.mode})`)
@@ -390,6 +421,7 @@ export abstract class PlayerHost {
     this.normalState().manage(win)
     if (this.preMini?.maximized) win.maximize()
     this.state.mini = false
+    this.state.shrinking = false
     this.setPinned(this.preMini?.pinned ?? false, true)
     setTrafficLightVisible(win, true)
     this.preMini = null
@@ -451,7 +483,7 @@ export abstract class PlayerHost {
 
   protected resetState() {
     this.stopCursorWatch()
-    Object.assign(this.state, { opened: false, shown: false, pinned: false, mini: false, float: false, startPaused: false })
+    Object.assign(this.state, { opened: false, shown: false, pinned: false, mini: false, float: false, shrinking: false, startPaused: false })
     this.preMini = null
     this.endLoading()
     this.syncMainState()
@@ -821,6 +853,7 @@ export class SingleWindowHost extends PlayerHost {
       )
       if (seq !== this.floatExitSeq || !this.state.float || wc.isDestroyed()) return
       this.state.float = false
+      this.state.shrinking = false
       this.state.shown = true
       view.setBorderRadius(0)
       this.layout()
@@ -906,8 +939,7 @@ export class SingleWindowHost extends PlayerHost {
     this.state.shown = false
     this.coverMain(false)
     setTrafficLight(main, MAIN_TRAFFIC_LIGHT)
-    this.enterFloat()
-    this.pushState()
+    void this.enterFloat()
     main.webContents.focus()
   }
 
@@ -917,11 +949,16 @@ export class SingleWindowHost extends PlayerHost {
     if (this.state.pinned) this.setPinned(false, true)
   }
 
-  private enterFloat() {
+  private async enterFloat() {
     const main = getMainWindow()
     const view = this.view
     if (!main || !view) return
     this.state.float = true
+    this.state.shrinking = true
+    this.pushState()
+    // 与 enterMini 一样先让页面切到悬浮窗布局，再缩小视图，避免 header 在悬浮窗里露出来
+    await this.waitPlayerLayout('ytdc-float')
+    if (!this.state.float || this.view !== view || main.isDestroyed()) return
     view.setBackgroundColor(FLOAT.background)
     if (IS_MAC) {
       // docs 9.7 第 5 条：macOS 视图位置和页面画面分别提交，先移除视图，50ms 后按悬浮窗尺寸重新挂载
@@ -930,12 +967,16 @@ export class SingleWindowHost extends PlayerHost {
         if (!this.state.float || this.view !== view || main.isDestroyed()) return
         this.layout()
         view.setBorderRadius(8)
+        this.state.shrinking = false
+        this.pushState()
         main.contentView.addChildView(view)
         this.raiseLoading()
       }, 50)
     } else {
       this.layout()
       view.setBorderRadius(8)
+      this.state.shrinking = false
+      this.pushState()
     }
   }
 
@@ -949,7 +990,7 @@ export class SingleWindowHost extends PlayerHost {
     main.contentView.removeChildView(view)
     this.endLoading()
     void view.webContents.loadURL('about:blank') // 保留 webContents，下次打开更快
-    Object.assign(this.state, { opened: false, shown: false, float: false })
+    Object.assign(this.state, { opened: false, shown: false, float: false, shrinking: false })
     this.coveredByBrowser = false
     this.coverMain(false)
     setTrafficLight(main, MAIN_TRAFFIC_LIGHT)

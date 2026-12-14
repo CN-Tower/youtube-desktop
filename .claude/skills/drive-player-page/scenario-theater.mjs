@@ -157,9 +157,35 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
   await ev(player, (y) => window.scrollTo(0, y), s.vh + 100)
   await sleep(1200)
   check('（前置）右下角播放器已显示', (await m()).corner)
+  // 窗口缩放动画期间页面要先切到小窗布局（隐藏 header）再缩放，按帧采样 header 有没有在小窗里露出过、
+  // 视频有没有在窗口比例和视频比例不一致时露出顶部空白（ytdc-cover 只在 shrinking 期间铺满）
+  await ev(player, () => {
+    window.__miniFlash = []
+    const t0 = performance.now()
+    let last = ''
+    const tick = () => {
+      const root = document.documentElement
+      const h = document.getElementById('ytdc-player-header')
+      const header = !!h && getComputedStyle(h).display !== 'none' && h.getBoundingClientRect().height > 0
+      const mini = root.classList.contains('ytdc-mini')
+      const v = document.querySelector('#movie_player video')?.getBoundingClientRect()
+      const gap = !!v && (v.top > 0 || v.height < innerHeight - 1)
+      const key = `${mini}|${header}|${gap}`
+      if (key !== last) {
+        window.__miniFlash.push({ t: Math.round(performance.now() - t0), mini, header, gap })
+        last = key
+      }
+      if (performance.now() - t0 < 3000) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
   await player.keyboard.press('s')
   await sleep(2500)
   s = await m()
+  const flash = await ev(player, () => window.__miniFlash.filter((f) => f.mini && f.header))
+  check('进入小窗过程中 header 没有在小窗里露出', Array.isArray(flash) && flash.length === 0, flash)
+  const gaps = await ev(player, () => window.__miniFlash.filter((f) => f.mini && f.gap))
+  check('进入小窗过程中视频始终铺满，没有露出顶部空白', Array.isArray(gaps) && gaps.length === 0, gaps)
   const fill = await ev(player, () => !!document.querySelector('#movie_player.ytdc-fill-player') && !document.querySelector('.ytdc-corner-player'))
   check('进入小窗：撤掉右下角样式，由小窗铺满接管', fill && !s.corner && s.mp.x === 0 && s.mp.y === 0 && near(s.mp.w, s.vw), s.mp)
   await shot('3-mini')

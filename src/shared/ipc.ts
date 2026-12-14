@@ -34,6 +34,8 @@ export interface PlayerPageState {
   mini: boolean
   /** 单窗口模式：主界面右下角悬浮窗 */
   float: boolean
+  /** 正在切到小窗 / 悬浮窗（窗口或视图还在缩放）；悬浮窗据此在切换期间让视频铺满，避免中途露出底色 */
+  shrinking: boolean
   /** 窗口模式切换后恢复播放：原来是暂停的，开始播放时立即暂停 */
   startPaused: boolean
   /** 单窗口模式：播放页被内置浏览器页盖住，暂停播放；露出来后继续（docs 9.3） */
