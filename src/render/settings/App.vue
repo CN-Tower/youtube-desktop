@@ -535,7 +535,7 @@ function openLink(url: string) {
               </div>
               <select
                 class="select"
-                :value="settings?.closeMainWindow ?? 'quit'"
+                :value="settings?.closeMainWindow ?? 'tray'"
                 :aria-label="t('whenClosingMain')"
                 @change="setCloseMain(($event.target as HTMLSelectElement).value)"
               >

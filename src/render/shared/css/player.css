@@ -352,10 +352,14 @@ html.ytdc-float:not(.ytdc-float-exiting) body {
 /* 悬浮窗恢复铺满的过渡（docs 9.7 第 4 条）：隐藏全部内容、背景透明。
    视图放大后、页面按新尺寸渲染出第一帧之前，窗口显示的是透明画面，不会在左上角闪出悬浮窗的旧画面 */
 html.ytdc-float-exiting,
-html.ytdc-float-exiting body {
+html.ytdc-float-exiting body,
+/* 退出小窗的过渡：隐藏全部内容、背景透明，窗口放大后不会在左上角闪出小窗的旧画面 */
+html.ytdc-mini-exiting,
+html.ytdc-mini-exiting body {
   background: transparent !important;
 }
-html.ytdc-float-exiting body { opacity: 0 !important; }
+html.ytdc-float-exiting body,
+html.ytdc-mini-exiting body { opacity: 0 !important; }
 
 /* 悬浮条（小窗、悬浮窗） */
 #ytdc-mini-bar {
@@ -427,4 +431,3 @@ html.ytdc-float .ytdc-mb-float-only { display: inline-flex; }
 html.ytdc-win.ytdc-mini .ytdc-mb-win-only { display: inline-flex; }
 html.ytdc-float #ytdc-mini-bar { cursor: grab; }
 html.ytdc-float.ytdc-float-dragging #ytdc-mini-bar { cursor: grabbing; }
-

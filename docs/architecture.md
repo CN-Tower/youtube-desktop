@@ -472,7 +472,7 @@ sequenceDiagram
 
 多窗口模式的区别只在第 11 到 12 步：创建或复用播放窗口，然后 `presentWindow`。上次在小窗状态下关闭的，先在隐藏状态下进入小窗再显示，避免窗口先大后小。
 
-### 6.4 悬浮窗恢复铺满（单窗口模式）
+### 6.4 小窗 / 悬浮窗的进入、恢复与退出
 
 视图直接放大的话，页面按新尺寸出第一帧之前，左上角会闪一下悬浮窗的旧画面。所以恢复过程分成"隐藏 → 放大 → 等页面确认 → 显示"四步，由主进程和页面握手完成（方案 9.7）：
 
@@ -499,7 +499,29 @@ sequenceDiagram
 
 过渡用序号 `floatExitSeq` 标识。过渡期间回到悬浮窗、关闭或销毁播放页时，序号递增，进行中的过渡全部作废。
 
-反过来缩为小窗或悬浮窗时，也是先推 `player:state`（`shrinking: true`）并等页面按新布局渲染两帧（`waitPlayerLayout()`，轮询客户端注入的 class），再缩放窗口或视图：`setBounds(..., true)` 的 macOS 缩放动画会阻塞主进程，若动画结束后才推状态，header 会在小窗 / 悬浮窗里露出整个动画时长。小窗期间页面一直用 `ytdc-cover` 让视频 cover 铺满（小窗按视频比例锁定窗口，静止时与 contain 等价），避免进入 / 退出小窗时窗口已缩放而 YouTube 还没重排的那几帧露出底色或把视频缩在角落；悬浮窗固定 16:9，只在 `shrinking` 期间铺满，缩放到目标尺寸后主进程推 `shrinking: false` 移除类名，非 16:9 视频静止时仍保留黑边。等待期间状态被撤销（退出小窗、关闭播放页）时放弃这次缩放。
+反过来缩为小窗或悬浮窗时，也是先推 `player:state`（`shrinking: true`）并等页面按新布局渲染两帧（`waitPlayerLayout()`，轮询客户端注入的 class），再缩放窗口或视图：`setBounds(..., true)` 的 macOS 缩放动画会阻塞主进程，若动画结束后才推状态，header 会在小窗 / 悬浮窗里露出整个动画时长。进入过渡期间也显示加载图（窗口可见且页面就绪时），并等页面按目标尺寸渲染两帧后再收起，盖住刚进入时的页面重排抖动；加载图的收起同样由 `finishTransitionLoading()` 处理，期间开始新导航时交给 `dom-ready`。小窗期间页面一直用 `ytdc-cover` 让视频 cover 铺满（小窗按视频比例锁定窗口，静止时与 contain 等价），避免进入 / 退出小窗时窗口已缩放而 YouTube 还没重排的那几帧露出底色或把视频缩在角落；悬浮窗固定 16:9，只在 `shrinking` 期间铺满，缩放到目标尺寸后主进程推 `shrinking: false` 移除类名，非 16:9 视频静止时仍保留黑边。等待期间状态被撤销（退出小窗、关闭播放页）时放弃这次缩放。
+
+**退出小窗**（两种模式共用，`PlayerHost.exitMini()`）的过渡与悬浮窗恢复铺满同一套思路，避免窗口放大后在左上角闪出小窗布局的旧画面：
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant H as PlayerHost
+    participant Win as 窗口
+    participant PV as 播放页
+
+    H->>H: 显示加载图（beginLoading）
+    H->>PV: executeJavaScript：加上 ytdc-mini-exiting，等两帧
+    Note over PV: 页面内容和背景透明，旧画面不再显示
+    H->>Win: 恢复窗口尺寸、最小尺寸、最大化、置顶
+    H->>PV: player:state（mini 为 false）
+    PV->>PV: 切回正常布局，渲染两帧并再等 120ms
+    PV->>H: player:mini-exit-ready
+    H->>PV: 去掉 ytdc-mini-exiting
+    H->>H: 收起加载图
+```
+
+过渡用序号 `miniExitSeq` 标识。关闭、销毁播放页时调用 `cancelMiniExit()` 作废进行中的过渡并去掉隐藏类；隐藏等待 300ms、页面就绪等待 500ms 均有超时兜底。窗口隐藏或页面还没 `dom-ready` 时跳过过渡，直接同步恢复尺寸（关闭多窗口播放页先隐藏窗口就是这种情况）。过渡期间窗口大小在变、页面在重排，加载图盖在最上层，收起逻辑和悬浮窗恢复铺满一致（新导航由 `dom-ready` 负责收起）。
 
 ### 6.5 切换窗口模式
 
@@ -692,7 +714,7 @@ flowchart LR
 | 方面 | macOS | Windows | Linux |
 | --- | --- | --- | --- |
 | 标题栏 | `titleBarStyle: 'hidden'` 加交通灯。主窗口交通灯在 `{16, 28}`，播放页和浏览器在 `{12, 16}`（macOS 26 起为 `{12, 17}`） | 无标题栏，三键在页面 DOM 里自绘（`window-controls.ts`） | 与 Windows 相同 |
-| 关闭主窗口 | 默认隐藏到菜单栏图标（v2 迁移），可改为退出 | 默认退出，可改为隐藏到托盘 | 与 Windows 相同 |
+| 关闭主窗口 | 默认隐藏到托盘（新用户及 v2 迁移），可改为退出 | 同左 | 同左 |
 | 所有窗口关闭后 | 不退出；点 Dock 图标重新显示或重建主窗口 | 退出 | 退出 |
 | 菜单与导航快捷键 | 应用菜单：`Cmd+[`、`Cmd+]`、`Cmd+R`、`Cmd+,` | 无菜单栏，`before-input-event` 处理 `Alt+←/→`、`Ctrl+R`、`F5` | 无菜单栏，暂无导航快捷键 |
 | 托盘图标 | `MacTemplate.png`，模板图，跟随菜单栏深浅色 | `WinTemplate.png` | `WinTemplate.png` |

@@ -189,9 +189,41 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
   const fill = await ev(player, () => !!document.querySelector('#movie_player.ytdc-fill-player') && !document.querySelector('.ytdc-corner-player'))
   check('进入小窗：撤掉右下角样式，由小窗铺满接管', fill && !s.corner && s.mp.x === 0 && s.mp.y === 0 && near(s.mp.w, s.vw), s.mp)
   await shot('3-mini')
+  // 退出小窗：先隐藏页面内容再恢复窗口，页面切回正常布局并渲染完成后才显示。按帧采样确认
+  // 经过隐藏阶段，且隐藏覆盖了“窗口已恢复、页面还在小窗布局”的切换
+  await ev(player, () => {
+    window.__miniExitFrames = []
+    const t0 = performance.now()
+    let last = ''
+    const tick = () => {
+      const root = document.documentElement
+      const mini = root.classList.contains('ytdc-mini')
+      const exiting = root.classList.contains('ytdc-mini-exiting')
+      const opacity = getComputedStyle(document.body).opacity
+      const key = `${mini}|${exiting}|${opacity}|${innerWidth}`
+      if (key !== last) {
+        window.__miniExitFrames.push({ w: innerWidth, mini, exiting, opacity })
+        last = key
+      }
+      if (performance.now() - t0 < 3000) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
   await player.keyboard.press('Escape')
   await sleep(2500)
   s = await m()
+  const exitFrames = await ev(player, () => window.__miniExitFrames)
+  const hiddenExit = Array.isArray(exitFrames) ? exitFrames.filter((f) => f.exiting) : []
+  check(
+    '退出小窗：隐藏覆盖窗口和页面布局的切换',
+    hiddenExit.length > 0 && hiddenExit.some((f) => f.w > 600 && !f.mini) && hiddenExit.every((f) => f.opacity === '0'),
+    hiddenExit.slice(0, 5),
+  )
+  const exitEnd = await ev(player, () => ({
+    exiting: document.documentElement.classList.contains('ytdc-mini-exiting'),
+    opacity: getComputedStyle(document.body).opacity,
+  }))
+  check('退出小窗后隐藏类已移除、页面可见', exitEnd && !exitEnd.exiting && exitEnd.opacity === '1', exitEnd)
   check('退出小窗后布局正常（小窗会把页面滚回顶部）', !s.corner && s.mp.y === 48 && near(s.mp.h, s.vh - 48), { scrollY: s.scrollY, mp: s.mp })
 
   // 10. 窄窗口：宽度按 40vw 收窄。单窗口模式主窗口最小 1000×640，多窗口模式播放窗口最小 640×400，

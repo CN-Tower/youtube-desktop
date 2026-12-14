@@ -47,7 +47,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   version: 2,
   windowMode: 'single',
-  closeMainWindow: 'quit',
+  closeMainWindow: 'tray',
   mainTheme: 'system',
   playerTheme: 'follow',
   zoom: 100,

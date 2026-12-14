@@ -302,7 +302,7 @@ function registerIpc() {
   onSend('player:go-main', () => players.current.goMain())
   onSend('player:toggle-pin', () => players.current.togglePin())
   onSend('player:enter-mini', () => void players.current.enterMini())
-  onSend('player:exit-mini', () => players.current.exitMini())
+  onSend('player:exit-mini', () => void players.current.exitMini())
   onSend('player:toggle-mini', () => players.current.toggleMini())
   onSend('player:close', () => void players.current.closePage())
   onSend('player:open-page', () => players.current.openPageFromMain())
@@ -312,6 +312,7 @@ function registerIpc() {
     openSettingsInMain('window')
   })
   onSend('player:float-exit-ready', () => players.current.floatExitReady())
+  onSend('player:mini-exit-ready', () => players.current.miniExitReady())
   onSend('player:video-ratio', (ratio) => players.current.setVideoRatio(Number(ratio)))
   onSend('player:float-drag', (p) => {
     if (p && (p.phase === 'start' || p.phase === 'move' || p.phase === 'end')) players.current.floatDrag(p.phase)

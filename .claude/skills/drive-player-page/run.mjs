@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 
 const { values: opt } = parseArgs({
@@ -20,7 +20,7 @@ const { values: opt } = parseArgs({
   },
 })
 
-const here = path.dirname(new URL(import.meta.url).pathname)
+const here = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.resolve(opt.repo)
 const require = createRequire(path.join(repo, 'package.json'))
 const { _electron: electron } = require('playwright')

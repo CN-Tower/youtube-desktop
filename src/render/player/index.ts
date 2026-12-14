@@ -96,6 +96,7 @@ export function startPlayerPage() {
   const applyState = (next: PlayerPageState) => {
     const coverChanged = next.covered !== state.covered
     const floatExited = state.float && !next.float
+    const miniExited = state.mini && !next.mini
     const layoutChanged = next.mini !== state.mini || next.float !== state.float
     state = next
     htmlClass('ytdc-embedded', state.embedded)
@@ -110,6 +111,14 @@ export function startPlayerPage() {
       // 悬浮窗恢复铺满：主进程先隐藏页面内容再放大视图。等完整布局渲染两帧（再加一点余量）后
       // 通知主进程显示，避免放大后在左上角闪出悬浮窗的旧画面（docs 9.7 第 4 条）
       const ready = () => jsb.send('player:float-exit-ready')
+      if (document.visibilityState === 'visible') {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ready, 120)))
+      } else ready()
+    }
+    if (miniExited) {
+      // 退出小窗：主进程先隐藏页面内容再恢复窗口。等正常布局渲染两帧（再加一点余量）后
+      // 通知主进程显示，避免放大后在窗口左上角闪出小窗的旧画面
+      const ready = () => jsb.send('player:mini-exit-ready')
       if (document.visibilityState === 'visible') {
         requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ready, 120)))
       } else ready()

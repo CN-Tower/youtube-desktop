@@ -146,6 +146,8 @@ export interface SendChannels {
   'player:open-settings': void
   /** 单窗口：悬浮窗恢复铺满的过渡中，页面已按完整布局渲染完成 */
   'player:float-exit-ready': void
+  /** 小窗退出的过渡中，页面已按正常布局渲染完成 */
+  'player:mini-exit-ready': void
   'player:video-ratio': number
   'player:float-drag': { phase: FloatDragPhase }
   /** 小窗悬浮条是否显示，macOS 交通灯随之显示 / 隐藏 */
@@ -253,6 +255,7 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   'player:restore': PLAYER,
   'player:open-settings': PLAYER,
   'player:float-exit-ready': PLAYER,
+  'player:mini-exit-ready': PLAYER,
   'player:video-ratio': PLAYER,
   'player:float-drag': PLAYER,
   'player:bar-visible': PLAYER,

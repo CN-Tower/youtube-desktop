@@ -682,7 +682,7 @@ html.ytdc-modal-open *:not(#ytdc-window-controls):not(#ytdc-window-controls *) {
 | 分组 | 设置项 | 取值 | 默认 | 生效方式 |
 | --- | --- | --- | --- | --- |
 | 通用 | 开机自启 | 开 / 关 | 关 | 立即；通过 `app.setLoginItemSettings` 注册登录项（开发模式跳过） |
-| 通用 | 关闭主窗口时 | 隐藏到托盘 / 退出客户端 | Windows 退出客户端；macOS 隐藏到托盘 | 立即；macOS v1 配置迁移为隐藏到托盘 |
+| 通用 | 关闭主窗口时 | 隐藏到托盘 / 退出客户端 | 新用户默认隐藏到托盘，可改为退出客户端；已有配置保持原值 | 立即；macOS v1 配置迁移为隐藏到托盘 |
 | 通用 · 语言 | 客户端语言 | 中文 / 英语 | 中文 | 切换后自动重新加载页面（无需重启）；客户端 UI 和 YouTube 界面语言一起切换（7.13） |
 | 通用 · 图形 | 禁用GPU加速 | 开 / 关 | 关 | 重启客户端后生效；启动时在 app ready 之前调用 `app.disableHardwareAcceleration()`；与启动值不同时底部显示重启按钮 |
 | 外观 · 主题 | 主界面主题 | 跟随系统 / 浅色 / 深色 | 跟随系统 | 立即；主窗口页面、客户端 UI、窗口底色和本地页面一起切换，页面重新加载（7.12） |
@@ -1115,7 +1115,8 @@ function exitMini() {
 ```
 
 - 先推 `player:state` 并等页面按小窗布局渲染完，再 `setBounds`：`setBounds(..., true)` 的 macOS 缩放动画会阻塞主进程，若动画结束后才推状态，页面在整个动画期间还是旧布局，header 会在小窗里露出约 400ms（2026-12 实测）。等待由 `waitPlayerLayout()` 完成：轮询页面上的 `ytdc-mini` class，再等两帧，超时 300ms；页面还没 `dom-ready`（例如隐藏状态复用窗口）时不等。悬浮窗（9.4）进入时同理，等 `ytdc-float`。
-- 小窗里页面始终给 `<html>` 加 `ytdc-cover`，让视频用 `cover` 裁切铺满播放器：小窗窗口按视频比例锁定，静止时 cover 和 contain 效果一样；进入小窗、退出小窗后窗口已经缩放但 YouTube 还按旧尺寸摆视频的那几帧，这样既不会露出 header 位置的页面底色，视频也不会缩在窗口角落。悬浮窗固定 16:9、可能长期和视频比例不一致，只在切换过程中（`player:state.shrinking` 为 true）铺满，缩放到目标尺寸后主进程推 `shrinking: false` 移除类名，非 16:9 视频仍保留原本的黑边。
+- 进入小窗 / 悬浮窗的过渡期间显示加载图（窗口可见且页面就绪时），等窗口中页面按目标尺寸再渲染两帧后收起，盖住刚进入时的页面重排抖动；加载图收起由 `finishTransitionLoading()` 统一处理，期间开始新导航时交给 `dom-ready`。
+- 小窗里页面始终给 `<html>` 加 `ytdc-cover`，让视频用 `cover` 裁切铺满播放器：小窗窗口按视频比例锁定，静止时 cover 和 contain 效果一样；进入小窗时窗口已经缩放但 YouTube 还按旧尺寸摆视频的那几帧，这样既不会露出 header 位置的页面底色，视频也不会缩在窗口角落（退出小窗的过渡见下文）。悬浮窗固定 16:9、可能长期和视频比例不一致，只在切换过程中（`player:state.shrinking` 为 true）铺满，缩放到目标尺寸后主进程推 `shrinking: false` 移除类名，非 16:9 视频仍保留原本的黑边。
 - 小窗尺寸按视频比例计算，长边 480px：横屏 16:9 为 480×270，竖屏（Shorts）为 270×480。
 - 宽高比来自页面：preload 在捕获阶段监听 `loadedmetadata`，读取 `videoWidth / videoHeight` 后发 `player:video-ratio`。小窗期间换了比例不同的视频，保持宽度不变，重算高度并重新 `setAspectRatio`。
 - 小窗状态写入 `miniWindowState`。关闭播放窗口时正处于小窗的，下次打开视频仍以小窗打开（与参考项目一致）。
@@ -1146,6 +1147,7 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 - Shorts 页的播放器不是 `#movie_player`（M0 确认选择器，候选 `#shorts-player`），选择器放在 `selectors.ts`。
 - Shorts 在小窗 / 悬浮窗里居中：隐藏 header 后，`ytd-page-manager` 仍带 48px 上边距，短片卡片固定 315px 宽且带 `contain: size layout`，铺满的播放器会以卡片为定位基准而偏移。`player.css` 在小窗 / 悬浮窗类下把页面 manager 的上边距设为 0、`#shorts-container` 用 `overflow: clip` 阻止横向滚动、去掉 `.reel-video-in-sequence-new` 的 `contain`，进入时再复位页面滚动，播放器和视频居中。
 - 退出小窗时去掉类名，再派发一次 `resize`。
+- 退出小窗的过渡：窗口放大后、页面按新尺寸出第一帧之前，显示的还是小窗布局的旧画面，会缩在放大后窗口的左上角。`exitMini()` 先显示加载图，再给页面加 `ytdc-mini-exiting`（背景透明、`body` 透明度 0）并等两帧，再恢复窗口尺寸、推 `player:state { mini: false }`；页面按正常布局渲染两帧并再等 120ms 后发 `player:mini-exit-ready`，主进程收到后去掉隐藏类并收起加载图。等待有超时兜底（隐藏 300ms / 渲染就绪 500ms），关闭或销毁播放页时取消过渡。窗口隐藏或页面还没 `dom-ready` 时跳过过渡，直接恢复尺寸（8.8 关闭多窗口播放页时窗口先隐藏）。
 
 **悬浮条**
 
@@ -1337,11 +1339,11 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- 尺寸 368×207（参考项目 `PLAYER_FLOAT`），默认距内容区右边缘 80px（24px 边距 + 44px 悬浮按钮 + 12px 间距）、下边缘 24px。右侧留出的位置给主界面的右下角悬浮按钮，默认不遮挡（7.10）。
+- 尺寸 368×207（参考项目 `PLAYER_FLOAT`），默认距内容区右边缘 96px（24px 边距 + 44px 悬浮按钮 + 12px 间距 + 16px 页面经典滚动条）、下边缘 24px。右侧留出的位置给主界面的右下角悬浮按钮，默认不遮挡（7.10）。
 - 可移动范围：内容区内、masthead 下方（y ≥ 64）。Windows 下主页面的拖拽区域会盖过视图（9.7 第 1 条），悬浮窗不能移到 header 上。
 - 位置按到右、下边缘的距离记录，主窗口改变大小时保持在右下角；只保存在内存。
 - 页面布局：`player:state.float` 为 true 时加 `ytdc-float`，样式与小窗相同（播放器铺满视口，8.6，含 Shorts 居中处理），再加圆角 8px。
-- 进入悬浮窗也和小窗一样先让页面切到 `ytdc-float` 布局、渲染完再缩小视图（8.6 的 `waitPlayerLayout()`），否则 header 会先露在悬浮窗里再消失；切换期间用 `player:state.shrinking` + `ytdc-cover` 让视频铺满，避免先空出一块（2026-12 修复）。
+- 进入悬浮窗也和小窗一样先让页面切到 `ytdc-float` 布局、渲染完再缩小视图（8.6 的 `waitPlayerLayout()`），否则 header 会先露在悬浮窗里再消失；切换期间用 `player:state.shrinking` + `ytdc-cover` 让视频铺满，避免先空出一块（2026-12 修复）。进入过渡期间同样显示加载图，等视图按悬浮窗尺寸渲染两帧后再收起。
 - 背景：固定黑底，不跟随主题。页面 `html`、`body` 和播放视图底色在悬浮窗期间都是黑色（恢复铺满的过渡里仍为透明）。
 - 顶部悬浮条：渐变背景，左侧标题，右侧"恢复"（⤢，调用 `show()`）和"关闭"（✕，调用 `closePlayer()`）。悬停显示，与 YouTube 控制栏同步。
 - 恢复铺满的过渡（9.7 第 4 条）：`show()` 先给页面加 `ytdc-float-exiting`（背景透明、`body` 透明度 0）并等两帧，视图背景设为透明后原地放大；页面收到 `player:state.float = false` 后切换为完整布局，渲染两帧、再等 120ms 后发 `player:float-exit-ready`，主进程收到后移除隐藏类、恢复视图背景并聚焦。等待有超时兜底（隐藏 300ms / 完整布局 500ms），过渡期间回到悬浮窗或关闭播放页会作废这次过渡。
@@ -1369,7 +1371,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | macOS 红灯、`Cmd+W` | 关闭当前聚焦的窗口 | 播放页铺满时：`closePlayer()` 后按设置隐藏到托盘或退出客户端；主界面显示时：同左（悬浮窗随之隐藏） |
 | 主窗口 ✕ | 按设置隐藏到托盘或退出客户端 | 同左；悬浮窗随主窗口处理 |
 
-默认迁移后 macOS 上主窗口关闭会隐藏到托盘（菜单栏），点 Dock 图标或托盘图标重新显示主界面；也可以在设置里改为退出客户端。macOS 点击托盘图标直接显示主界面，不弹出菜单；右键或 Ctrl+点击才弹出菜单（显示主界面、退出客户端）。Windows / Linux 左键显示主界面，右键弹出菜单。三端都是启动后就创建并常驻托盘图标，与"关闭主窗口时"设置无关（设为退出客户端时关闭窗口仍会退出并销毁托盘）。
+新用户，以及 macOS 上从 v1 迁移的旧配置，默认隐藏主窗口到托盘，点 Dock 图标或托盘图标重新显示主界面；也可以在设置里改为退出客户端。macOS 点击托盘图标直接显示主界面，不弹出菜单；右键或 Ctrl+点击才弹出菜单（显示主界面、退出客户端）。Windows / Linux 左键显示主界面，右键弹出菜单。三端都是启动后就创建并常驻托盘图标，与"关闭主窗口时"设置无关（设为退出客户端时关闭窗口仍会退出并销毁托盘）。
 
 ### 9.7 参考项目踩过的坑
 
@@ -1410,6 +1412,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `player:open-page` | 页面 → 主进程 | - | main | 主界面"打开播放页"按钮：多窗口聚焦播放窗口，单窗口悬浮窗恢复铺满 |
 | `player:open-settings` | 页面 → 主进程 | - | player | 播放页 header 的设置按钮：先 `goMain()` 切到主窗口，再推送 `settings:open { tab: 'window' }` |
 | `player:float-exit-ready` | 页面 → 主进程 | - | player | 单窗口悬浮窗恢复铺满：页面已在完整布局下渲染，可以显示（9.4 / 9.7） |
+| `player:mini-exit-ready` | 页面 → 主进程 | - | player | 退出小窗：页面已按正常布局渲染，可以移除隐藏类（8.6） |
 | `player:video-ratio` | 页面 → 主进程 | `number` | player | 小窗锁定比例 |
 | `player:float-drag` | 页面 → 主进程 | `{ phase: 'start' \| 'move' \| 'end' }` | player | 只在悬浮窗状态处理 |
 | `player:state` | 主进程 → 页面 | `{ embedded, pinned, mini, float, shrinking, startPaused, covered }` | - | 变化时推送；`covered`：单窗口模式被内置浏览器页盖住，播放页暂停（9.3）；`shrinking`：正在切到小窗 / 悬浮窗，页面让视频铺满（8.6） |
@@ -1476,7 +1479,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   version: 2,
   windowMode: 'single',
-  closeMainWindow: 'quit',
+  closeMainWindow: 'tray',
   mainTheme: 'system',
   playerTheme: 'follow',
   zoom: 100,
@@ -1489,7 +1492,7 @@ export const DEFAULT_SETTINGS: Settings = {
 ```
 
 - 用 electron-store 的 `schema`（JSON Schema）校验，读到非法值时回退默认值并打日志。
-- `version` 用于以后迁移。v1 → v2：macOS 上原来这个设置不可用、配置里的 `quit` 都是默认值，迁移为 `tray`（隐藏到托盘）；Windows 保持 `quit`。
+- `version` 用于以后迁移。v1 → v2：macOS 上原来这个设置不可用、配置里的 `quit` 都是默认值，迁移为 `tray`（隐藏到托盘）；Windows 保持 `quit`。新安装不再写入旧默认值，直接使用默认的 `tray`。
 - 代理：`system` 对应 `session.setProxy({ mode: 'system' })`，`direct` 对应 `{ mode: 'direct' }`，`custom` 对应 `{ proxyRules: url, proxyBypassRules: '<local>' }`。切换后重新加载主窗口和播放页。
 - 开机自启：启动时和设置变化时调用 `configureLoginItem()` → `app.setLoginItemSettings({ openAtLogin })`；开发模式（`!app.isPackaged`）跳过，避免把 Electron 二进制写进登录项。
 - 禁用 GPU 加速：主进程在 `app.whenReady()` 之前读取 `disableGpu`，为 true 时调用 `app.disableHardwareAcceleration()`；修改后需要重启客户端。`app:info` 返回本次启动实际应用的 `disableGpuApplied`，设置弹窗用它判断底部是否显示重启按钮。

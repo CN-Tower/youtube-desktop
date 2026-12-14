@@ -57,8 +57,12 @@ export interface HostCallbacks {
  * width / height 是悬浮窗尺寸。background：悬浮窗固定黑底，不跟随主题（docs 9.4）
  */
 const FLOAT = { width: 368, height: 207, margin: 24, minTop: 64, background: '#000000' }
-/** 主界面右下角悬浮按钮的宽度和间距：悬浮窗默认位置让出这一块，不盖住按钮（docs 9.4） */
-const FLOAT_BUTTON = { width: 44, gap: 12 }
+/**
+ * 主界面右下角悬浮按钮的宽度、间距和页面滚动条宽度：悬浮窗默认位置让出这一块，不盖住按钮（docs 9.4）。
+ * 按钮的 right 相对页面 clientWidth（经典滚动条占 16px），悬浮窗位置按窗口内容区宽度算，
+ * 所以要多让出滚动条的 16px。
+ */
+const FLOAT_BUTTON = { width: 44, gap: 12, scrollbar: 16 }
 const BAR_HEIGHT = 48
 
 function sameVideo(a: string, b: string) {
@@ -109,6 +113,10 @@ export abstract class PlayerHost {
     startPaused: false,
   }
   private preMini: { maximized: boolean; pinned: boolean } | null = null
+  /** 小窗退出的过渡：序号用于作废进行中的过渡，waiter 等页面按正常布局渲染完成 */
+  private miniExitSeq = 0
+  private miniExitWaiter: (() => void) | null = null
+  private miniExiting = false
   private cursorTimer: NodeJS.Timeout | null = null
   private lastHover = ''
   /** 上一次发给主页面的悬浮按钮状态，避免重复推送 */
@@ -169,6 +177,14 @@ export abstract class PlayerHost {
     this.hideLoading()
   }
 
+  /** 过渡结束收起加载图：期间开始了新的导航时交给导航的 dom-ready 收起 */
+  protected finishTransitionLoading(token: number) {
+    if (!token || this.loadingSeq !== token) return
+    const wc = this.contents()
+    const pending = !!wc && !wc.isDestroyed() && !this.documentReady && wc.isLoading()
+    if (!pending) this.endLoading()
+  }
+
   /**
    * 小窗 / 悬浮窗切换前，等页面按新布局（隐藏 header、播放器铺满）渲染完成，再改窗口或视图尺寸。
    * macOS 的窗口缩放动画会占住主进程：动画结束后才推 state 的话，页面整个动画期间都是旧布局，
@@ -190,6 +206,40 @@ export abstract class PlayerHost {
       })`,
       timeout,
     )
+  }
+
+  /** 取消小窗退出的过渡：关闭 / 销毁播放页时调用，恢复页面内容 */
+  protected cancelMiniExit() {
+    this.miniExitSeq++
+    this.miniExiting = false
+    const waiter = this.miniExitWaiter
+    this.miniExitWaiter = null
+    waiter?.()
+    const wc = this.contents()
+    if (wc && !wc.isDestroyed()) {
+      void runScript(wc, `document.documentElement.classList.remove('ytdc-mini-exiting')`, 300)
+    }
+  }
+
+  /** 页面完成小窗退出后的正常布局渲染（player:mini-exit-ready） */
+  miniExitReady() {
+    const waiter = this.miniExitWaiter
+    this.miniExitWaiter = null
+    waiter?.()
+  }
+
+  /** 等待页面的正常布局渲染通知，超时兜底 */
+  private waitMiniExitReady(timeout: number) {
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        this.miniExitWaiter = null
+        resolve()
+      }, timeout)
+      this.miniExitWaiter = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+    })
   }
 
   /** DOM 就绪后等两帧（首帧渲染）再移除，期间来了新的导航则不隐藏 */
@@ -377,7 +427,7 @@ export abstract class PlayerHost {
 
   async enterMini() {
     const win = this.hostWindow()
-    if (!win || this.state.mini || !this.canEnterMini()) return
+    if (!win || this.state.mini || this.miniExiting || !this.canEnterMini()) return
     if (win.isFullScreen()) {
       win.setFullScreen(false)
       await waitEvent(win, 'leave-full-screen')
@@ -387,50 +437,92 @@ export abstract class PlayerHost {
     if (this.preMini.maximized) win.unmaximize()
     win.setMaximizable(false)
     win.setFullScreenable(false)
+    const loadingToken = win.isVisible() && this.documentReady ? this.beginLoading() : 0
     // 先切页面布局再缩放窗口：setBounds 的 macOS 动画会阻塞主进程，动画后再推 state 会慢一整段动画
-    this.state.mini = true
-    this.state.shrinking = true
-    this.pushState()
-    await this.waitPlayerLayout('ytdc-mini')
-    if (!this.state.mini || win.isDestroyed()) return
-    const ratio = this.state.videoRatio
-    const [mw, mh] = miniMinSize(ratio)
-    win.setMinimumSize(mw, mh)
-    win.setBounds(miniWindowState.boundsFor(ratio, win), IS_MAC && win.isVisible())
-    win.setAspectRatio(ratio)
-    miniWindowState.manage(win)
-    this.setPinned(true, true)
-    setTrafficLightVisible(win, false)
-    this.state.shrinking = false
-    this.pushState()
-    this.startCursorWatch(win)
-    log.info(`[player] enter mini (${this.mode})`)
+    try {
+      this.state.mini = true
+      this.state.shrinking = true
+      this.pushState()
+      await this.waitPlayerLayout('ytdc-mini')
+      if (!this.state.mini || this.miniExiting || win.isDestroyed()) return
+      const ratio = this.state.videoRatio
+      const [mw, mh] = miniMinSize(ratio)
+      win.setMinimumSize(mw, mh)
+      win.setBounds(miniWindowState.boundsFor(ratio, win), IS_MAC && win.isVisible())
+      win.setAspectRatio(ratio)
+      miniWindowState.manage(win)
+      this.setPinned(true, true)
+      setTrafficLightVisible(win, false)
+      this.state.shrinking = false
+      this.pushState()
+      // 等页面按小窗尺寸渲染两帧再收起加载图
+      await this.waitPlayerLayout('ytdc-mini')
+      if (!this.state.mini || win.isDestroyed()) return
+      this.startCursorWatch(win)
+      log.info(`[player] enter mini (${this.mode})`)
+    } finally {
+      this.finishTransitionLoading(loadingToken)
+    }
   }
 
-  exitMini() {
+  /**
+   * 退出小窗。窗口放大后、页面按新尺寸出第一帧之前，显示的还是小窗布局的旧画面，
+   * 会缩在放大后窗口的左上角（2026-12 用户反馈）。和悬浮窗恢复铺满一样，先把页面内容隐藏为透明，
+   * 等隐藏渲染出来再恢复窗口、让页面切回正常布局，页面渲染完成后再显示。
+   * immediate：关闭 / 销毁播放页时恢复尺寸即可，不需要过渡。
+   */
+  async exitMini(immediate = false) {
     const win = this.hostWindow()
-    if (!win || !this.state.mini) return // 幂等，多个入口都会调用
+    if (!win || !this.state.mini || this.miniExiting) return // 幂等，多个入口都会调用
+    this.miniExiting = true
+    const seq = ++this.miniExitSeq
+    const wc = this.contents()
+    const pre = this.preMini
     this.stopCursorWatch()
     miniWindowState.unmanage()
-    win.setAspectRatio(0)
-    win.setMaximizable(true)
-    win.setFullScreenable(true)
-    const [mw, mh] = this.normalMinSize()
-    win.setMinimumSize(mw, mh)
-    win.setBounds(this.normalState().bounds(), IS_MAC && win.isVisible())
-    this.normalState().manage(win)
-    if (this.preMini?.maximized) win.maximize()
-    this.state.mini = false
-    this.state.shrinking = false
-    this.setPinned(this.preMini?.pinned ?? false, true)
-    setTrafficLightVisible(win, true)
-    this.preMini = null
-    this.pushState()
-    log.info(`[player] exit mini (${this.mode})`)
+    const animated = !immediate && win.isVisible() && this.documentReady && !!wc && !wc.isDestroyed()
+    // 过渡期间窗口大小会变化、页面还在重排，先盖一层加载图，避免露出空白 / 主题底色
+    const loadingToken = animated ? this.beginLoading() : 0
+    try {
+      if (animated) {
+        await runScript(
+          wc!,
+          `(async () => {
+            document.documentElement.classList.add('ytdc-mini-exiting')
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            return true
+          })()`,
+          300,
+        )
+      }
+      if (seq !== this.miniExitSeq || win.isDestroyed() || !this.state.mini) return
+      win.setAspectRatio(0)
+      win.setMaximizable(true)
+      win.setFullScreenable(true)
+      const [mw, mh] = this.normalMinSize()
+      win.setMinimumSize(mw, mh)
+      win.setBounds(this.normalState().bounds(), IS_MAC && win.isVisible())
+      this.normalState().manage(win)
+      if (pre?.maximized) win.maximize()
+      this.state.mini = false
+      this.state.shrinking = false
+      this.setPinned(pre?.pinned ?? false, true)
+      setTrafficLightVisible(win, true)
+      this.preMini = null
+      this.pushState()
+      log.info(`[player] exit mini (${this.mode})`)
+      if (!animated || seq !== this.miniExitSeq || !wc || wc.isDestroyed()) return
+      await this.waitMiniExitReady(500)
+      if (seq !== this.miniExitSeq || win.isDestroyed() || !wc || wc.isDestroyed()) return
+      await runScript(wc, `document.documentElement.classList.remove('ytdc-mini-exiting')`, 300)
+    } finally {
+      if (seq === this.miniExitSeq) this.miniExiting = false
+      this.finishTransitionLoading(loadingToken)
+    }
   }
 
   toggleMini() {
-    if (this.state.mini) this.exitMini()
+    if (this.state.mini) void this.exitMini()
     else void this.enterMini()
   }
 
@@ -482,6 +574,7 @@ export abstract class PlayerHost {
   }
 
   protected resetState() {
+    this.cancelMiniExit()
     this.stopCursorWatch()
     Object.assign(this.state, { opened: false, shown: false, pinned: false, mini: false, float: false, shrinking: false, startPaused: false })
     this.preMini = null
@@ -657,7 +750,8 @@ export class MultiWindowHost extends PlayerHost {
     const wasMini = this.state.mini
     getStore().set('windowState.playerWasMini', wasMini)
     win.hide()
-    if (wasMini) this.exitMini()
+    this.cancelMiniExit()
+    if (wasMini) await this.exitMini(true)
     if (this.state.pinned) this.setPinned(false, true)
     this.endLoading()
     void win.webContents.loadURL('about:blank') // 停止播放、释放页面内存
@@ -678,7 +772,8 @@ export class MultiWindowHost extends PlayerHost {
   async destroy() {
     const win = this.hostWindow()
     if (!win) return this.resetState()
-    if (this.state.mini) this.exitMini()
+    this.cancelMiniExit()
+    if (this.state.mini) await this.exitMini(true)
     if (this.state.pinned) this.setPinned(false, true)
     playerWindowState.unmanage()
     this.loading.destroy()
@@ -697,7 +792,10 @@ export class SingleWindowHost extends PlayerHost {
   private view: WebContentsView | null = null
   private loading = new LoadingView()
   /** 悬浮窗位置按到内容区右、下边缘的距离记录，只保存在内存；默认在按钮左侧（docs 9.4） */
-  private floatPos = { right: FLOAT.margin + FLOAT_BUTTON.width + FLOAT_BUTTON.gap, bottom: FLOAT.margin }
+  private floatPos = {
+    right: FLOAT.margin + FLOAT_BUTTON.width + FLOAT_BUTTON.gap + FLOAT_BUTTON.scrollbar,
+    bottom: FLOAT.margin,
+  }
   private drag: { cursor: Electron.Point; bounds: Rectangle } | null = null
   private detach: (() => void) | null = null
   /** 悬浮窗恢复铺满的过渡序号：状态变化时递增，作废进行中的过渡 */
@@ -945,7 +1043,7 @@ export class SingleWindowHost extends PlayerHost {
 
   /** 单窗口下小窗是主窗口本身，先恢复；再取消置顶 */
   yieldFront() {
-    if (this.state.mini) this.exitMini()
+    if (this.state.mini) void this.exitMini()
     if (this.state.pinned) this.setPinned(false, true)
   }
 
@@ -953,17 +1051,19 @@ export class SingleWindowHost extends PlayerHost {
     const main = getMainWindow()
     const view = this.view
     if (!main || !view) return
-    this.state.float = true
-    this.state.shrinking = true
-    this.pushState()
-    // 与 enterMini 一样先让页面切到悬浮窗布局，再缩小视图，避免 header 在悬浮窗里露出来
-    await this.waitPlayerLayout('ytdc-float')
-    if (!this.state.float || this.view !== view || main.isDestroyed()) return
-    view.setBackgroundColor(FLOAT.background)
-    if (IS_MAC) {
-      // docs 9.7 第 5 条：macOS 视图位置和页面画面分别提交，先移除视图，50ms 后按悬浮窗尺寸重新挂载
-      main.contentView.removeChildView(view)
-      setTimeout(() => {
+    const loadingToken = main.isVisible() && this.documentReady ? this.beginLoading() : 0
+    try {
+      this.state.float = true
+      this.state.shrinking = true
+      this.pushState()
+      // 与 enterMini 一样先让页面切到悬浮窗布局，再缩小视图，避免 header 在悬浮窗里露出来
+      await this.waitPlayerLayout('ytdc-float')
+      if (!this.state.float || this.view !== view || main.isDestroyed()) return
+      view.setBackgroundColor(FLOAT.background)
+      if (IS_MAC) {
+        // docs 9.7 第 5 条：macOS 视图位置和页面画面分别提交，先移除视图，50ms 后按悬浮窗尺寸重新挂载
+        main.contentView.removeChildView(view)
+        await new Promise<void>((resolve) => setTimeout(resolve, 50))
         if (!this.state.float || this.view !== view || main.isDestroyed()) return
         this.layout()
         view.setBorderRadius(8)
@@ -971,12 +1071,16 @@ export class SingleWindowHost extends PlayerHost {
         this.pushState()
         main.contentView.addChildView(view)
         this.raiseLoading()
-      }, 50)
-    } else {
-      this.layout()
-      view.setBorderRadius(8)
-      this.state.shrinking = false
-      this.pushState()
+      } else {
+        this.layout()
+        view.setBorderRadius(8)
+        this.state.shrinking = false
+        this.pushState()
+      }
+      // 等页面按悬浮窗尺寸渲染两帧再收起加载图
+      await this.waitPlayerLayout('ytdc-float')
+    } finally {
+      this.finishTransitionLoading(loadingToken)
     }
   }
 
@@ -985,7 +1089,8 @@ export class SingleWindowHost extends PlayerHost {
     const view = this.view
     if (!main || !view || !this.state.opened) return
     this.cancelFloatExit()
-    if (this.state.mini) this.exitMini()
+    this.cancelMiniExit()
+    if (this.state.mini) await this.exitMini(true)
     if (this.state.pinned) this.setPinned(false, true)
     main.contentView.removeChildView(view)
     this.endLoading()
@@ -1069,7 +1174,8 @@ export class SingleWindowHost extends PlayerHost {
     const main = getMainWindow()
     const view = this.view
     this.cancelFloatExit()
-    if (this.state.mini) this.exitMini()
+    this.cancelMiniExit()
+    if (this.state.mini) await this.exitMini(true)
     if (this.state.pinned) this.setPinned(false, true)
     if (main && view) {
       main.contentView.removeChildView(view)
