@@ -1,4 +1,5 @@
 import { HOME_GRID_BREAKPOINTS, HOME_GRID_MIN_COLUMNS, homeGridColumns } from '../../shared/home-grid'
+import { whenRoot } from '../shared/dom'
 import { jsb, logToMain } from '../shared/jsb'
 import { SEL } from '../shared/selectors'
 
@@ -6,6 +7,8 @@ import { SEL } from '../shared/selectors'
 const TYPOGRAPHY_BUMP_MIN_WIDTH = 400
 /** 读不到 --app-drawer-width 时的常驻菜单宽度（home-grid 5.2） */
 const GUIDE_FALLBACK_WIDTH = 240
+/** 窗口宽度达到它时 YouTube 默认显示常驻菜单（home-grid 2.2） */
+const PERSISTENT_GUIDE_MIN_WIDTH = 1313
 /** 核对前等 YouTube 的 ResizeObserver 排完，拖动窗口时合并成一次（home-grid 5.4） */
 const CHECK_DELAY = 1000
 /** 冷启动时网格还没挂上，隔 1s 再看，最多看这么多次（home-grid 5.4） */
@@ -106,6 +109,54 @@ export function installHomeGridHook() {
     },
     args: [HOME_GRID_BREAKPOINTS, HOME_GRID_MIN_COLUMNS, TYPOGRAPHY_BUMP_MIN_WIDTH],
   })
+}
+
+/**
+ * 首页加载骨架的列数（home-grid 5.6）：骨架是 YouTube 服务器渲染的，不经过网格控制器，
+ * 列数写在 CSS 的 container query 里（固定 1/2/3/4），和规则对不上。这里按同一规则算好列数写到
+ * `--ytdc-home-columns`，由 home-grid.css 覆盖骨架的 grid-template-columns。
+ * 和正式网格分开处理，不动 `--ytd-rich-grid-items-per-row`（行边界和 Shorts 位置要由 YouTube 自己排）。
+ */
+export function initHomeSkeletonColumns() {
+  let applied = 0
+
+  /** 判断宽度要减掉的常驻菜单宽度；骨架阶段正式菜单还没渲染，按 YouTube 的默认断点判断 */
+  const persistentGuideWidth = () => {
+    const app = document.querySelector(SEL.app)
+    if (app?.hasAttribute('guide-persistent-and-visible')) {
+      const width = parseFloat(getComputedStyle(app).getPropertyValue('--app-drawer-width'))
+      return width > 0 ? width : GUIDE_FALLBACK_WIDTH
+    }
+    if (app?.hasAttribute('mini-guide-visible')) return 0
+    return innerWidth >= PERSISTENT_GUIDE_MIN_WIDTH ? GUIDE_FALLBACK_WIDTH : 0
+  }
+
+  const apply = () => {
+    const columns = homeGridColumns(innerWidth, persistentGuideWidth())
+    if (columns === applied) return
+    applied = columns
+    document.documentElement.style.setProperty('--ytdc-home-columns', String(columns))
+  }
+
+  // 常驻菜单收起 / 展开不改变窗口宽度，要跟着 ytd-app 上的菜单状态重算（用户手动收起时骨架可能还在）
+  const watchGuide = () => {
+    const app = document.querySelector(SEL.app)
+    if (!app) return false
+    new MutationObserver(apply).observe(app, {
+      attributes: true,
+      attributeFilter: ['guide-persistent-and-visible', 'mini-guide-visible'],
+    })
+    return true
+  }
+
+  whenRoot(apply)
+  window.addEventListener('resize', apply)
+  if (!watchGuide()) {
+    const findGuide = new MutationObserver(() => {
+      if (watchGuide()) findGuide.disconnect()
+    })
+    findGuide.observe(document, { childList: true, subtree: true })
+  }
 }
 
 /**

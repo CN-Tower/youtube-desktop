@@ -1,0 +1,34 @@
+/*
+ * 首页加载骨架的列数（home-grid 5.6）。
+ * 骨架是服务器渲染的，不经过网格控制器，YouTube 自己的列数写在 #home-container-media 的 container query 里
+ * （#home-container-skeleton 宽 890px 起 3 列、1752px 起 4 列），和窗口宽度规则对不上。
+ * 列数在隔离世界按同一规则算好写到 --ytdc-home-columns，这里只覆盖骨架的网格。
+ * 不要改成覆盖 --ytd-rich-grid-items-per-row：正式网格的行边界、Shorts 位置由 YouTube 在 JS 里算（home-grid 2.3）。
+ */
+
+/*
+ * 首帧兜底：--ytdc-home-columns 还没写进页面时，按 YouTube 默认菜单状态（1313px 起常驻 240px）和 1.2 的规则给值，
+ * 避免骨架先画一次默认 3 列。变量写入后优先用变量。
+ */
+@media (min-width: 1200px) and (max-width: 1312px) {
+  html {
+    --ytdc-home-skeleton-columns-fallback: 4;
+  }
+}
+@media (min-width: 1440px) and (max-width: 1739px) {
+  html {
+    --ytdc-home-skeleton-columns-fallback: 4;
+  }
+}
+@media (min-width: 1740px) {
+  html {
+    --ytdc-home-skeleton-columns-fallback: 5;
+  }
+}
+
+#home-page-skeleton #home-container-media {
+  grid-template-columns: repeat(
+    var(--ytdc-home-columns, var(--ytdc-home-skeleton-columns-fallback, 3)),
+    minmax(0, 1fr)
+  ) !important;
+}

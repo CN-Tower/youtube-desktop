@@ -73,6 +73,24 @@ YTDC_PROXY=<代理地址> YTDC_UI_PLATFORM=win32 node .claude/skills/probe-youtu
 - `overflow` 为 `true` 表示骨架比窗口宽；`overlapControls` 为 `true` 表示占位圆点伸进了三键。`iconsRight` 是圆点右边缘，`windowControls` 是三键的矩形。
 - 只挡 `/js/`：主脚本 URL 形如 `…/_/ytmainappweb/_/js/k=…`，同一路径下还有 `…/_/ss/…` 样式表。用 `*ytmainappweb*` 会把样式表也挡掉，`ytd-masthead { width: 100% }` 这类规则跟着消失，量出来的布局和真实加载过程不一样。
 
+## 测量首页加载骨架的列数
+
+首页的加载骨架是 YouTube 服务器渲染的（`body > #home-page-skeleton`），不经过 `ytd-rich-grid-renderer` 控制器，列数由 `#home-container-media` 的 container query 固定为 1/2/3/4。它只在主脚本接管前出现，正常网速下很短。挡住主脚本就能停在骨架阶段：
+
+```bash
+YTDC_PROXY=<代理地址> node .claude/skills/probe-youtube-layout/probe.mjs \
+  --widths 1200,1313,1440,1500,1740 \
+  --block '*ytmainappweb*/js/*' \
+  --measure .claude/skills/probe-youtube-layout/measure-home-grid-skeleton.mjs \
+  --data <数据目录>
+```
+
+骨架不依赖观看记录，`--data` 目录不用 `--warm`。
+
+输出里 `skeleton` 为 `true` 才说明停在骨架阶段；`columns` / `firstRow` 是每行几个，`guideWidth` 是骨架菜单占位（240 常驻 / 72 迷你），`columnsVar` 是注入代码写的 `--ytdc-home-columns`，`homeGrid` 为 `false` 表示正式网格还没出现。Tube Desktop 的正式实现（`src/render/shared/css/home-grid.css`）用这个变量覆盖骨架列数；量到 3 列且 `columnsVar` 为空，说明覆盖没生效。
+
+骨架的卡片是 `.rich-grid-media-skeleton`，固定 24 张（8 行 × 3），列数改为 4 / 5 后行数会变，最后一行可能不满。
+
 ## 已知的坑
 
 - **新数据目录的首页是空的**：未登录且没有观看记录时，YouTube 首页不给推荐，网格里没有卡片。测首页要加 `--warm`，或用 `--data` 复用预热过的目录。

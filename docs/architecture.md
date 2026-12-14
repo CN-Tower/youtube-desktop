@@ -201,11 +201,11 @@ flowchart BT
 
 | 目录 | 内容 |
 | --- | --- |
-| `main/` | 主页面：注入流程（`index.ts`）、masthead 让位与五个按钮、首页网格列数（主世界 hook 与隔离世界核对）、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
+| `main/` | 主页面：注入流程（`index.ts`）、masthead 让位与五个按钮、首页网格列数（正式网格的主世界 hook、加载骨架的列数、隔离世界核对）、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
 | `player/` | 播放页：隐藏 masthead、48px header、小窗 / 悬浮窗顶部条、站内跳转分流、标题同步、回到顶部、剧场模式（铺满、X 键转发为 T）、播放器滚出可视区后的右下角小播放器（方案 theater） |
 | `browser/` | 内置浏览器壳页的 header |
 | `settings/` | Vue 3 设置 modal，挂在 closed Shadow DOM 里，分为通用、外观、网络、快捷键、关于五个分组 |
-| `shared/` | `jsb` 代理、主世界 hook、DOM 工具（不用 `innerHTML`）、选择器、图标、主题监听、i18n、Windows 三键、缩放变量、样式（`?inline` 导入） |
+| `shared/` | `jsb` 代理、主世界 hook、DOM 工具（不用 `innerHTML`）、选择器、图标、主题监听、i18n、Windows 三键、缩放变量、样式（`?inline` 导入，含首页加载骨架的列数覆盖 `css/home-grid.css`） |
 
 注入的类名和 ID 统一用 `ytdc-` 前缀，避免和 YouTube 自己的 `ytd-` 前缀冲突。
 

@@ -2,11 +2,13 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | 已实现，2026-12-14。macOS、Electron 45.6.1、缩放 100% 下按方案 8.2 复测；未登录；Windows / Linux 和登录状态未测 |
+| 状态 | 已实现，2026-12-14。macOS、Electron 45.6.1、缩放 100% 下按方案 8.2 复测；未登录；Windows / Linux 和登录状态未测。同日补上了首屏加载骨架的列数（5.6） |
 | 对应方案 | [home-grid-columns.md](home-grid-columns.md)（下文"方案 x.y"） |
 | 代码编号 | 注释里的"home-grid x.y"指方案章节 |
 
-实现与方案基本一致：共享层算列数，主世界改写 `ytd-rich-grid-renderer` 控制器的 `refreshGridLayout`，隔离世界只读 `elements-per-row` 属性核对并告警。没有改主进程、IPC 契约、设置、文案和 CSS。
+正式网格：共享层算列数，主世界改写 `ytd-rich-grid-renderer` 控制器的 `refreshGridLayout`，隔离世界只读 `elements-per-row` 属性核对并告警。
+
+加载骨架：骨架是 YouTube 服务器渲染的，不经过网格控制器，列数写死在 CSS container query 里（窗口 1200 ~ 1751px 都是 3 列）。隔离世界按同一规则算列数写到 `--ytdc-home-columns`，用 `home-grid.css` 只覆盖骨架的 `grid-template-columns`。没有改主进程、IPC 契约、设置和文案。
 
 ---
 
@@ -16,22 +18,24 @@
 | --- | --- |
 | `src/shared/home-grid.ts`（新增） | `HOME_GRID_BREAKPOINTS`（1500→5、1200→4）、`HOME_GRID_MIN_COLUMNS`（3）、`homeGridColumns(viewportWidth, persistentGuideWidth)` |
 | `tests/unit/home-grid.spec.ts`（新增） | 断点边界、减去常驻菜单宽度、菜单宽度为 `NaN` / 负数 / `Infinity`、最小列数 |
-| `src/render/main/home-grid.ts`（新增） | `installHomeGridHook()`：主世界改写网格控制器；`initHomeGridCheck()`：隔离世界核对列数并写 `[grid]` 告警 |
-| `src/render/main/index.ts` | 顶层在 `installNavHook` 之后调用 `installHomeGridHook()`；`onReady` 里调用 `initHomeGridCheck()` |
+| `src/render/main/home-grid.ts`（新增） | `installHomeGridHook()`：主世界改写网格控制器；`initHomeSkeletonColumns()`：隔离世界算加载骨架的列数；`initHomeGridCheck()`：隔离世界核对列数并写 `[grid]` 告警 |
+| `src/render/shared/css/home-grid.css`（新增） | 只覆盖首页加载骨架 `#home-page-skeleton #home-container-media` 的 `grid-template-columns` |
+| `src/render/main/index.ts` | 顶层在 `installNavHook` 之后调用 `installHomeGridHook()`、`initHomeSkeletonColumns()`；插入 `home-grid.css`；`onReady` 里调用 `initHomeGridCheck()` |
 | `src/render/shared/selectors.ts` | 新增 `homeGrid`、`guidePersistent` |
-| `docs/architecture.md` | 4.2 页面代码 `main/` 补充首页网格；第 8 节补充"网格 hook 改写 YouTube 组件方法但不接收客户端对象"；第 11 节加 `[grid]` 日志；第 15 节补充对网格控制器字段的依赖 |
-| `docs/youtube-desktop.md` | 附录 A 加首页网格、左侧菜单常驻展开两个选择器 |
-| `CHANGELOG.md` | 新增功能：首页 3 / 4 / 5 列 |
+| `docs/architecture.md` | 4.2 页面代码 `main/` 补充首页网格（含加载骨架）；第 8 节补充"网格 hook 改写 YouTube 组件方法但不接收客户端对象"；第 11 节加 `[grid]` 日志；第 15 节补充对网格控制器字段的依赖 |
+| `docs/youtube-desktop.md` | 附录 A 加首页网格、左侧菜单常驻展开、首页加载骨架三组选择器 |
+| `CHANGELOG.md` | 新增功能：首页 3 / 4 / 5 列（含加载骨架） |
 | `README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 功能列表加一条 |
 | `.claude/skills/probe-youtube-layout/SKILL.md` | 补充"验证正式实现"的步骤，以及 `ELECTRON_RUN_AS_NODE`、启动后等窗口状态恢复再 `setSize`、缩放档位三个坑 |
 | `specs/home-grid-columns_changes.md`（本文件） | 实现说明、实测结果和限制 |
 
 ## 2. 和方案的差异
 
-方案 5.2 的 hook 代码基本照搬，另加了两处防御性处理，均未改变行为：
+方案 5.2 的 hook 代码基本照搬，另加了三处处理：
 
 1. **MutationObserver 的 `addedNodes` 也查后代节点**（`gridIn()`）。`addedNodes` 只给最外层新增节点，YouTube 如果把网格整块插在 `ytd-browse` 下面，只判断节点自身会漏掉第一块网格。找到网格后仍然断开 observer，不长期监听整页。
 2. **隔离世界核对在冷启动时重试，并且只核对可见的首页网格**。方案只写"`yt-navigate-finish` 和 `resize` 后防抖 1s"，但冷启动时网格可能还没挂上；`initHomeGridCheck()` 在网格或卡片不存在时每 1s 再看一次、最多 10 次。另外检查条件加了"网格里已经有 `ytd-rich-item-renderer`"和"`grid.getClientRects()` 非空"：前者避免骨架屏阶段读到默认列数就误报，后者避免站内跳到订阅页等页面后、缓存成 `hidden` 的首页网格被误判 —— 实测不加这条会写一条假的 `[grid]` 告警（见 3.5），已修正。
+3. **新增加载骨架的列数覆盖（方案 5.6）**。方案原来说"不改 CSS"，但骨架是服务器渲染的，主世界 hook 拿不到它，列数由 `#home-container-media` 的 container query 固定为 3 列（1200 ~ 1751px），和正式网格对不上。骨架没有 Shorts 栏和行边界，只要覆盖它的 `grid-template-columns` 就够，不会出现 2.3 的问题；正式网格仍走主世界 hook，`--ytd-rich-grid-items-per-row` 没有被覆盖。
 
 方案里的 `itemWidth` / `typographyBump` 重算、首屏 `isReflowing` 的下一帧补排、`yt-navigate-finish` 补扫都按原样实现。
 
@@ -74,7 +78,7 @@
 | 站内跳到订阅页再回首页 | 回到首页仍为 4 列；订阅页的网格没有被改写 |
 | 单窗口模式打开播放页（`ytdc-main-covered`） | 主页面网格仍是 5 列，关闭播放页前后一致 |
 | 加大字号类（方案 5.3） | 1739px 4 列时 `typographyBump=false`、页面里 0 个带 `TypographyBump` 的节点；2560px 5 列时 `itemWidth=444.8`，`typographyBump=true`、115 个节点带该类 |
-| 冷启动首屏（1740px） | 第一块网格出现时已经按 5 列排版，截图里骨架屏和内容都是 5 列；DOM 里能抓到一帧默认 3 列的几何（卡片 473px，持续不到 100ms），没有绘制出来（方案 8.2 第 3 项） |
+| 冷启动首屏（1740px） | 正式网格第一块出现时已按 5 列排版，DOM 里能抓到一帧默认 3 列的几何（卡片 473px，持续不到 100ms），没有绘制出来；服务器加载骨架见 3.6（方案 8.2 第 3 项） |
 
 缩放（方案 8.2 第 2 项）：设置里的档位是 `ZOOM_STEPS`，没有 150%，用 125% 和 175%（更高缩放）验证。列数按 CSS 视口宽度计算：
 
@@ -101,13 +105,40 @@
 - **最终构建**：正常状态 1500px 为 4 列，没有告警；在页面里把这个网格实例的 `refreshGridLayout` 换成空函数（列数停在 4 列），再把窗口调到 1740px，`main.log` 出现"期望 5 列，实际 4 列，判断宽度 1500"。
 - **误报检查**：站内跳到订阅页（首页 `ytd-browse` 变成 `hidden`，`getClientRects()` 为空）后改窗口宽度，最终构建没有写 `[grid]`。修正前这里会误报一次，核对已加上可见性条件。
 
+### 3.6 加载骨架的列数（方案 8.2 第 3、8 项，方案 5.6）
+
+用 probe 的 `--block '*ytmainappweb*/js/*'` 挡住 YouTube 主脚本，页面停在服务器渲染的加载骨架（`skeleton: true`），在多个宽度下读 `#home-container-media` 的 `grid-template-columns`：
+
+| 窗口宽度 | 骨架菜单占位 | 判断宽度 | 规则列数 | 骨架列数 | 正式网格列数 |
+| --- | --- | --- | --- | --- | --- |
+| 1000 | 72 | 1000 | 3 | 3 | 3 |
+| 1199 | 72 | 1199 | 3 | 3 | 3 |
+| 1200 | 72 | 1200 | 4 | 4 | 4 |
+| 1312 | 240 | 1312 | 4 | 4 | 4 |
+| 1313 | 240 | 1073 | 3 | 3 | 3 |
+| 1440 | 240 | 1200 | 4 | 4 | 4 |
+| 1499 | 240 | 1259 | 4 | 4 | 4 |
+| 1500 | 240 | 1260 | 4 | 4 | 4 |
+| 1740 | 240 | 1500 | 5 | 5 | 5 |
+
+修正前骨架在 1200 ~ 1751px 全是 3 列：1200 ~ 1312px 和 1440px 及以上都和正式网格对不上，只有 1313 ~ 1439px 恰好一致（正式网格这段也是 3 列）。修正后截图确认 1200px 是 4 列、1740px 是 5 列，卡片铺满内容区。首帧兜底也验证过：去掉 `<html>` 上的内联 `--ytdc-home-columns` 后，1200 / 1440px 仍是 4 列、1740px 仍是 5 列（媒体查询兜底生效）。
+
+1312px 是 YouTube 自己的边界：骨架菜单按 CSS 占 240px，正式页面到 1313px 才切常驻菜单，所以这一像素上骨架的卡片比正式网格窄，但列数一致（都是 4）。骨架的菜单占位总是按默认展开，用户手动收起常驻菜单时骨架和正式网格的卡片宽度会略有差别，只影响加载阶段。
+
+骨架阶段手动切换常驻菜单也验证过：1600px、JS 被挡住时给 `ytd-app` 加 `mini-guide-visible`、去掉 `guide-persistent-and-visible`，骨架从 4 列变为 5 列；再改回来恢复 4 列（`MutationObserver` 生效）。
+
+### 3.7 正式网格没有回归
+
+补骨架覆盖后重跑各宽度：1000 / 1200 / 1313 / 1440 / 1500 / 1740 / 2200px 的 `elementsPerRow`、行布局、第一列对齐、Shorts 位置都和 3.2 一致；`main.log` 没有 `[grid]` 告警。
+
 ## 4. 未验证 / 已知限制
 
 - **登录状态未测**：没有可用账号，所有真实应用验证都是未登录 + 预热观看记录。登录后首页多了推荐区和订阅内容，网格结构和控制器是同一个，但方案 8.2 第 1 项仍未覆盖。
 - **Windows / Linux 未测**：逻辑只依赖 `innerWidth`，没有平台分支；Windows 的经典滚动条占视口宽度，断点附近的表现需要在 Windows 上确认。
 - **150% 缩放未测**：设置里没有这一档，用 175% 代替。缩放判断依赖 CSS 像素，和方案决定 0.1 一致。
 - **1313 ~ 1439px 只有 3 列**：判断宽度减掉了 240px 常驻菜单，是方案决定 0.2 预期的行为。
-- **冷启动的瞬时默认几何**：网格插入后有一帧按 YouTube 默认 3 列算出的卡片宽度，随后在同一个任务和下一帧内按规则列数重排；实测没有绘制出来。如果以后 YouTube 改变首屏排版顺序，可能出现一次可见跳变，按这一项复测。
+- **冷启动的瞬时默认几何**：正式网格插入后有一帧按 YouTube 默认 3 列算出的卡片宽度，随后在同一个任务和下一帧内按规则列数重排；实测没有绘制出来。加载骨架已经按规则列数排版，不经过这个阶段。如果以后 YouTube 改变首屏排版顺序，可能出现一次可见跳变，按这一项复测。
+- **骨架的菜单占位**：骨架菜单总是按默认展开（≥1313px 时 240px），用户手动收起常驻菜单时骨架和正式网格的卡片宽度略有差别，列数不受影响。
 - 首页 Shorts 栏每行的个数仍由 YouTube 自己按宽度计算（方案 1.3）。
 
 ## 5. 复测方法
@@ -120,3 +151,15 @@ YTDC_PROXY=<代理地址> node .claude/skills/probe-youtube-layout/probe.mjs \
 ```
 
 再看 `userData/logs/main.log` 有没有 `[grid]`：没有说明 hook 生效；在规则列数不是 3 的宽度上出现告警，说明 hook 没装上。开发模式开发者工具里也可以看首页网格的 `elements-per-row` 和行内 `--ytd-rich-grid-items-per-row`。
+
+单独看加载骨架（挡住主脚本，页面停在骨架阶段）：
+
+```bash
+YTDC_PROXY=<代理地址> node .claude/skills/probe-youtube-layout/probe.mjs \
+  --widths 1200,1313,1440,1500,1740 \
+  --block '*ytmainappweb*/js/*' \
+  --measure .claude/skills/probe-youtube-layout/measure-home-grid-skeleton.mjs \
+  --data /tmp/ytdc-home-grid
+```
+
+输出里的 `columns` 是骨架每行几个，和 5.1 的规则对照。

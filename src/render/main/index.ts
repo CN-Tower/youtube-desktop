@@ -6,13 +6,14 @@ import { currentTheme, watchTheme } from '../shared/theme'
 import { buildWindowControls } from '../shared/window-controls'
 import controlsCss from '../shared/css/controls.css?inline'
 import fixedButtonsCss from '../shared/css/fixed-buttons.css?inline'
+import homeGridCss from '../shared/css/home-grid.css?inline'
 import mainCss from '../shared/css/main.css?inline'
 import scrollbarCss from '../shared/css/scrollbar.css?inline'
 import zoomTipCss from '../shared/css/zoom-tip.css?inline'
 import { initZoom } from '../shared/zoom'
 import { initZoomTip } from '../shared/zoom-tip'
 import { initFixedButtons } from './fixed-buttons'
-import { initHomeGridCheck, installHomeGridHook } from './home-grid'
+import { initHomeGridCheck, initHomeSkeletonColumns, installHomeGridHook } from './home-grid'
 import { initNav } from './masthead'
 import { initMediaBlock } from './media-block'
 import { createSettingsModal } from '../settings/mount'
@@ -37,11 +38,14 @@ export function startMainPage() {
   if (onYouTube) {
     installNavHook(token, 'main')
     installHomeGridHook()
+    // 首页加载骨架的列数要在骨架首帧前算好（home-grid 5.6）
+    initHomeSkeletonColumns()
   }
 
   // 2. 样式：顶层 insertCSS 即可生效，首帧就是让位后的布局
   jsb.insertCSS(scrollbarCss)
   jsb.insertCSS(mainCss)
+  jsb.insertCSS(homeGridCss)
   jsb.insertCSS(fixedButtonsCss)
   jsb.insertCSS(zoomTipCss)
   jsb.insertCSS(platform.css)
