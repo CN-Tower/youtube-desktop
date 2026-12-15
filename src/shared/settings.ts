@@ -1,3 +1,4 @@
+import { bossKeyProblem, DEFAULT_BOSS_KEY, normalizeAccelerator } from './accelerator'
 import { DEFAULT_LANGUAGE, isLanguage, type Language, type MessageKey } from './i18n'
 
 export type WindowMode = 'multi' | 'single'
@@ -19,6 +20,13 @@ export function isZoomPercent(v: unknown): v is ZoomPercent {
 export interface ProxySettings {
   mode: ProxyMode
   url: string
+}
+
+/** 老板键（specs/boss-key.md）：全局快捷键隐藏 / 显示所有窗口 */
+export interface BossKeySettings {
+  enabled: boolean
+  /** Electron accelerator 规范写法（src/shared/accelerator.ts），如 Control+Shift+V */
+  accelerator: string
 }
 
 export interface Settings {
@@ -43,6 +51,8 @@ export interface Settings {
   language: Language
   /** 屏蔽广告（specs/ad-block.md），默认打开；切换后重新加载页面 */
   adBlock: boolean
+  /** 老板键，默认打开，组合键默认 Control+Shift+V */
+  bossKey: BossKeySettings
   proxy: ProxySettings
 }
 
@@ -58,13 +68,17 @@ export const DEFAULT_SETTINGS: Settings = {
   devMode: false,
   language: DEFAULT_LANGUAGE,
   adBlock: true,
+  bossKey: { enabled: true, accelerator: DEFAULT_BOSS_KEY },
   proxy: { mode: 'system', url: '' },
 }
 
-/** 设置 modal 可以通过 settings:set 修改的字段。windowMode 只能走 window-mode:set（docs 10）。 */
+/**
+ * 设置 modal 可以通过 settings:set 修改的字段。windowMode 只能走 window-mode:set（docs 10）。
+ * bossKey 可以只改其中一项（开关或组合键）
+ */
 export type SettingsPatch = Partial<
   Pick<Settings, 'closeMainWindow' | 'mainTheme' | 'playerTheme' | 'zoom' | 'launchAtLogin' | 'disableGpu' | 'devMode' | 'language' | 'adBlock' | 'proxy'>
->
+> & { bossKey?: Partial<BossKeySettings> }
 
 const PROXY_RE = /^(https?|socks5?):\/\/(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+):(\d{1,5})$/
 
@@ -86,7 +100,7 @@ export type PatchResult = { ok: true; settings: Settings } | { ok: false; error:
 export function applySettingsPatch(current: Settings, patch: unknown): PatchResult {
   if (!patch || typeof patch !== 'object') return { ok: false, error: 'settingsErrorFormat' }
   const p = patch as Record<string, unknown>
-  const next: Settings = { ...current, proxy: { ...current.proxy } }
+  const next: Settings = { ...current, proxy: { ...current.proxy }, bossKey: { ...current.bossKey } }
 
   if ('closeMainWindow' in p) {
     if (p.closeMainWindow !== 'quit' && p.closeMainWindow !== 'tray') return { ok: false, error: 'settingsErrorCloseMainWindow' }
@@ -128,6 +142,18 @@ export function applySettingsPatch(current: Settings, patch: unknown): PatchResu
     if (typeof p.adBlock !== 'boolean') return { ok: false, error: 'settingsErrorAdBlock' }
     next.adBlock = p.adBlock
   }
+  if ('bossKey' in p) {
+    const bk = p.bossKey as Record<string, unknown> | null
+    if (!bk || typeof bk !== 'object') return { ok: false, error: 'settingsErrorBossKey' }
+    const enabled = bk.enabled ?? next.bossKey.enabled
+    if (typeof enabled !== 'boolean') return { ok: false, error: 'settingsErrorBossKey' }
+    const accelerator = 'accelerator' in bk ? normalizeAccelerator(bk.accelerator) : next.bossKey.accelerator
+    if (!accelerator) return { ok: false, error: 'settingsErrorBossKey' }
+    // 能不能用（要有 Ctrl / Alt / ⌘、不和常用快捷键重复）返回具体原因，设置界面直接显示
+    const problem = bossKeyProblem(accelerator)
+    if (problem) return { ok: false, error: problem }
+    next.bossKey = { enabled, accelerator }
+  }
   if ('proxy' in p) {
     const proxy = p.proxy as Record<string, unknown> | null
     if (!proxy || typeof proxy !== 'object') return { ok: false, error: 'settingsErrorProxyFormat' }
@@ -146,7 +172,7 @@ export function applySettingsPatch(current: Settings, patch: unknown): PatchResu
 export function normalizeSettings(raw: unknown): { settings: Settings; fixed: string[] } {
   const fixed: string[] = []
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  const s: Settings = { ...DEFAULT_SETTINGS, proxy: { ...DEFAULT_SETTINGS.proxy } }
+  const s: Settings = { ...DEFAULT_SETTINGS, proxy: { ...DEFAULT_SETTINGS.proxy }, bossKey: { ...DEFAULT_SETTINGS.bossKey } }
   if (r.windowMode === 'multi' || r.windowMode === 'single') s.windowMode = r.windowMode
   else if (r.windowMode !== undefined) fixed.push('windowMode')
   if (r.closeMainWindow === 'quit' || r.closeMainWindow === 'tray') s.closeMainWindow = r.closeMainWindow
@@ -168,6 +194,16 @@ export function normalizeSettings(raw: unknown): { settings: Settings; fixed: st
   // 旧配置里没有这个字段，读出来就是默认的打开，不需要迁移
   if (typeof r.adBlock === 'boolean') s.adBlock = r.adBlock
   else if (r.adBlock !== undefined) fixed.push('adBlock')
+  // 旧配置里没有老板键：读出来是默认的打开、Control+Shift+V，不需要迁移。两项分别校验，一项坏了不影响另一项
+  const bossKey = r.bossKey as Record<string, unknown> | undefined
+  if (bossKey && typeof bossKey === 'object') {
+    const accelerator = normalizeAccelerator(bossKey.accelerator)
+    const enabledOk = typeof bossKey.enabled === 'boolean'
+    const acceleratorOk = !!accelerator && !bossKeyProblem(accelerator)
+    if (enabledOk) s.bossKey.enabled = bossKey.enabled as boolean
+    if (acceleratorOk) s.bossKey.accelerator = accelerator
+    if (!enabledOk || !acceleratorOk) fixed.push('bossKey')
+  } else if (bossKey !== undefined) fixed.push('bossKey')
   const proxy = r.proxy as Record<string, unknown> | undefined
   if (proxy && typeof proxy === 'object') {
     const mode = proxy.mode

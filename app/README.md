@@ -54,6 +54,7 @@
 
 | 位置 | 作用 | macOS | Windows / Linux |
 | --- | --- | --- | --- |
+| 全局 | 老板键（默认，可自定义）：隐藏 / 显示所有窗口，隐藏时暂停播放 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> |
 | 主界面 | 切换到播放页 | <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
 | 主界面 | 后退 / 前进 | <kbd>⌘</kbd>+<kbd>[</kbd> / <kbd>⌘</kbd>+<kbd>]</kbd> | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> |
 | 主界面 | 刷新 | <kbd>⌘</kbd>+<kbd>R</kbd> | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> |
@@ -64,6 +65,8 @@
 | 所有窗口 | 放大 / 缩小 / 恢复 100% | <kbd>⌘</kbd>+<kbd>=</kbd> / <kbd>⌘</kbd>+<kbd>-</kbd> / <kbd>⌘</kbd>+<kbd>0</kbd> | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
 在搜索框、评论框里打字时，单字母快捷键不会生效。Linux 暂时没有后退、前进、刷新快捷键，可以用顶栏按钮。
+
+老板键 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> 在其它应用里也生效（macOS 上是 Control 键）：隐藏时正在播放的视频暂停，再按一次显示窗口并继续播放。客户端运行期间，其它应用收不到这个组合键；可以在"设置 → 快捷键"里关闭老板键，或换成别的组合键。
 
 ## 遇到问题
 

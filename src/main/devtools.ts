@@ -39,7 +39,8 @@ export function toggleDevTools(wc: WebContents | null = webContents.getFocusedWe
 export function attachDevToolsShortcut(wc: WebContents) {
   if (!devToolsEnabled()) return
   wc.on('before-input-event', (e, input) => {
-    if (!isToggleKey(input)) return
+    // defaultPrevented：设置页正在录制老板键的组合键（boss-key 9.3）
+    if (e.defaultPrevented || !isToggleKey(input)) return
     e.preventDefault()
     toggleDevTools(wc)
   })

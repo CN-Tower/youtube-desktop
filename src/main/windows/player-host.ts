@@ -324,6 +324,7 @@ export abstract class PlayerHost {
       shrinking: s.shrinking,
       startPaused: s.startPaused,
       covered: this.coveredByBrowser,
+      hidden: appState.hiddenByBossKey,
     }
   }
 

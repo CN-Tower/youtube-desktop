@@ -1029,3 +1029,37 @@ a:focus-visible {
   gap: 8px;
   margin-top: 10px;
 }
+
+/* ===== 老板键（specs/boss-key.md 9.5）===== */
+/* 开关关闭时组合键一行变淡，按钮已经禁用 */
+.row-off .row-text,
+.row-off .hotkey {
+  opacity: 0.45;
+}
+.hotkey {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  white-space: nowrap;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+/* 录制中：和输入框获得焦点时一样的强调色描边 */
+.hotkey.recording {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  color: var(--muted);
+}
+.hotkey.rejected {
+  border-color: var(--danger);
+  color: var(--danger);
+}

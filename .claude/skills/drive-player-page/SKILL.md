@@ -1,6 +1,6 @@
 ---
 name: drive-player-page
-description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换），以及主界面 / 播放页页面滚动条下移到 header 以下的验证场景。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
+description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换），主界面 / 播放页页面滚动条下移到 header 以下的验证场景，以及老板键的验证场景（Ctrl+Shift+V 隐藏 / 显示窗口、隐藏时暂停播放、显示后继续，含主界面 Shorts、被浏览器页盖住时的叠加；设置里的开关、自定义组合键、在设置 modal 里录制组合键）。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
 ---
 
 # 驱动播放页验证
@@ -89,6 +89,43 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs \
 - **只有 `adBreakHeartbeatParams` 不算排了广告**：未登录、没有前贴片时，player 响应里通常也带这个字段。
 - **`ad-showing` 采样间隔 250ms**：L3 兜底会立即把广告拖到结尾，短于采样间隔的广告可能采不到，所以同时看 `main.log` 的 `[adblock] fallback`。
 - **hook 命中只在未打包时有**：打包后 `debug` 为 false，不输出 `console.debug`。
+
+## 老板键场景
+
+`scenario-boss-key.mjs` 对应 `specs/boss-key.md` 第 6.2 节：播放中隐藏 → 窗口全部隐藏、视频暂停且不前进；显示 → 窗口恢复、视频继续；用户自己暂停的保持暂停；隐藏期间从别的入口叫回来（显示主窗口并发出 `browser-window-focus`）也恢复；单窗口模式下浏览器页盖住和老板键叠加，关闭浏览器页后才继续；最后在主界面打开一个 Shorts，检查隐藏时暂停、显示后继续。
+
+```bash
+for mode in single multi; do
+  YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode $mode \
+    --scenario .claude/skills/drive-player-page/scenario-boss-key.mjs | grep -v '^PASS'
+done
+```
+
+默认不按真实按键：未打包时主进程挂了 `globalThis.__ytdcBossKey`，场景用 `app.evaluate(() => globalThis.__ytdcBossKey())` 切换，直接调用切换函数，不经过全局快捷键。改了 `src/main/boss-key.ts` 的注册或触发逻辑时，在 macOS 上加 `YTDC_BOSS_REAL_KEY=1` 再跑一次，场景改用 `osascript` 发真实的 ⌃⇧V。
+
+### 老板键设置场景
+
+`scenario-boss-key-settings.mjs` 对应 `specs/boss-key.md` 9.7：开关、改组合键、不能用的组合键的错误原因、被占用时不保存并恢复原来的注册、在设置 modal 里录制（Esc 取消、先被拒绝再录到可用的、录制中按缩放快捷键不缩放）、恢复默认。不需要打开视频的步骤，但沿用 `run.mjs` 的启动流程。
+
+```bash
+YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode single \
+  --scenario .claude/skills/drive-player-page/scenario-boss-key-settings.mjs --shots <截图目录>
+```
+
+- 改设置用未打包时才有的 `globalThis.__ytdcSetSettings`（和 `settings:set` 同一个函数，含"先注册再保存"），录制用 `__ytdcBossKeyRecord(true / false)`（相当于点"修改" / 取消）。
+- 按键用主进程的 `webContents.sendInputEvent`：它会经过 `before-input-event`，录制就是在那里截获的。Playwright 的 `page.keyboard` 走 CDP，是否经过 `before-input-event` 没有验证过，测录制用 `sendInputEvent`。
+- 打开设置 modal：`bw.webContents.send('settings:open', { tab: 'shortcuts' })`，push 通道就是普通的 IPC 消息。modal 在 closed Shadow DOM 里，`page.evaluate` 读不到里面的节点，界面用 `main.screenshot()` 截图看（`boss-settings-idle` / `-recording` / `-rejected` / `-saved`）。
+- "被占用"用同一进程先注册目标组合键来模拟：macOS 上另一个进程注册同一个组合键不会让 `register` 失败（两边都响应），只有同一进程重复注册才返回 false。
+- 加 `YTDC_BOSS_REAL_KEY=1` 会再用 `osascript` 发真实的 ⌃⌥L，确认自定义组合键能隐藏、显示。
+- 只想验证启动时读配置：`--settings '{"bossKey":{"enabled":false}}'` 或 `'{"bossKey":{"accelerator":"Control+Alt+K"}}'`，在场景里用 `app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('…'))` 检查。
+
+### 老板键场景的坑
+
+- **真实按键要"辅助功能"权限**：`osascript ... keystroke` 需要终端（或 VS Code）在"系统设置 → 隐私与安全性 → 辅助功能"里有权限，没有时报错退出。
+- **全局快捷键同一时间只有一个进程能注册**：已经有一个开发实例在跑时，测试实例注册失败，第 0 步的"已注册"为 `FAIL`，其余步骤用 `__ytdcBossKey` 照常验证。反过来，测试实例跑着时 ⌃⇧V 被它占用，在别的应用里按会隐藏测试实例。
+- **"别的入口叫回来"是模拟的**：真实路径是系统激活应用、窗口获得焦点，脚本为了不抢前台，用 `showInactive()` 加手动 `app.emit('browser-window-focus')` 代替。系统激活后确实会发这个事件，`specs/boss-key.md` 第 4 节有实测。
+- **判断在播放要看 `currentTime` 前进**：只看 `paused` 会被 YouTube 起播阶段的状态骗到，场景按 1.5s 内 `currentTime` 是否前进判断。
+- **全屏没有覆盖**：全屏会切换桌面空间，影响正在用电脑的人。全屏下的老板键按 `specs/boss-key.md` 6.3 手工验证。
 
 ## 页面滚动条场景
 

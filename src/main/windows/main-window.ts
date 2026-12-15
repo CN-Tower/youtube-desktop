@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url'
 import { BrowserWindow, type WebContents } from 'electron'
 import type { BrowserMainState, PlayerMainState } from '../../shared/ipc'
 import { classify, isShortsUrl, isYouTubePageUrl as isYouTubeUrl, YOUTUBE_HOME } from '../../shared/urls'
+import { appState } from '../app-state'
 import { INACTIVE, IS_MAC, IS_WIN, UI_MAC, presentWindow } from '../env'
 import { allowLocalPage, pushNavState, pushWindowState, registerContents, push } from '../ipc-router'
 import { log } from '../log'
@@ -297,11 +298,15 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
     push(wc, 'browser:main-state', hooks.browserMainState())
     // 页面重新加载后恢复被盖住的状态（拖拽区域、固定按钮、背景节流）
     setMainCovered(hooks.mainCovered())
+    // 老板键隐藏期间重新加载（例如跟随系统的主题变了）：Shorts 自动播放也要暂停（boss-key 3.3）
+    push(wc, 'main:hidden', appState.hiddenByBossKey)
     hooks.onDomReady()
   })
 
-  // Ctrl+Tab：Chromium 把它当作浏览器级快捷键，页面收不到，在主进程处理（docs 7.11）
+  // Ctrl+Tab：Chromium 把它当作浏览器级快捷键，页面收不到，在主进程处理（docs 7.11）。
+  // defaultPrevented：设置页正在录制老板键的组合键，按键已被截获（boss-key 9.3），下同
   wc.on('before-input-event', (e, input) => {
+    if (e.defaultPrevented) return
     if (input.type === 'keyDown' && input.key === 'Tab' && input.control && !input.alt && !input.meta && !input.shift) {
       e.preventDefault()
       if (!input.isAutoRepeat) hooks.switchWindow()
@@ -311,7 +316,7 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
   // Windows 快捷键：Alt+← / Alt+→ / Ctrl+R / F5（macOS 放在应用菜单里，docs 7.5）
   if (IS_WIN) {
     wc.on('before-input-event', (e, input) => {
-      if (input.type !== 'keyDown') return
+      if (e.defaultPrevented || input.type !== 'keyDown') return
       const nav = wc.navigationHistory
       if (input.alt && !input.control && input.key === 'ArrowLeft') {
         if (nav.canGoBack()) nav.goBack()

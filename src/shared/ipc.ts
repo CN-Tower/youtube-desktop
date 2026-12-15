@@ -4,6 +4,7 @@
  * 主进程在 IpcRouter 统一校验。
  */
 import type { AccountState, AccountTask } from './account'
+import type { CaptureResult } from './accelerator'
 import type { MessageKey } from './i18n'
 import type { Settings, SettingsPatch, WindowMode } from './settings'
 
@@ -40,6 +41,8 @@ export interface PlayerPageState {
   startPaused: boolean
   /** 单窗口模式：播放页被内置浏览器页盖住，暂停播放；露出来后继续（docs 9.3） */
   covered: boolean
+  /** 老板键隐藏了窗口：暂停播放，显示后继续（boss-key 3.3） */
+  hidden: boolean
 }
 
 export interface HoverState {
@@ -98,7 +101,15 @@ export interface AppInfo {
   devModeApplied: boolean
   /** 增量更新的设备 ID（docs/updater-patch.md"设备 ID 与分桶"），填 update.json 的 wl / bl 用 */
   deviceId: string
+  /** 老板键的组合键当前已注册；设置打开了但注册失败（被其它应用占用）时为 false（boss-key 9.4） */
+  bossKeyActive: boolean
 }
+
+/**
+ * 录制老板键组合键时主进程推给设置 modal 的结果（boss-key 9.3）。
+ * pending、invalid 时继续录制；done、cancel 时录制已经结束
+ */
+export type BossKeyCapture = CaptureResult | { state: 'cancel' }
 
 export type ModeSwitchResult = { ok: true } | { ok: false; reason: 'busy' | 'invalid' | 'error' }
 
@@ -132,6 +143,8 @@ export interface SendChannels {
   'main:open-url': { url: string }
   /** 主页面加载的不是 YouTube 应用页面（没有 ytd-app）：主进程交给内置浏览器，主窗口退回 */
   'main:non-app-page': void
+  /** 设置 modal 开始 / 结束录制老板键的组合键：录制期间主进程注销老板键，按键由主进程截获（boss-key 9.3） */
+  'boss-key:record': boolean
   'player:go-main': void
   'player:toggle-pin': void
   'player:enter-mini': void
@@ -198,6 +211,8 @@ export interface PushChannels {
   'window:state': WindowState
   'nav:state': NavState
   'main:covered': boolean
+  /** 老板键隐藏了窗口：主页面暂停 Shorts 播放，显示后继续（boss-key 3.3） */
+  'main:hidden': boolean
   'player:state': PlayerPageState
   'player:main-state': PlayerMainState
   'browser:main-state': BrowserMainState
@@ -219,6 +234,8 @@ export interface PushChannels {
   'settings:open': { tab?: SettingsTab }
   /** 登录状态、浏览器登录 / 导入 Cookie 的进度 */
   'account:state': AccountState
+  /** 录制老板键组合键时的按键结果 */
+  'boss-key:capture': BossKeyCapture
 }
 
 export type SendChannel = keyof SendChannels
@@ -245,6 +262,7 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   'video:open': MAIN,
   'main:open-url': PLAYER,
   'main:non-app-page': MAIN,
+  'boss-key:record': MAIN,
   'player:go-main': PLAYER,
   'player:toggle-pin': PLAYER,
   'player:enter-mini': PLAYER,

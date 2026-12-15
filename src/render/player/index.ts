@@ -4,6 +4,7 @@ import { htmlClass, isEditable, onReady } from '../shared/dom'
 import { installAdblock } from '../shared/adblock'
 import { jsb, logToMain } from '../shared/jsb'
 import { installNavHook, randomToken } from '../shared/main-world-hook'
+import { createPlaybackHold } from '../shared/playback-hold'
 import { SEL } from '../shared/selectors'
 import { watchTheme } from '../shared/theme'
 import controlsCss from '../shared/css/controls.css?inline'
@@ -50,7 +51,7 @@ export function startPlayerPage() {
   // 播放器整块滚出可视区后的右下角小播放器（theater 4.2）
   const corner = initCornerPlayer()
 
-  let state: PlayerPageState = { embedded: false, pinned: false, mini: false, float: false, shrinking: false, startPaused: false, covered: false }
+  let state: PlayerPageState = { embedded: false, pinned: false, mini: false, float: false, shrinking: false, startPaused: false, covered: false, hidden: false }
   let header: ReturnType<typeof initPlayerHeader> | null = null
   let bar: ReturnType<typeof initBar> | null = null
   let startPausedConsumed = false
@@ -99,7 +100,6 @@ export function startPlayerPage() {
   }
 
   const applyState = (next: PlayerPageState) => {
-    const coverChanged = next.covered !== state.covered
     const floatExited = state.float && !next.float
     const miniExited = state.mini && !next.mini
     const layoutChanged = next.mini !== state.mini || next.float !== state.float
@@ -132,36 +132,15 @@ export function startPlayerPage() {
       startPausedConsumed = true
       armStartPaused()
     }
-    if (coverChanged) applyCovered()
+    hold.set('covered', state.covered)
+    hold.set('hidden', state.hidden)
   }
 
   /**
-   * 单窗口模式被内置浏览器页盖住（docs 9.3）：正在播放的暂停；露出来后只继续由这里暂停的，
-   * 用户自己暂停的保持暂停。盖住期间开始的播放（页面在盖住时加载完自动播放）也暂停，露出来后继续。
+   * 单窗口模式被内置浏览器页盖住（docs 9.3）、老板键隐藏了窗口（boss-key 3.3）：正在播放的暂停，
+   * 原因解除后只继续由这里暂停的，用户自己暂停的保持暂停
    */
-  let pausedByCover = false
-  function applyCovered() {
-    const v = mainVideo()
-    if (state.covered) {
-      if (v && !v.paused && !v.ended) {
-        pausedByCover = true
-        v.pause()
-      }
-    } else if (pausedByCover) {
-      pausedByCover = false
-      if (v && v.paused && !v.ended) void v.play().catch(() => {})
-    }
-  }
-  document.addEventListener(
-    'playing',
-    (e) => {
-      const v = e.target
-      if (!state.covered || !(v instanceof HTMLVideoElement) || v !== mainVideo()) return
-      pausedByCover = true
-      v.pause()
-    },
-    true,
-  )
+  const hold = createPlaybackHold(mainVideo)
 
   /**
    * 窗口模式切换后恢复：原来是暂停的，页面开始播放时立即暂停（docs 9.1 第 6 步）。

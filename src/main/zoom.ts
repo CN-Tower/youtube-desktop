@@ -141,8 +141,9 @@ function register(wc: WebContents) {
   wc.on('did-navigate-in-page', (_e, _url, isMainFrame) => {
     if (isMainFrame) sync(wc)
   })
+  // 设置页录制老板键的组合键时按键已被截获（defaultPrevented，boss-key 9.3），不再缩放
   wc.on('before-input-event', (e, input) => {
-    if (handleShortcut(wc, input)) e.preventDefault()
+    if (!e.defaultPrevented && handleShortcut(wc, input)) e.preventDefault()
   })
   sync(wc)
 }

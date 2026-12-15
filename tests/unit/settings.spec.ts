@@ -64,3 +64,44 @@ test('adBlock is a boolean, on by default; old configs without it stay on', () =
   expect(normalizeSettings({ adBlock: false }).settings.adBlock).toBe(false)
   expect(normalizeSettings({ adBlock: 0 }).fixed).toEqual(['adBlock'])
 })
+
+test('bossKey is on with Control+Shift+V by default; old configs without it get the default', () => {
+  expect(DEFAULT_SETTINGS.bossKey).toEqual({ enabled: true, accelerator: 'Control+Shift+V' })
+  const { settings, fixed } = normalizeSettings({})
+  expect(settings.bossKey).toEqual({ enabled: true, accelerator: 'Control+Shift+V' })
+  expect(fixed).toEqual([])
+})
+
+test('bossKey patch can change only the switch or only the shortcut', () => {
+  const off = applySettingsPatch(DEFAULT_SETTINGS, { bossKey: { enabled: false } })
+  expect(off.ok && off.settings.bossKey).toEqual({ enabled: false, accelerator: 'Control+Shift+V' })
+  const changed = applySettingsPatch(DEFAULT_SETTINGS, { bossKey: { accelerator: 'shift+ctrl+k' } })
+  // 保存规范写法
+  expect(changed.ok && changed.settings.bossKey).toEqual({ enabled: true, accelerator: 'Control+Shift+K' })
+  // 不改原对象
+  expect(DEFAULT_SETTINGS.bossKey.accelerator).toBe('Control+Shift+V')
+})
+
+test('bossKey patch returns the specific reason for unusable shortcuts', () => {
+  const reason = (patch: unknown) => {
+    const r = applySettingsPatch(DEFAULT_SETTINGS, { bossKey: patch })
+    return r.ok ? null : r.error
+  }
+  expect(reason({ accelerator: 'Shift+K' })).toBe('bossKeyErrorModifier')
+  expect(reason({ accelerator: 'Control+C' })).toBe('bossKeyErrorSystem')
+  expect(reason({ accelerator: 'Control+Tab' })).toBe('bossKeyErrorApp')
+  expect(reason({ accelerator: 'Control+Bogus' })).toBe('settingsErrorBossKey')
+  expect(reason({ accelerator: 7 })).toBe('settingsErrorBossKey')
+  expect(reason({ enabled: 'yes' })).toBe('settingsErrorBossKey')
+  expect(reason(null)).toBe('settingsErrorBossKey')
+})
+
+test('normalizeSettings resets the broken half of bossKey only', () => {
+  const badKey = normalizeSettings({ bossKey: { enabled: false, accelerator: 'Control+C' } })
+  expect(badKey.settings.bossKey).toEqual({ enabled: false, accelerator: 'Control+Shift+V' })
+  expect(badKey.fixed).toEqual(['bossKey'])
+  const badSwitch = normalizeSettings({ bossKey: { enabled: 1, accelerator: 'Alt+Super+K' } })
+  expect(badSwitch.settings.bossKey).toEqual({ enabled: true, accelerator: 'Alt+Super+K' })
+  expect(badSwitch.fixed).toEqual(['bossKey'])
+  expect(normalizeSettings({ bossKey: 'x' }).fixed).toEqual(['bossKey'])
+})

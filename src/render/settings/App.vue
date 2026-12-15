@@ -2,8 +2,18 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { AccountState, AccountTaskSource } from '../../shared/account'
 import { isLanguage, LANGUAGES, type MessageKey } from '../../shared/i18n'
-import type { AppFolder, AppInfo, PatchStatus, UpdateStatus } from '../../shared/ipc'
-import { isValidProxyUrl, ZOOM_STEPS, type MainTheme, type PlayerTheme, type ProxyMode, type Settings, type WindowMode } from '../../shared/settings'
+import { DEFAULT_BOSS_KEY, displayAccelerator, primaryModifierHint } from '../../shared/accelerator'
+import type { AppFolder, AppInfo, BossKeyCapture, PatchStatus, UpdateStatus } from '../../shared/ipc'
+import {
+  isValidProxyUrl,
+  ZOOM_STEPS,
+  type BossKeySettings,
+  type MainTheme,
+  type PlayerTheme,
+  type ProxyMode,
+  type Settings,
+  type WindowMode,
+} from '../../shared/settings'
 import { t } from '../shared/i18n'
 import { jsb } from '../shared/jsb'
 import { MODAL_API, type SettingsTab } from './api'
@@ -111,6 +121,7 @@ onMounted(async () => {
   offs.push(jsb.on('patch:status', (s) => (patch.value = s)))
   offs.push(jsb.on('settings:open', () => refresh()))
   offs.push(jsb.on('account:state', (s) => (account.value = s)))
+  offs.push(jsb.on('boss-key:capture', (c) => void onBossKeyCapture(c)))
   window.addEventListener('resize', updateConfirmSideSoon)
   offs.push(() => window.removeEventListener('resize', updateConfirmSideSoon))
   await refresh()
@@ -296,6 +307,88 @@ async function setAdBlock(v: boolean) {
   const r = await jsb.invoke('settings:set', { adBlock: v })
   if (r.ok) applySettings(r.settings)
 }
+
+// ---- 老板键（specs/boss-key.md 第 9 节）----
+const bossKey = computed<BossKeySettings>(() => settings.value?.bossKey ?? { enabled: true, accelerator: DEFAULT_BOSS_KEY })
+/** 正在录制组合键：按键由主进程截获，结果用 boss-key:capture 推过来 */
+const bossKeyRecording = ref(false)
+/** 录制中已经按下的修饰键，或刚被拒绝的组合键 */
+const bossKeyPartial = ref('')
+const bossKeyRejected = ref(false)
+const bossKeyError = ref('')
+const bossKeyBusy = ref(false)
+/** 设置里打开了，但组合键没有注册上（启动时被其它应用占用） */
+const bossKeyInactive = computed(() => !!info.value && bossKey.value.enabled && !info.value.bossKeyActive && !bossKeyRecording.value)
+const bossKeyText = computed(() => {
+  if (!bossKeyRecording.value) return displayAccelerator(bossKey.value.accelerator, api.platform)
+  const partial = displayAccelerator(bossKeyPartial.value, api.platform)
+  if (!partial) return t('bossKeyRecording')
+  return bossKeyRejected.value ? partial : `${partial}…`
+})
+const bossKeyErrorText = (key: MessageKey) => t(key, { mods: primaryModifierHint(api.platform) })
+
+function beginBossKeyRecording() {
+  if (bossKeyRecording.value || !bossKey.value.enabled) return
+  bossKeyError.value = ''
+  bossKeyPartial.value = ''
+  bossKeyRejected.value = false
+  bossKeyRecording.value = true
+  jsb.send('boss-key:record', true)
+}
+
+function cancelBossKeyRecording() {
+  if (!bossKeyRecording.value) return
+  bossKeyRecording.value = false
+  jsb.send('boss-key:record', false)
+}
+
+async function onBossKeyCapture(c: BossKeyCapture) {
+  if (c.state === 'pending') {
+    // 开始录制时主进程推一次空的 pending；之后按下修饰键就是新的一次尝试：清掉上一次的错误
+    bossKeyRecording.value = true
+    bossKeyPartial.value = c.accelerator
+    bossKeyRejected.value = false
+    bossKeyError.value = ''
+    return
+  }
+  if (c.state === 'invalid') {
+    bossKeyPartial.value = c.accelerator
+    bossKeyRejected.value = true
+    bossKeyError.value = bossKeyErrorText(c.error)
+    return
+  }
+  // done、cancel：主进程已经结束录制
+  bossKeyRecording.value = false
+  bossKeyPartial.value = ''
+  bossKeyRejected.value = false
+  if (c.state === 'done') await saveBossKey({ accelerator: c.accelerator })
+}
+
+/** 主进程先按新设置注册，注册不上时不保存并返回原因（boss-key 9.4） */
+async function saveBossKey(patch: Partial<BossKeySettings>) {
+  bossKeyBusy.value = true
+  try {
+    const r = await jsb.invoke('settings:set', { bossKey: patch })
+    if (r.ok) {
+      applySettings(r.settings)
+      bossKeyError.value = ''
+    } else bossKeyError.value = bossKeyErrorText(r.error)
+    info.value = await jsb.invoke('app:info')
+  } finally {
+    bossKeyBusy.value = false
+  }
+}
+
+async function setBossKeyEnabled(e: Event) {
+  const input = e.target as HTMLInputElement
+  cancelBossKeyRecording()
+  await saveBossKey({ enabled: input.checked })
+  // 打开时注册失败，设置没有变：开关拨回去
+  input.checked = bossKey.value.enabled
+}
+
+// 切换分组时取消录制
+watch(tab, () => cancelBossKeyRecording())
 
 // ---- 图形选项 ----
 async function setDisableGpu(v: boolean) {
@@ -991,6 +1084,46 @@ function openLink(url: string) {
 
         <!-- 快捷键 -->
         <section v-else-if="tab === 'shortcuts'" class="panel" role="tabpanel">
+          <section class="section">
+            <h3>{{ t('globalShortcuts') }}</h3>
+            <label class="row switch-row">
+              <span class="row-text">
+                <span class="row-title">{{ t('bossKey') }}</span>
+                <span class="row-desc">{{ t('bossKeyDesc') }}</span>
+              </span>
+              <span class="switch">
+                <input type="checkbox" :checked="bossKey.enabled" :disabled="bossKeyBusy" @change="setBossKeyEnabled" />
+                <span class="switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+            <div class="row" :class="{ 'row-off': !bossKey.enabled }">
+              <div class="row-text">
+                <span class="row-title">{{ t('bossKeyShortcut') }}</span>
+                <span class="row-desc">{{ t('bossKeyShortcutDesc') }}</span>
+              </div>
+              <div class="row-actions">
+                <kbd class="hotkey" :class="{ recording: bossKeyRecording, rejected: bossKeyRejected }" aria-live="polite">{{ bossKeyText }}</kbd>
+                <button v-if="bossKeyRecording" type="button" class="btn secondary" @click="cancelBossKeyRecording">{{ t('cancel') }}</button>
+                <template v-else>
+                  <button type="button" class="btn secondary" :disabled="!bossKey.enabled || bossKeyBusy" @click="beginBossKeyRecording">
+                    {{ t('bossKeyChange') }}
+                  </button>
+                  <button
+                    v-if="bossKey.accelerator !== DEFAULT_BOSS_KEY"
+                    type="button"
+                    class="btn secondary"
+                    :disabled="!bossKey.enabled || bossKeyBusy"
+                    @click="saveBossKey({ accelerator: DEFAULT_BOSS_KEY })"
+                  >
+                    {{ t('bossKeyReset') }}
+                  </button>
+                </template>
+              </div>
+            </div>
+            <p v-if="bossKeyError" class="error" role="alert">{{ bossKeyError }}</p>
+            <p v-else-if="bossKeyInactive" class="error" role="alert">{{ t('bossKeyInactive') }}</p>
+            <p class="note">{{ t('bossKeyNote') }}</p>
+          </section>
           <section class="section">
             <h3>{{ t('mainShortcuts') }}</h3>
             <div class="shortcut-list">

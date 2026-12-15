@@ -181,6 +181,7 @@ flowchart BT
 | `windows/browser-host.ts` | `BrowserHost`（两种模式都在一个类里分支实现）、`BrowserManager` |
 | `windows/login-window.ts` | Google 登录窗口、登录完成判定、被拒绝时的兜底选项 |
 | `devtools.ts` | 开发模式：启动时读取、开发者工具快捷键和菜单项（方案 17.10） |
+| `boss-key.ts` | 老板键：按设置注册全局快捷键（默认 `Control+Shift+V`，可关闭、可自定义），隐藏 / 显示窗口，通知页面暂停 / 继续播放，设置页录制组合键（6.8，[specs/boss-key.md](../specs/boss-key.md)） |
 | `adblock.ts` | 广告屏蔽的网络层：两个 YouTube 分区的 `webRequest.onBeforeRequest`，只拦 `main`、`player` 角色发出的广告上报（5.5） |
 | `analytics.ts` | 使用统计：隐藏的 GTM 页面（独立分区、虚构的 https 来源）、事件缓存与上报（[ga-analytics.md](ga-analytics.md)） |
 | `account/` | 账号：登录状态、浏览器登录（本机 Chromium 内核浏览器 + DevTools 读 Cookie）、手动导入 Cookie、写入前验证、退出登录（方案 17.9） |
@@ -206,7 +207,7 @@ flowchart BT
 | `player/` | 播放页：隐藏 masthead、48px header、小窗 / 悬浮窗顶部条、站内跳转分流、标题同步、回到顶部、剧场模式（铺满、X 键转发为 T）、播放器滚出可视区后的右下角小播放器（方案 theater）、广告兜底（`ad-fallback.ts`，5.5） |
 | `browser/` | 内置浏览器壳页的 header |
 | `settings/` | Vue 3 设置 modal，挂在 closed Shadow DOM 里，分为通用、外观、网络、快捷键、关于五个分组 |
-| `shared/` | `jsb` 代理、主世界 hook（导航、广告裁剪 `adblock-main-world.ts`）、DOM 工具（不用 `innerHTML`）、选择器、图标、主题监听、i18n、Windows 三键、缩放变量、样式（`?inline` 导入，含首页加载骨架的列数覆盖 `css/home-grid.css`、广告位隐藏 `css/adblock.css`） |
+| `shared/` | `jsb` 代理、主世界 hook（导航、广告裁剪 `adblock-main-world.ts`）、按原因暂停 / 继续播放（`playback-hold.ts`：被浏览器页盖住、老板键）、DOM 工具（不用 `innerHTML`）、选择器、图标、主题监听、i18n、Windows 三键、缩放变量、样式（`?inline` 导入，含首页加载骨架的列数覆盖 `css/home-grid.css`、广告位隐藏 `css/adblock.css`） |
 
 注入的类名和 ID 统一用 `ytdc-` 前缀，避免和 YouTube 自己的 `ytd-` 前缀冲突。
 
@@ -291,7 +292,7 @@ classDiagram
 
 ### 5.2 播放页状态
 
-状态定义在 `PlayerHost.state`：`opened`、`shown`、`pinned`、`mini`、`float`、`shrinking`、`videoRatio`、`startPaused`。页面收到的是它的投影 `player:state`（`PlayerPageState`）。`shrinking` 表示正在切到小窗 / 悬浮窗：小窗期间页面一直用 `ytdc-cover` 让视频铺满播放器，悬浮窗只在 `shrinking` 期间铺满（见 6.4）。
+状态定义在 `PlayerHost.state`：`opened`、`shown`、`pinned`、`mini`、`float`、`shrinking`、`videoRatio`、`startPaused`。页面收到的是它的投影 `player:state`（`PlayerPageState`），另外带两个暂停原因：`covered`（单窗口模式被浏览器页盖住）和 `hidden`（老板键隐藏了窗口，取自 `appState.hiddenByBossKey`，6.8）。`shrinking` 表示正在切到小窗 / 悬浮窗：小窗期间页面一直用 `ytdc-cover` 让视频铺满播放器，悬浮窗只在 `shrinking` 期间铺满（见 6.4）。
 
 **单窗口模式**
 
@@ -332,7 +333,7 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `SendChannels` | 页面 → 主进程，单向 | `ipcRenderer.send` | `video:open`、`player:toggle-mini`、`browser:back` |
 | `InvokeChannels` | 页面 → 主进程，有返回 | `ipcRenderer.invoke` | `settings:set`、`window-mode:set`、`app:info` |
-| `PushChannels` | 主进程 → 页面 | `webContents.send` | `player:state`、`nav:state`、`settings:changed`、`zoom:changed` |
+| `PushChannels` | 主进程 → 页面 | `webContents.send` | `player:state`、`nav:state`、`settings:changed`、`zoom:changed`、`main:hidden` |
 | 同步通道 | preload → 主进程，加载时读取 | `ipcRenderer.sendSync` | `app:language`、`app:zoom`、`app:adblock` |
 
 每个 Send / Invoke 通道在 `SEND_ROLES` / `INVOKE_ROLES` 里声明允许的调用方角色。两张表的类型是 `Record<通道, Role[]>`，新增通道时漏写角色会编译失败。所有 Invoke 通道只允许 `main`（设置 modal 只在主页面上）。
@@ -444,7 +445,7 @@ flowchart TD
         R6 --> R7["注册同步通道 app:language、app:zoom"]
         R7 --> R8["createMainWindow<br/>先打开启动页，再加载 youtube.com"]
         R8 --> R9["按 windowMode 创建 PlayerManager、BrowserManager"]
-        R9 --> R10["settings.onChange 联动<br/>registerIpc、buildMenu、startUpdater"]
+        R9 --> R10["settings.onChange 联动<br/>registerIpc、buildMenu、initBossKey、startUpdater"]
         R10 --> R11["handleArgv：启动参数里的地址分流"]
     end
     P6 --> R1
@@ -607,6 +608,7 @@ flowchart LR
     Commit --> Proxy["proxy：applyProxy<br/>两个分区 setProxy、断开现有连接、重新加载"]
     Commit --> Zoom["zoom：applyZoom<br/>setZoomFactor、zoom:changed、最小尺寸、交通灯"]
     Commit --> AdBlock["adBlock：applyAdblock<br/>两个分区的网络拦截、重新加载主页面、按原进度重新加载播放页"]
+    Svc -.->|"bossKey 有变化：保存前先注册（setSettings）"| Boss["applyBossKey<br/>注册不上时恢复原来的，返回错误，不保存"]
     Commit --> Other["launchAtLogin：登录项<br/>closeMainWindow 改为 quit：销毁托盘"]
 ```
 
@@ -648,6 +650,37 @@ flowchart LR
     V -->|"true 或无法判断"| W["清掉主分区 youtube.com / google.com 的 Cookie（保留 PREF）<br/>写入新的"]
     W --> S["syncPlayerSession，刷新主窗口和播放页"]
 ```
+
+### 6.8 老板键
+
+`boss-key.ts` 在 app ready 后按设置 `bossKey` 注册全局快捷键，默认打开、`Control+Shift+V`（三端都是 Control 键），设置 → 快捷键里可以关闭或换组合键。方案和取舍见 [specs/boss-key.md](../specs/boss-key.md)（代码注释里的"boss-key x.y"）。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant K as 全局快捷键
+    participant B as boss-key.ts
+    participant P as 播放页 / 主页面
+    participant W as 窗口
+
+    K->>B: Control+Shift+V（每次触发都立即切换）
+    B->>B: 记下可见窗口和有焦点的窗口，appState.hiddenByBossKey = true
+    B->>P: player:state（hidden 为 true）、main:hidden(true)
+    P->>P: playback-hold：正在播放的暂停，记下"由这里暂停"
+    B->>W: macOS：app.hide()；其它平台：逐个 hide()，有焦点的最后隐藏
+    K->>B: 再按一次
+    B->>W: macOS：app.show()；其它平台：showInactive()
+    B->>W: presentWindow（原来有焦点的，或主窗口）
+    B->>P: hidden 为 false
+    P->>P: 只继续由这里暂停的
+```
+
+- 隐藏期间任何窗口获得焦点（托盘、Dock、⌘Tab、任务栏、第二个实例、启动参数打开视频）都按"显示"处理：其余窗口一起恢复，播放继续。监听的是 `app` 的 `browser-window-focus`，不是窗口的 `show`：macOS 上窗口被遮挡、露出时 Electron 也会发 `show` / `hide`。
+- 只隐藏按下时可见的窗口；最小化的窗口保持最小化，托盘里的主窗口不会被老板键叫出来。
+- 页面在隐藏期间重新加载（例如跟随系统的主题变化）时，播放页由 `player:state`、主页面由 dom-ready 时补发的 `main:hidden` 拿到状态，自动播放也会被暂停。
+- **设置**（boss-key 第 9 节）：组合键存 Electron accelerator 的规范写法（`src/shared/accelerator.ts`，⌘ / Win 键写 `Super`），解析、规则、显示都在这个纯函数模块里。`settings:set` 改到 `bossKey` 时，`index.ts` 的 `setSettings()` 先注册新的组合键，注册不上（Windows / Linux 上被其它应用占用）就恢复原来的、不保存，返回错误给设置页。启动时注册失败由 `AppInfo.bossKeyActive` 告诉设置页。macOS 上和其它应用重复时注册不会失败，两边都会响应。
+- **录制组合键**：设置页发 `boss-key:record(true)`，主进程注销老板键，在主页面的 `before-input-event` 最前面截获按键（`preventDefault()` 挡住页面和应用菜单快捷键），按键结果用 `boss-key:capture` 推回；录到可用的组合键后页面再走 `settings:set` 保存。客户端自己在主进程处理的快捷键（Ctrl+Tab、缩放、开发者工具、Windows 导航键）检查 `e.defaultPrevented` 后跳过。Esc、取消、主窗口失焦、关闭设置时结束录制并恢复注册。
+- 未打包时 `globalThis.__ytdcBossKey` 指向切换函数，`__ytdcBossKeyRecord` 开始 / 结束录制，`__ytdcSetSettings` 走和 `settings:set` 相同的路径，供自动化脚本调用（`.claude/skills/drive-player-page/scenario-boss-key*.mjs`）。
 
 ---
 
@@ -761,6 +794,7 @@ flowchart LR
 | 托盘图标 | `MacTemplate.png`，模板图，跟随菜单栏深浅色 | `WinTemplate.png` | `WinTemplate.png` |
 | 托盘何时创建 | 启动即创建并常驻，与"关闭主窗口时"设置无关 | 同左 | 同左 |
 | 双击标题栏 | 页面上报后等 250ms，系统没有处理就按 `AppleActionOnDoubleClick` 补做 | 由系统处理拖拽区域 | 由系统处理 |
+| 老板键隐藏窗口 | `app.hide()`（同 ⌘H），全屏窗口也能隐藏，焦点交还给之前的应用 | 逐个 `hide()`，未实测 | 同 Windows；Wayland 下全局快捷键可能注册不上，未实测 |
 | 安装包 | dmg + zip，arm64、x64 分别打包 | NSIS，x64、arm64 | AppImage + deb，x64 |
 | 实测状态 | 已实测（方案 17.5、17.6） | 未实测 | 未实测 |
 
@@ -843,6 +877,9 @@ flowchart LR
 | `[grid] 首页列数未生效…` | 隔离世界核对发现首页列数不是规则值，说明网格 hook 没装上或被 YouTube 改版绕过（方案 home-grid 5.4） |
 | `[ipc] rejected …` | 调用方校验失败，附带原因（未登记、角色不符、非顶层 frame、URL 不符） |
 | `[mode] switched` / `switch failed` | 窗口模式切换结果和恢复进度 |
+| `[boss] shortcut … registered` / `not registered` | 老板键注册结果，`not registered` 说明组合键被其它应用占用（6.8） |
+| `[boss] hide n window(s)` / `show n window(s)` / `app brought back while hidden` | 老板键隐藏、显示，以及隐藏期间从别的入口叫回来 |
+| `[boss] off` / `recording shortcut` / `recording captured …` / `recording canceled` | 老板键关闭；设置页录制组合键的开始和结果 |
 | `[player]` / `[browser]` | 承载的打开、关闭、小窗切换 |
 | `[net] main frame load failed` | 主窗口加载失败，显示网络错误页，附带当前代理模式 |
 | `[login]` | 登录窗口打开、完成、被 Google 拒绝 |

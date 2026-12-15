@@ -98,7 +98,7 @@ YouTube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改�
 - **界面语言**：简体中文、繁體中文、English。切换后页面自动重新加载，不需要重启。
 - **窗口缩放**：50% 到 200%，共十档，快捷键即时调整。
 - **网络代理**：跟随系统、不使用代理、自定义（HTTP / HTTPS / SOCKS5）。连不上 YouTube 时显示网络错误页，可以直接在那里打开网络设置改代理（会预设选中"自定义"）。
-- **系统集成**：开机自启；启动即显示托盘图标（macOS 菜单栏 / Windows 通知区域 / Linux 系统托盘）；关闭主窗口时隐藏到托盘或退出客户端；遇到黑屏、闪烁可以禁用 GPU 加速。
+- **系统集成**：开机自启；启动即显示托盘图标（macOS 菜单栏 / Windows 通知区域 / Linux 系统托盘）；关闭主窗口时隐藏到托盘或退出客户端；老板键（默认 Ctrl+Shift+V，可自定义）一键隐藏所有窗口并暂停播放；遇到黑屏、闪烁可以禁用 GPU 加速。
 - **更新**：新版本在后台下载，下载好后顶栏出现带红点的更新按钮，重启客户端后生效，并提示"版本已更新到 vx"。主界面左下角显示当前版本号。
 
 ### 安全与隐私
@@ -156,6 +156,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 
 | 位置 | 作用 | macOS | Windows |
 | --- | --- | --- | --- |
+| 全局 | 老板键（默认，可自定义）：隐藏 / 显示所有窗口，隐藏时暂停播放 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> |
 | 主界面 | 切换到播放页 | <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
 | 主界面 | 后退 / 前进 | <kbd>⌘</kbd>+<kbd>[</kbd> / <kbd>⌘</kbd>+<kbd>]</kbd> | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> |
 | 主界面 | 刷新 | <kbd>⌘</kbd>+<kbd>R</kbd> | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> |
@@ -168,6 +169,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 
 - 单字母快捷键在搜索框、评论框里不生效。播放器全屏时 <kbd>Esc</kbd> 交给 YouTube 退出全屏。
 - Linux 的快捷键与 Windows 相同，但目前还不支持后退、前进和刷新快捷键，可以用顶栏按钮代替。
+- 老板键 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> 在其它应用里也生效（macOS 上是 <kbd>⌃</kbd> Control 键）：隐藏时正在播放的视频暂停，再按一次显示窗口并继续播放；从托盘、Dock 或任务栏把窗口叫回来也会继续播放。客户端运行期间，其它应用里的 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>（如 Windows 上的"粘贴为纯文本"）会被它占用；可以在"设置 → 快捷键"里关闭老板键，或换成别的组合键。
 
 ## 常见问题
 

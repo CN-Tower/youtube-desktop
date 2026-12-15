@@ -1,8 +1,9 @@
 import { mkdir } from 'node:fs/promises'
 import { app, BrowserWindow, ipcMain, nativeTheme, shell, systemPreferences, type WebContents } from 'electron'
 import type { AdblockConfig } from '../shared/adblock'
-import { ADBLOCK_CHANNEL, LANGUAGE_CHANNEL, ZOOM_CHANNEL, type AppInfo, type Role, type SettingsTab } from '../shared/ipc'
+import { ADBLOCK_CHANNEL, LANGUAGE_CHANNEL, ZOOM_CHANNEL, type AppInfo, type Role, type SettingsSetResult, type SettingsTab } from '../shared/ipc'
 import type { Language } from '../shared/i18n'
+import { applySettingsPatch } from '../shared/settings'
 import { classify, externalRedirectTarget, isShortsUrl, YOUTUBE_HOME } from '../shared/urls'
 import { nextWindow } from '../shared/window-switch'
 import { AccountService } from './account'
@@ -10,6 +11,7 @@ import { applyAdblockNetwork } from './adblock'
 import { initAnalytics, retryAnalytics, track } from './analytics'
 import { appState } from './app-state'
 import { configureLoginItem } from './autostart'
+import { applyBossKey, initBossKey, isBossKeyActive, startBossKeyRecording, stopBossKeyRecording } from './boss-key'
 import { attachDevToolsShortcut, initDevMode, isDevModeApplied } from './devtools'
 import { INACTIVE, IS_DEV, IS_MAC, UI_PLATFORM } from './env'
 import { onInvoke, onSend, push } from './ipc-router'
@@ -241,6 +243,22 @@ function applyAdblock(enabled: boolean) {
   if (players.current.state.opened) void players.current.reloadForTheme()
 }
 
+/**
+ * settings:set。老板键的开关或组合键变了时先按新设置注册全局快捷键，注册不上（被其它应用占用）就不保存，
+ * 返回错误给设置页显示（boss-key 9.4）。其它字段直接交给 SettingsService
+ */
+function setSettings(patch: unknown): SettingsSetResult {
+  const prev = settings().get()
+  const preview = applySettingsPatch(prev, patch)
+  if (!preview.ok) return preview
+  const next = preview.settings.bossKey
+  if (next.enabled !== prev.bossKey.enabled || next.accelerator !== prev.bossKey.accelerator) {
+    const error = applyBossKey(next)
+    if (error) return { ok: false, error }
+  }
+  return settings().set(patch)
+}
+
 function registerIpc() {
   // ---- 窗口 ----
   onSend('window:minimize', (_p, { host }) => host?.minimize())
@@ -260,6 +278,8 @@ function registerIpc() {
   onSend('settings:visible', (v) => {
     settingsModalVisible = !!v
     if (!v) {
+      // 关闭设置时还在录制老板键的组合键：结束录制，恢复注册
+      stopBossKeyRecording()
       reopenSettingsTab = null
       account?.clearFinishedTask()
     }
@@ -364,7 +384,12 @@ function registerIpc() {
 
   // ---- 设置 ----
   onInvoke('settings:get', () => settings().get())
-  onInvoke('settings:set', (patch) => settings().set(patch))
+  onInvoke('settings:set', (patch) => setSettings(patch))
+  // 设置页"修改"老板键：录制期间主进程截获主页面的按键，结果用 boss-key:capture 推回（boss-key 9.3）
+  onSend('boss-key:record', (on, { wc }) => {
+    if (on === true) startBossKeyRecording(wc)
+    else stopBossKeyRecording()
+  })
   onInvoke('window-mode:set', async (mode) => {
     const result = await players.switchMode(mode)
     if (result.ok) browsers?.switchMode(mode)
@@ -389,6 +414,7 @@ function registerIpc() {
     disableGpuApplied,
     devModeApplied: isDevModeApplied(),
     deviceId: deviceId(),
+    bossKeyActive: isBossKeyActive(),
   }))
   onInvoke('app:open-folder', async (p) => {
     const folder = p?.folder
@@ -575,10 +601,24 @@ app.whenReady().then(async () => {
       })
     }
     if (next.adBlock !== prev.adBlock) applyAdblock(next.adBlock)
+    // settings:set 保存前已经按新设置注册过（setSettings），这里是幂等的兜底
+    if (next.bossKey.enabled !== prev.bossKey.enabled || next.bossKey.accelerator !== prev.bossKey.accelerator) applyBossKey(next.bossKey)
   })
 
   registerIpc()
   buildMenu()
+  // 老板键 Ctrl+Shift+V（specs/boss-key.md）：隐藏 / 显示窗口，播放页和主页面的 Shorts 跟着暂停 / 继续
+  initBossKey(
+    {
+      onHiddenChange: (hidden) => {
+        players.current.pushState()
+        push(mainContents(), 'main:hidden', hidden)
+      },
+    },
+    settings().get().bossKey,
+  )
+  // 只在未打包时挂上：自动化脚本用 app.evaluate 走和 settings:set 相同的路径改设置（老板键场景）
+  if (IS_DEV) Object.assign(globalThis, { __ytdcSetSettings: setSettings })
   startUpdater((st) => push(mainContents(), 'update:status', st))
   startPatchUpdater((st) => push(mainContents(), 'patch:status', st))
 

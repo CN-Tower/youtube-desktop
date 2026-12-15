@@ -3,6 +3,7 @@ import { htmlClass, isEditable, onReady, whenBody, whenRoot } from '../shared/do
 import { installAdblock } from '../shared/adblock'
 import { jsb } from '../shared/jsb'
 import { installNavHook, randomToken } from '../shared/main-world-hook'
+import { createPlaybackHold } from '../shared/playback-hold'
 import { currentTheme, watchTheme } from '../shared/theme'
 import { buildWindowControls } from '../shared/window-controls'
 import controlsCss from '../shared/css/controls.css?inline'
@@ -63,6 +64,13 @@ export function startMainPage() {
 
   jsb.on('window:state', (s) => htmlClass('ytdc-fullscreen', s.fullscreen))
   jsb.on('main:covered', (covered) => htmlClass('ytdc-main-covered', covered))
+  if (onYouTube) {
+    // 老板键（boss-key 3.3）：主界面只有 Shorts 会播放（其它视频由 media-block 禁止），隐藏时暂停、显示后继续
+    const hold = createPlaybackHold(() =>
+      location.pathname.startsWith('/shorts/') ? document.querySelector<HTMLVideoElement>(SEL.shortsVideo) : null,
+    )
+    jsb.on('main:hidden', (hidden) => hold.set('hidden', hidden))
+  }
 
   // 4. 五个按钮、设置 modal、三键：<html> 一出现就挂上，页面加载中也可用。
   // 键盘拦截要在页面脚本之前注册，所以 modal 在顶层创建，首次打开时才挂载

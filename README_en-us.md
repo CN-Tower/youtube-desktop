@@ -98,7 +98,7 @@ Switch modes in Settings at any time. The current video continues from the same 
 - **Interface language**: Simplified Chinese, Traditional Chinese and English. Pages reload automatically after switching, no restart needed.
 - **Zoom**: ten steps from 50% to 200%, adjustable with shortcuts.
 - **Proxy**: use system proxy settings, no proxy, or a custom HTTP / HTTPS / SOCKS5 proxy. When YouTube can't be reached, a network error page lets you open the network settings and change the proxy right there ("Custom" is preselected).
-- **System integration**: launch at login; a tray icon from startup (macOS menu bar / Windows notification area / Linux system tray); hide to tray or quit when closing the main window; disable GPU acceleration if you see black screens or flicker.
+- **System integration**: launch at login; a tray icon from startup (macOS menu bar / Windows notification area / Linux system tray); hide to tray or quit when closing the main window; a boss key (Ctrl+Shift+V by default, customizable) that hides every window and pauses playback; disable GPU acceleration if you see black screens or flicker.
 - **Updates**: new versions download in the background. When one is ready, an update button with a red dot appears in the header, and the update applies after a restart, followed by an "Updated to vx" notice. The current version is shown in the bottom-left corner of the main window.
 
 ### Security and privacy
@@ -156,6 +156,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 
 | Where | Action | macOS | Windows |
 | --- | --- | --- | --- |
+| Global | Boss key (default, customizable): hide / show all windows, pausing playback while hidden | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> |
 | Main window | Switch to the player | <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
 | Main window | Back / Forward | <kbd>⌘</kbd>+<kbd>[</kbd> / <kbd>⌘</kbd>+<kbd>]</kbd> | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> |
 | Main window | Reload | <kbd>⌘</kbd>+<kbd>R</kbd> | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> |
@@ -168,6 +169,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 
 - Single-letter shortcuts are ignored while typing in the search box or a comment. In fullscreen, <kbd>Esc</kbd> is left to YouTube to exit fullscreen.
 - Linux uses the Windows shortcuts, except back, forward and reload, which are not supported yet. Use the header buttons instead.
+- The boss key <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> works in any app (on macOS it is the <kbd>⌃</kbd> Control key). It pauses the playing video while the windows are hidden; press it again to show the windows and resume. Bringing a window back from the tray, the Dock or the taskbar also resumes playback. While the client is running, other apps no longer receive <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> (for example "paste as plain text" on Windows). You can turn the boss key off or pick another shortcut under Settings → Shortcuts.
 
 ## FAQ
 

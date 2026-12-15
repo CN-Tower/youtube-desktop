@@ -98,7 +98,7 @@ YouTube Desktop 直接載入 YouTube 官方網頁，不替換播放器，不更�
 - **介面語言**：簡體中文、繁體中文、English。切換後頁面自動重新載入，不需要重新啟動。
 - **視窗縮放**：50% 到 200%，共十段，可用快速鍵即時調整。
 - **網路代理伺服器**：使用系統設定、不使用代理伺服器、自訂（HTTP / HTTPS / SOCKS5）。連不上 YouTube 時會顯示網路錯誤頁，可以直接在那裡開啟網路設定修改代理伺服器（會預設選取「自訂」）。
-- **系統整合**：開機自動啟動；啟動即顯示系統匣圖示（macOS 選單列 / Windows 通知區域 / Linux 系統匣）；關閉主視窗時隱藏到系統匣或結束用戶端；遇到黑畫面、閃爍可以停用 GPU 加速。
+- **系統整合**：開機自動啟動；啟動即顯示系統匣圖示（macOS 選單列 / Windows 通知區域 / Linux 系統匣）；關閉主視窗時隱藏到系統匣或結束用戶端；老闆鍵（預設 Ctrl+Shift+V，可自訂）一鍵隱藏所有視窗並暫停播放；遇到黑畫面、閃爍可以停用 GPU 加速。
 - **更新**：新版本在背景下載，下載完成後頂端列會出現帶紅點的更新按鈕，重新啟動用戶端後生效，並提示「版本已更新至 vx」。主介面左下角顯示目前的版本號。
 
 ### 安全與隱私
@@ -156,6 +156,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 
 | 位置 | 功能 | macOS | Windows |
 | --- | --- | --- | --- |
+| 全域 | 老闆鍵（預設，可自訂）：隱藏 / 顯示所有視窗，隱藏時暫停播放 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> |
 | 主畫面 | 切換到播放頁 | <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
 | 主畫面 | 上一頁 / 下一頁 | <kbd>⌘</kbd>+<kbd>[</kbd> / <kbd>⌘</kbd>+<kbd>]</kbd> | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> |
 | 主畫面 | 重新整理 | <kbd>⌘</kbd>+<kbd>R</kbd> | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> |
@@ -168,6 +169,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 
 - 在搜尋框、留言框中輸入時，單一字母的快速鍵不會作用。播放器全螢幕時，<kbd>Esc</kbd> 交給 YouTube 離開全螢幕。
 - Linux 的快速鍵與 Windows 相同，但目前還不支援上一頁、下一頁和重新整理快速鍵，可以改用頂端列的按鈕。
+- 老闆鍵 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> 在其他應用程式中也有效（macOS 上是 <kbd>⌃</kbd> Control 鍵）：隱藏時正在播放的影片會暫停，再按一次顯示視窗並繼續播放；從系統匣、Dock 或工作列把視窗叫回來也會繼續播放。用戶端執行期間，其他應用程式裡的 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>（例如 Windows 上的「貼上為純文字」）會被它佔用；可以在「設定 → 快速鍵」中關閉老闆鍵，或換成其他組合鍵。
 
 ## 常見問題
 

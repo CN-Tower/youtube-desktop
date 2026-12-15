@@ -894,6 +894,7 @@ Shorts 默认在主窗口内浏览和播放：
 
 - 主界面：B / Ctrl+Tab 切换主窗口与播放页；后退 / 前进（macOS `⌘[` / `⌘]`，Windows `Alt+←` / `Alt+→`）；刷新（macOS `⌘R`，Windows `Ctrl+R` / `F5`）；macOS 另有 `⌘,` 打开设置；窗口缩放：Ctrl（macOS 为 `⌘`）+ `-` / `+` / `0` 缩小、放大、恢复 100%。
 - 播放页：A / B / Ctrl+Tab 回到主界面；S 小窗播放 / 恢复；Esc 退出小窗（播放器全屏时交给 YouTube）。
+- 全局：老板键，隐藏 / 显示所有窗口，隐藏时暂停播放。默认 Ctrl+Shift+V（三端都是 Control 键），这一组可以关闭、点"修改"后按下新的组合键（方案见 [specs/boss-key.md](../specs/boss-key.md) 第 9 节）。
 - 输入框、搜索框内不响应单字母快捷键；Ctrl+Tab 由主进程处理，输入时也生效（7.11、8.9）。
 
 ## 8. 播放窗口
