@@ -1,6 +1,6 @@
 ---
 name: drive-player-page
-description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换），主界面 / 播放页页面滚动条下移到 header 以下的验证场景，以及老板键的验证场景（Ctrl+Shift+V 隐藏 / 显示窗口、隐藏时暂停播放、显示后继续，含主界面 Shorts、被浏览器页盖住时的叠加；设置里的开关、自定义组合键、在设置 modal 里录制组合键）。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
+description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换），主界面 / 播放页页面滚动条下移到 header 以下的验证场景，G 键最大化 / 还原窗口的验证场景（主界面、播放页、悬浮窗、内置浏览器 header 和网页，小窗、全屏、输入框、长按不切换），以及老板键的验证场景（Ctrl+Shift+V 隐藏 / 显示窗口、隐藏时暂停播放、显示后继续，含主界面 Shorts、被浏览器页盖住时的叠加；设置里的开关、自定义组合键、在设置 modal 里录制组合键）。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
 ---
 
 # 驱动播放页验证
@@ -126,6 +126,21 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode s
 - **"别的入口叫回来"是模拟的**：真实路径是系统激活应用、窗口获得焦点，脚本为了不抢前台，用 `showInactive()` 加手动 `app.emit('browser-window-focus')` 代替。系统激活后确实会发这个事件，`specs/boss-key.md` 第 4 节有实测。
 - **判断在播放要看 `currentTime` 前进**：只看 `paused` 会被 YouTube 起播阶段的状态骗到，场景按 1.5s 内 `currentTime` 是否前进判断。
 - **全屏没有覆盖**：全屏会切换桌面空间，影响正在用电脑的人。全屏下的老板键按 `specs/boss-key.md` 6.3 手工验证。
+
+## 最大化快捷键场景
+
+`scenario-maximize.mjs` 对应 `docs/youtube-desktop.md` 7.16：播放页按 G 最大化、再按还原，长按只切一次；全屏、小窗时不切换（多窗口模式下播放窗口是小窗时，主界面照常生效）；主界面按 G、搜索框里按 G；单窗口模式焦点在悬浮窗里按 G 最大化主窗口，悬浮窗到右边、下边的距离不变；内置浏览器打开 `example.com`，壳页、内容页按 G，内容页焦点在输入框里不切换。改了任何一处的 G 键处理、`toggleMaximize`、小窗或悬浮窗的布局之后，两种模式各跑一次：
+
+```bash
+for mode in single multi; do
+  YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode $mode \
+    --scenario .claude/skills/drive-player-page/scenario-maximize.mjs | grep -v '^PASS'
+done
+```
+
+- 主页面、播放页用 `page.keyboard`；浏览器页的 G 在主进程 `before-input-event` 里处理，用 `webContents.sendInputEvent` 发键（`keyCode` 写小写 `g`，大写会带上 Shift）。
+- **全屏是模拟的**：把宿主窗口的 `isFullScreen` 换成返回 `true`，页面照常发 IPC，看主进程有没有拦下。真的进全屏会切换桌面空间，影响正在用电脑的人；播放器全屏（YouTube 的 F 键）下页面侧的 `document.fullscreenElement` 判断要手工验证。
+- 最大化后的 `bounds` 是屏幕可用区域（macOS 去掉菜单栏和 Dock），不同显示器数值不同，场景只看 `isMaximized()`。
 
 ## 页面滚动条场景
 

@@ -896,6 +896,21 @@ Shorts 默认在主窗口内浏览和播放：
 - 播放页：A / B / Ctrl+Tab 回到主界面；S 小窗播放 / 恢复；Esc 退出小窗（播放器全屏时交给 YouTube）。
 - 全局：老板键，隐藏 / 显示所有窗口，隐藏时暂停播放。默认 Ctrl+Shift+V（三端都是 Control 键），这一组可以关闭、点"修改"后按下新的组合键（方案见 [specs/boss-key.md](../specs/boss-key.md) 第 9 节）。
 - 输入框、搜索框内不响应单字母快捷键；Ctrl+Tab 由主进程处理，输入时也生效（7.11、8.9）。
+- 主界面、播放页：G 最大化 / 退出最大化（7.16）。
+
+### 7.16 最大化快捷键
+
+| 位置 | 按键 | 行为 |
+| --- | --- | --- |
+| 主界面、播放页、内置浏览器（header 和网页） | G（输入框里不生效） | 所在窗口最大化；已经最大化时退出最大化。单窗口模式下三者都在主窗口上，作用于主窗口；多窗口模式作用于各自的窗口 |
+| 播放页小窗、全屏（窗口全屏或播放器全屏） | G | 不处理 |
+
+- 最大化统一走主进程的 `toggleMaximize`（`src/main/index.ts`），Windows 三键的最大化按钮（`window:toggle-maximize`）也走这里。窗口全屏或最小化时不处理；播放页所在的窗口是小窗时不处理：小窗锁定了宽高比、强制置顶，最大化后再退出小窗，恢复的尺寸和置顶状态都会错。多窗口模式下播放窗口是小窗时，主窗口、浏览器窗口按 G 照常生效。
+- 单窗口模式的悬浮窗算在主界面上：焦点在悬浮窗里按 G，最大化主窗口，悬浮窗按到右边、下边的距离重新贴到右下角。
+- 主页面、播放页在 `window` 捕获阶段监听 `keydown`（和 B 同一处），`isEditable()` 为真时不处理；命中后 `stopImmediatePropagation()`，G 不是 YouTube 的快捷键，拦截不影响页面。页面侧再判断一次 `document.fullscreenElement`，播放页还判断 `state.mini`，小窗、播放器全屏时只拦截不发送。
+- 主界面带修饰键（Shift、Cmd、Ctrl、Alt）的 G 不处理；播放页沿用 8.9 的规则，只排除 Cmd、Ctrl、Alt。长按的重复按键只处理第一次，否则窗口会来回切换。
+- 设置 modal 打开时由 modal 的按键处理接管，和 B 一样：焦点不在文本输入框、文本域时按 G 最大化 / 退出最大化。
+- 内置浏览器在主进程的 `before-input-event` 里处理，规则同 7.11 的 B：壳页直接拦截；内容页不拦截，交给网页，同时在 isolated world 里检查焦点，不在输入位置才切换。站外网页自己用 G 做快捷键时两边都会响应。
 
 ## 8. 播放窗口
 
@@ -1189,10 +1204,11 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 | S | 进入 / 退出小窗 | 同参考项目 |
 | Esc | 小窗中退出小窗 | 播放器全屏时 Esc 由 YouTube 退出全屏，不处理；其他时候交给 YouTube（会退出剧场模式） |
 | X | 切换剧场模式，与 YouTube 的 T 相同 | 在原按键目标上派发 `t` 键；小窗、悬浮窗、Shorts 只拦截（方案 theater 4.3） |
+| G | 最大化 / 退出最大化 | 单窗口模式作用于主窗口；小窗、全屏时只拦截（7.16） |
 | i | 拦截 | 见 8.7 |
 
 - 在 `window` 捕获阶段监听 `keydown`，焦点在输入框、文本域、`contenteditable`（评论框）时不处理；Ctrl+Tab 在主进程的 `before-input-event` 里处理（7.11），输入时也生效。
-- 命中后 `stopImmediatePropagation()`。A、B、S、X、Ctrl+Tab 目前不是 YouTube 的快捷键，拦截不影响播放器。
+- 命中后 `stopImmediatePropagation()`。A、B、S、X、G、Ctrl+Tab 目前不是 YouTube 的快捷键，拦截不影响播放器。
 
 ### 8.10 播放页主题
 

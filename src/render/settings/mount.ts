@@ -25,6 +25,8 @@ export function createSettingsModal(opts: {
   returnFocus(): HTMLElement | null
   /** B：切到播放页（docs 7.11）；modal 打开时由它处理后，主页面不再收到按键 */
   onSwitchWindow(): void
+  /** G：最大化 / 退出最大化（docs 7.16），和 B 一样在非文本输入位置生效 */
+  onToggleMaximize(): void
 }): SettingsModal {
   let host: HTMLDivElement | null = null
   let root: ShadowRoot | null = null
@@ -64,7 +66,7 @@ export function createSettingsModal(opts: {
   }
 
   // 打开期间拦截键盘事件：不让 YouTube 快捷键（/ 聚焦搜索、k 暂停等）响应；Esc 关闭；Tab 限制在 modal 内；
-  // B 在非文本输入位置仍然切换窗口
+  // B 在非文本输入位置仍然切换窗口，G 仍然最大化 / 退出最大化
   const onKey = (e: KeyboardEvent) => {
     if (!opened) return
     if (e.type === 'keydown' && e.key === 'Escape') {
@@ -79,11 +81,13 @@ export function createSettingsModal(opts: {
       !e.metaKey &&
       !e.altKey &&
       !e.shiftKey &&
-      (e.key === 'b' || e.key === 'B') &&
+      /^[bg]$/i.test(e.key) &&
       !isTextEditing()
     ) {
       e.preventDefault()
-      if (!e.repeat) opts.onSwitchWindow()
+      // 长按只处理一次
+      if (!e.repeat && (e.key === 'g' || e.key === 'G')) opts.onToggleMaximize()
+      else if (!e.repeat) opts.onSwitchWindow()
     } else if (e.type === 'keydown' && e.key === 'Tab') {
       const list = focusables()
       if (list.length) {

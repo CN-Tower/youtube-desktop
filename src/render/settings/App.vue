@@ -42,6 +42,7 @@ type ShortcutItem = { label: string; keys: string[] }
 const isMacUi = jsb.platform.isMacUi
 const mainShortcuts: ShortcutItem[] = [
   { label: t('shortcutSwitchWindow'), keys: ['B', 'Ctrl+Tab'] },
+  { label: t('shortcutMaximize'), keys: ['G'] },
   { label: t('shortcutBackForward'), keys: isMacUi ? ['⌘[', '⌘]'] : ['Alt+←', 'Alt+→'] },
   { label: t('shortcutReload'), keys: isMacUi ? ['⌘R'] : ['Ctrl+R', 'F5'] },
   { label: t('shortcutZoomOut'), keys: isMacUi ? ['⌘ + -'] : ['Ctrl + -'] },
@@ -55,6 +56,7 @@ const playerShortcuts: ShortcutItem[] = [
   { label: t('shortcutMiniPlayer'), keys: ['S'] },
   { label: t('shortcutExitMini'), keys: ['Esc'] },
   { label: t('shortcutTheater'), keys: ['X', 'T'] },
+  { label: t('shortcutMaximize'), keys: ['G'] },
 ]
 
 const settings = ref<Settings | null>(null)

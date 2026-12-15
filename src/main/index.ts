@@ -132,6 +132,20 @@ function switchWindow(sender: Role) {
   else showMainWindow()
 }
 
+/**
+ * 最大化 / 退出最大化：Windows 三键的最大化按钮、G 键（docs 7.16）都走这里。
+ * 单窗口模式下播放页、浏览器页都挂在主窗口上，作用于主窗口。
+ * 全屏时不处理：最大化会和全屏状态打架。播放页所在窗口缩成小窗时不处理：小窗锁定了宽高比、
+ * 强制置顶，最大化后再退出小窗，恢复的尺寸和置顶状态都会错（小窗只能按 S / Esc 退出）。
+ */
+function toggleMaximize(win: BrowserWindow | null) {
+  if (!win || win.isDestroyed() || win.isFullScreen() || win.isMinimized()) return
+  const player = players?.current
+  if (player?.state.mini && player.hostWindow() === win) return
+  if (win.isMaximized()) win.unmaximize()
+  else win.maximize()
+}
+
 function closeMainWindowByUser() {
   getMainWindow()?.close()
 }
@@ -262,11 +276,7 @@ function setSettings(patch: unknown): SettingsSetResult {
 function registerIpc() {
   // ---- 窗口 ----
   onSend('window:minimize', (_p, { host }) => host?.minimize())
-  onSend('window:toggle-maximize', (_p, { host }) => {
-    if (!host) return
-    if (host.isMaximized()) host.unmaximize()
-    else host.maximize()
-  })
+  onSend('window:toggle-maximize', (_p, { host }) => toggleMaximize(host))
   onSend('window:close', (_p, { role }) => {
     if (role === 'player') players.current.handleWindowClose()
     else if (role === 'browser') browsers?.current.handleWindowClose()
@@ -574,6 +584,7 @@ app.whenReady().then(async () => {
     },
     closeMainWindow: closeMainWindowByUser,
     switchWindow: () => switchWindow('browser'),
+    toggleMaximize,
   })
   // 缩放时窗口最小尺寸、macOS 交通灯位置跟着换算（页面本身的缩放由 zoom 模块处理）
   onZoomApplied(() => {

@@ -58,11 +58,13 @@ function isHttpUrl(raw: string) {
   }
 }
 
-/** 窗口切换快捷键（docs 7.11）：Ctrl+Tab，或不带修饰键的 B */
-function switchKey(input: Input): 'ctrl-tab' | 'b' | null {
+/** 浏览器页的快捷键：Ctrl+Tab、不带修饰键的 B 切换窗口（docs 7.11），不带修饰键的 G 最大化 / 退出最大化（docs 7.16） */
+function shortcutKey(input: Input): 'ctrl-tab' | 'b' | 'g' | null {
   if (input.type !== 'keyDown' || input.isAutoRepeat || input.isComposing) return null
   if (input.key === 'Tab' && input.control && !input.alt && !input.meta && !input.shift) return 'ctrl-tab'
-  if ((input.key === 'b' || input.key === 'B') && !input.control && !input.alt && !input.meta && !input.shift) return 'b'
+  if (input.control || input.alt || input.meta || input.shift) return null
+  if (input.key === 'b' || input.key === 'B') return 'b'
+  if (input.key === 'g' || input.key === 'G') return 'g'
   return null
 }
 
@@ -92,6 +94,8 @@ export interface BrowserCallbacks {
   openSettings(): void
   /** header 的 Windows ✕：关闭浏览器页后按"关闭主窗口时"处理主窗口 */
   closeMainWindow(): void
+  /** G：最大化 / 退出最大化浏览器页所在的窗口，全屏、小窗时由主进程忽略（docs 7.16） */
+  toggleMaximize(win: BrowserWindow | null): void
 }
 
 /**
@@ -340,11 +344,13 @@ export class BrowserHost {
   }
 
   private setupShell(wc: WebContents) {
-    // header 里没有输入框：B、Ctrl+Tab 都直接切换
+    // header 里没有输入框：B、Ctrl+Tab 都直接切换，G 直接最大化 / 退出最大化
     wc.on('before-input-event', (e, input) => {
-      if (!switchKey(input)) return
+      const key = shortcutKey(input)
+      if (!key) return
       e.preventDefault()
-      this.cb.switchWindow()
+      if (key === 'g') this.cb.toggleMaximize(this.hostWindow())
+      else this.cb.switchWindow()
     })
     wc.on('dom-ready', () => {
       this.pushState()
@@ -357,13 +363,14 @@ export class BrowserHost {
 
   private setupContent(wc: WebContents) {
     // 窗口切换快捷键（docs 7.11）。Ctrl+Tab 是浏览器级快捷键，网页收不到，直接拦截；
-    // B 不拦截（照常交给网页，输入框里要能打字），再查一次焦点，不在输入位置才切换
+    // B、G 不拦截（照常交给网页，输入框里要能打字），再查一次焦点，不在输入位置才切换窗口 / 最大化（docs 7.16）
     wc.on('before-input-event', (e, input) => {
-      const key = switchKey(input)
+      const key = shortcutKey(input)
       if (key === 'ctrl-tab') {
         e.preventDefault()
         this.cb.switchWindow()
-      } else if (key === 'b') void this.switchIfNotEditing(wc)
+      } else if (key === 'b') void this.unlessEditing(wc, () => this.cb.switchWindow())
+      else if (key === 'g') void this.unlessEditing(wc, () => this.cb.toggleMaximize(this.hostWindow()))
     })
     wc.on('did-start-loading', () => this.pushState())
     wc.on('did-stop-loading', () => this.pushState())
@@ -412,11 +419,12 @@ export class BrowserHost {
     })
   }
 
-  private async switchIfNotEditing(wc: WebContents) {
+  /** 内容视图的单字母快捷键：焦点不在输入位置时才执行 */
+  private async unlessEditing(wc: WebContents, action: () => void) {
     const editing = await wc.executeJavaScriptInIsolatedWorld(EDITING_WORLD_ID, [{ code: EDITING_CHECK }]).catch(() => true)
-    // 检查期间页面关闭或换了内容视图：不再切换
+    // 检查期间页面关闭或换了内容视图：不再执行
     if (editing !== false || !this.opened || wc.isDestroyed() || wc !== this.contents()) return
-    this.cb.switchWindow()
+    action()
   }
 
   // ---- 布局 ----

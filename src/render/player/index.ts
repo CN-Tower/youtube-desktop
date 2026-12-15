@@ -188,8 +188,8 @@ export function startPlayerPage() {
   )
 
   // 快捷键（docs 8.9、7.11）：A 回到主界面，B 切到下一个打开着的页面，S 小窗，Esc 退出小窗，
-  // X 同 YouTube 的 T 切换剧场模式（theater 4.3），i 拦截（YouTube 页内小窗与客户端小窗冲突）；
-  // Ctrl+Tab 由主进程的 before-input-event 处理
+  // X 同 YouTube 的 T 切换剧场模式（theater 4.3），G 最大化 / 退出最大化（docs 7.16），
+  // i 拦截（YouTube 页内小窗与客户端小窗冲突）；Ctrl+Tab 由主进程的 before-input-event 处理
   window.addEventListener(
     'keydown',
     (e) => {
@@ -206,6 +206,11 @@ export function startPlayerPage() {
         // 小窗、悬浮窗里播放器铺满窗口，没有剧场模式可切；Shorts 没有剧场模式，只拦截。
         // 按住不放时只切一次，否则会来回切换
         if (!e.repeat && !state.mini && !state.float && !isShorts()) toggleTheater(e)
+      }
+      else if (k === 'g' || k === 'G') {
+        // 小窗、播放器全屏时只拦截（主进程按窗口全屏、小窗再判断一次）；
+        // 单窗口模式的悬浮窗算在主界面上，最大化主窗口。长按只切一次
+        if (!e.repeat && !state.mini && !document.fullscreenElement) jsb.send('window:toggle-maximize')
       }
       else if (k === 'i' || k === 'I') {
         /* 拦截 */

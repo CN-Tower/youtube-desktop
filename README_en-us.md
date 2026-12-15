@@ -165,6 +165,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 | Player | Toggle mini player | <kbd>S</kbd> | <kbd>S</kbd> |
 | Player | Exit mini player | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
 | Player | Toggle theater mode | <kbd>X</kbd> / <kbd>T</kbd> | <kbd>X</kbd> / <kbd>T</kbd> |
+| Main window / player / built-in browser | Maximize / restore the window (not in the mini player or fullscreen) | <kbd>G</kbd> | <kbd>G</kbd> |
 | All windows | Zoom in / out / reset to 100% | <kbd>⌘</kbd>+<kbd>=</kbd> / <kbd>⌘</kbd>+<kbd>-</kbd> / <kbd>⌘</kbd>+<kbd>0</kbd> | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
 - Single-letter shortcuts are ignored while typing in the search box or a comment. In fullscreen, <kbd>Esc</kbd> is left to YouTube to exit fullscreen.

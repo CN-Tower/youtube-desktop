@@ -82,6 +82,7 @@ export function startMainPage() {
     },
     returnFocus: () => returnTo ?? nav.settingsButton(),
     onSwitchWindow: () => jsb.send('window:switch'),
+    onToggleMaximize: () => jsb.send('window:toggle-maximize'),
   })
   const nav = initNav({
     dock: onYouTube,
@@ -104,18 +105,23 @@ export function startMainPage() {
     modal.open(p?.tab)
   })
 
-  // B：切到播放页（docs 7.11）；Ctrl+Tab 由主进程的 before-input-event 处理。
+  // B：切到播放页（docs 7.11）；G：最大化 / 退出最大化（docs 7.16）；Ctrl+Tab 由主进程的 before-input-event 处理。
   // 注册在设置 modal 之后，modal 打开时由它先吞掉按键
   window.addEventListener(
     'keydown',
     (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
-      if (e.key !== 'b' && e.key !== 'B') return
+      const isB = e.key === 'b' || e.key === 'B'
+      const isG = e.key === 'g' || e.key === 'G'
+      if (!isB && !isG) return
       // 搜索框、评论框等输入位置不响应单字母快捷键
       if (isEditable(e.target)) return
       e.stopImmediatePropagation()
       e.preventDefault()
-      if (!e.repeat) jsb.send('window:switch')
+      // 长按只处理一次，否则最大化会来回切换；Shorts 等页面全屏时 G 不处理（主进程按窗口全屏再判断一次）
+      if (e.repeat) return
+      if (isB) jsb.send('window:switch')
+      else if (!document.fullscreenElement) jsb.send('window:toggle-maximize')
     },
     true,
   )

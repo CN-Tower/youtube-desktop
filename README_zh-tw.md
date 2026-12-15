@@ -165,6 +165,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 | 播放頁 | 小視窗播放 / 還原 | <kbd>S</kbd> | <kbd>S</kbd> |
 | 播放頁 | 離開小視窗 | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
 | 播放頁 | 劇院模式 / 還原 | <kbd>X</kbd> / <kbd>T</kbd> | <kbd>X</kbd> / <kbd>T</kbd> |
+| 主畫面 / 播放頁 / 內建瀏覽器 | 最大化 / 還原視窗（小視窗、全螢幕時無效） | <kbd>G</kbd> | <kbd>G</kbd> |
 | 所有視窗 | 放大 / 縮小 / 恢復 100% | <kbd>⌘</kbd>+<kbd>=</kbd> / <kbd>⌘</kbd>+<kbd>-</kbd> / <kbd>⌘</kbd>+<kbd>0</kbd> | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
 - 在搜尋框、留言框中輸入時，單一字母的快速鍵不會作用。播放器全螢幕時，<kbd>Esc</kbd> 交給 YouTube 離開全螢幕。
