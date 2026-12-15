@@ -1,5 +1,6 @@
 import { isYouTubeHost } from '../../shared/urls'
 import { htmlClass, isEditable, onReady, whenBody, whenRoot } from '../shared/dom'
+import { installAdblock } from '../shared/adblock'
 import { jsb } from '../shared/jsb'
 import { installNavHook, randomToken } from '../shared/main-world-hook'
 import { currentTheme, watchTheme } from '../shared/theme'
@@ -38,6 +39,8 @@ export function startMainPage() {
   if (onYouTube) {
     installNavHook(token, 'main')
     installHomeGridHook()
+    // 广告屏蔽：裁剪数据的 hook 和隐藏广告位的样式（ad-block 4.1），开关关闭时不装
+    installAdblock()
     // 首页加载骨架的列数要在骨架首帧前算好（home-grid 5.6）
     initHomeSkeletonColumns()
   }

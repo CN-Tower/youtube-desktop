@@ -17,6 +17,7 @@ const { values: opt } = parseArgs({
     zoom: { type: 'string' },
     shots: { type: 'string' },
     data: { type: 'string' },
+    settings: { type: 'string' },
   },
 })
 
@@ -33,6 +34,8 @@ const configFile = path.join(dir, 'config.json')
 if (!fs.existsSync(configFile)) {
   const settings = { version: 2, windowMode: opt.mode, mainTheme: opt.theme, language: 'zh' }
   if (opt.zoom) settings.zoom = Number(opt.zoom)
+  // 其它设置项按 JSON 合并，如 --settings '{"adBlock":false}'
+  if (opt.settings) Object.assign(settings, JSON.parse(opt.settings))
   fs.writeFileSync(configFile, JSON.stringify({ settings, windowState: {} }))
 }
 if (opt.shots) fs.mkdirSync(opt.shots, { recursive: true })

@@ -1,6 +1,7 @@
 import type { PlayerPageState } from '../../shared/ipc'
 import { isYouTubeHost } from '../../shared/urls'
 import { htmlClass, isEditable, onReady } from '../shared/dom'
+import { installAdblock } from '../shared/adblock'
 import { jsb, logToMain } from '../shared/jsb'
 import { installNavHook, randomToken } from '../shared/main-world-hook'
 import { SEL } from '../shared/selectors'
@@ -12,6 +13,7 @@ import scrollbarCss from '../shared/css/scrollbar.css?inline'
 import zoomTipCss from '../shared/css/zoom-tip.css?inline'
 import { initZoom } from '../shared/zoom'
 import { initZoomTip } from '../shared/zoom-tip'
+import { initAdFallback } from './ad-fallback'
 import { initBar } from './bar'
 import { initPlayerHeader } from './header'
 import { initCornerPlayer } from './corner-player'
@@ -29,6 +31,9 @@ export function startPlayerPage() {
   const platform = jsb.platform
   const token = randomToken()
   installNavHook(token, 'player')
+  // 广告屏蔽（ad-block 4.1）：主世界 hook 要抢在 YouTube 脚本之前，放在顶层；L3 兜底等播放器出现后监听
+  installAdblock()
+  initAdFallback()
 
   // 顶层 insertCSS：masthead 第一次出现时就已经是 display: none，不会闪（docs 3 第 4 条）
   jsb.insertCSS(scrollbarCss)
@@ -254,7 +259,9 @@ export function startPlayerPage() {
       if (key === reported) return
       reported = key
       const v = mainVideo()
-      logToMain('warn', `youtube player error at t=${Math.round(v?.currentTime ?? 0)}s: ${err.innerText.split('\n')[0]?.slice(0, 80)}`)
+      // 带上广告屏蔽开关，方便对比开关前后的播放错误（ad-block 5.5）
+      const adBlock = platform.adBlock.enabled ? 'on' : 'off'
+      logToMain('warn', `youtube player error at t=${Math.round(v?.currentTime ?? 0)}s (adBlock ${adBlock}): ${err.innerText.split('\n')[0]?.slice(0, 80)}`)
     }, 3000)
     // YouTube 页内切换视频后播放器节点可能重建，小窗、悬浮窗期间重新挂铺满类名
     document.addEventListener('yt-navigate-finish', () => {

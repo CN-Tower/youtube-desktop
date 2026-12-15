@@ -2,25 +2,25 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | 草案，2026-12-10。调研结论来自源码和 issue 原文，方案本身**尚未在应用里实测**，P0（第 12 节）完成后按结果修订 |
+| 状态 | P1 已实现，2026-12-15。第 0 节的决定已定；实现与本文的出入、实测结果见 [ad-block_changes.md](ad-block_changes.md)，P0 问题的结论见附录 D |
 | 读者 | YouTube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
 | 关联文档 | [docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"）、[docs/architecture.md](../docs/architecture.md)、[docs/updater-patch.md](../docs/updater-patch.md) |
 | 本文编号 | 代码注释引用本文时写"ad-block x.y" |
 
-**结论**：视频广告在页面层拦，做法和 uBlock Origin、AdGuard 一样：在 YouTube 脚本运行之前 hook 主世界的 `JSON.parse`、`Response.prototype.json`、XHR 和 `ytInitialPlayerResponse`，删掉 player 响应里的 `adPlacements`、`adSlots`、`playerAds`、`adBreakHeartbeatParams`。在这之外再加三层：CSS 隐藏信息流广告；`.ad-showing` 兜底（静音加 seek，并记日志）；主进程按 uBO 默认列表拦掉少量广告上报请求。不引入 `@ghostery/adblocker-electron`，它注入 scriptlet 太晚，拦不住视频广告（2.3）。功能做成设置项，默认关闭。
+**结论**：视频广告在页面层拦，做法和 uBlock Origin、AdGuard 一样：在 YouTube 脚本运行之前 hook 主世界的 `JSON.parse`、`Response.prototype.json`、XHR 和 `ytInitialPlayerResponse`，删掉 player 响应里的 `adPlacements`、`adSlots`、`playerAds`、`adBreakHeartbeatParams`。在这之外再加三层：CSS 隐藏信息流广告；`.ad-showing` 兜底（静音加 seek，并记日志）；主进程按 uBO 默认列表拦掉少量广告上报请求。不引入 `@ghostery/adblocker-electron`，它注入 scriptlet 太晚，拦不住视频广告（2.3）。功能做成设置项，放在"通用"分组，**默认打开**（第 0 节第 2 项）。
 
 ---
 
 ## 0. 需要先拍板的事
 
-下面几项不是技术问题，方案只给出建议，需要负责人决定后再进入 P1。
+下面几项不是技术问题。2026-12-15 负责人决定：放弃"不去广告"，设置放在"通用"下，**默认打开**；R1 和独立规则文件按建议暂不做。
 
-| # | 决定 | 建议 | 说明 |
-| --- | --- | --- | --- |
-| 1 | 是否放弃"不去广告"这条红线 | 由负责人决定 | 项目多处公开承诺不去广告：方案 2.4 非目标、方案 16.1 风险表、[docs/release.md](../docs/release.md)、三份 README 的简介和 FAQ、[app/README.md](../app/README.md)、[docs/starts-width-ai.md](../docs/starts-width-ai.md)。当初的理由是服务条款（11.1）。做这个功能意味着改变产品定位，需要同步改这些地方（第 13 节） |
-| 2 | 默认开还是关 | 默认关闭，用户在设置里手动开启 | YouTube 的惩罚落在用户账号上：播放前假缓冲、无法播放、弹窗警告（2.2）。让用户自己选择是否承担 |
-| 3 | 是否做请求侧改写（5.6 的 R1） | P1 不做，P0 测出假缓冲严重再议 | 这是 2025 年以后 uBO、AdGuard 的主力手段，效果最好，但它要伪造 InnerTube 请求里的客户端上下文，参数每周都在变。方案 16.1 写过"不伪造 PoToken、不伪装浏览器指纹"，R1 离这条线很近 |
-| 4 | 规则怎么更新 | P1 只走现有增量更新；P2 再考虑独立的规则文件 | 第 7 节 |
+| # | 决定 | 建议 | 结果 | 说明 |
+| --- | --- | --- | --- | --- |
+| 1 | 是否放弃"不去广告"这条红线 | 由负责人决定 | 放弃 | 项目多处公开承诺不去广告：方案 2.4 非目标、方案 16.1 风险表、[docs/release.md](../docs/release.md)、三份 README 的简介和 FAQ、[app/README.md](../app/README.md)、[docs/starts-width-ai.md](../docs/starts-width-ai.md)。当初的理由是服务条款（11.1）。做这个功能意味着改变产品定位，需要同步改这些地方（第 13 节） |
+| 2 | 默认开还是关 | 默认关闭，用户在设置里手动开启 | **默认打开**。设置说明写明后果，遇到无法播放时可以关闭 | YouTube 的惩罚落在用户账号上：播放前假缓冲、无法播放、弹窗警告（2.2）。让用户自己选择是否承担 |
+| 3 | 是否做请求侧改写（5.6 的 R1） | P1 不做，P0 测出假缓冲严重再议 | 不做 | 这是 2025 年以后 uBO、AdGuard 的主力手段，效果最好，但它要伪造 InnerTube 请求里的客户端上下文，参数每周都在变。方案 16.1 写过"不伪造 PoToken、不伪装浏览器指纹"，R1 离这条线很近 |
+| 4 | 规则怎么更新 | P1 只走现有增量更新；P2 再考虑独立的规则文件 | 走增量更新 | 第 7 节 |
 
 ---
 
@@ -185,21 +185,23 @@ flowchart TB
 
 | 文件 | 内容 | 新增 / 修改 |
 | --- | --- | --- |
-| `src/shared/adblock.ts` | 规则数据（`PRUNE_PATHS`、`INITIAL_VARS`、`NETWORK_URL_PATTERNS`、`NETWORK_EXCEPTIONS`）、`isBlockedAdRequest(url)`、裁剪路径语法校验 | 新增 |
+| `src/shared/adblock.ts` | 规则数据（`AD_PRUNE_PATHS`、`AD_INITIAL_VARS`、`AD_NETWORK_URL_PATTERNS`，永不拦截的诱饵地址）、`isBlockedAdRequest(url)`、`AdblockConfig` 类型 | 新增 |
 | `src/shared/settings.ts` | `adBlock: boolean` | 修改 |
 | `src/shared/ipc.ts` | 同步通道常量 `ADBLOCK_CHANNEL = 'app:adblock'`，返回类型 `AdblockConfig` | 修改 |
 | `src/preload/jsb.ts` | `readPlatform()` 里多读一次 `app:adblock`，放进 `JsbPlatform.adBlock` | 修改（一行 `sendSync`，与 `app:language` 相同） |
-| `src/render/shared/adblock-hook.ts` | 自包含的主世界函数 `adblockMainWorld`，以及调用 `jsb.executeInMainWorld` 的 `installAdblockHook()` | 新增 |
+| `src/render/shared/adblock-main-world.ts` | 自包含的主世界函数 `adblockMainWorld`：不 import、不写 DOM 类型名，单元测试在 `node:vm` 里执行它的源码 | 新增 |
+| `src/render/shared/adblock.ts` | `installAdblock()`：开关打开时调用 `jsb.executeInMainWorld` 和 `insertCSS(adblockCss)` | 新增 |
 | `src/render/shared/css/adblock.css` | L2 选择器 | 新增 |
-| `src/render/shared/selectors.ts` | `adShowing`、`enforcement` 等选择器 | 修改 |
-| `src/render/player/ad-fallback.ts` | L3 和播放页的检测告警 | 新增 |
-| `src/render/main/index.ts`、`src/render/player/index.ts` | 开关打开时，在顶层调用 `installAdblockHook()` 和 `insertCSS(adblockCss)` | 修改 |
+| `src/render/shared/selectors.ts` | `playerAdShowing` | 修改 |
+| `src/render/player/ad-fallback.ts` | L3 播放兜底 | 新增 |
+| `src/render/main/index.ts`、`src/render/player/index.ts` | 在顶层调用 `installAdblock()`；播放页再调用 `initAdFallback()`，播放器报错日志带上开关状态 | 修改 |
 | `src/main/adblock.ts` | `applyAdblockNetwork(enabled)`：两个分区的 `onBeforeRequest` | 新增 |
 | `src/main/index.ts` | 注册同步通道；在 `settings().onChange` 里联动 | 修改 |
 | `src/render/settings/App.vue`、三份词表 | "通用"分组加开关和说明 | 修改 |
-| `tests/unit/adblock.spec.ts`、`tests/unit/adblock-hook.spec.ts`、`tests/unit/settings.spec.ts` | 第 10 节 | 新增 / 修改 |
+| `tests/unit/adblock.spec.ts`、`tests/unit/adblock-main-world.spec.ts`、`tests/unit/settings.spec.ts` | 第 10 节 | 新增 / 修改 |
+| `tsconfig.node.json` | `include` 加上 `src/render/shared/adblock-main-world.ts`：测试 import 它，composite 项目要求列出 | 修改 |
 
-依赖方向不变：`adblock-hook.ts`（render）只 import `src/shared/adblock.ts` 的规则数据；主世界函数本身不 import 任何东西。
+依赖方向不变：`render/shared/adblock.ts` 只 import `src/shared/adblock.ts` 的规则数据；主世界函数本身不 import 任何东西。
 
 ### 4.3 开关生效流程
 
@@ -218,7 +220,7 @@ sequenceDiagram
     Note over P: 页面重新加载，preload 顶层执行
     P->>M: sendSync app:adblock
     M-->>P: { enabled: true, debug }
-    P->>W: executeInMainWorld(adblockMainWorld, [rules, token, debug])
+    P->>W: executeInMainWorld(adblockMainWorld, [paths, initialVars, debug])
     P->>P: insertCSS(adblock.css)
     Note over W: 之后才执行 YouTube 的 bc-def 和内联脚本
 ```
@@ -257,146 +259,59 @@ sequenceDiagram
 
 - `a.b.c`：逐级访问属性，删除最后一级。
 - `[]`：遍历数组的每个元素。
-- `[-]`：删除数组里满足后续路径的元素。`[-]` 后面只能跟属性名。
+- `[-]`：删除数组里"后续路径存在且值为真"的元素。`[-]` 后面只能跟属性名。只看路径是否存在会误删 `isAd: false` 的正常条目。
 - 路径第一段在对象上不存在时立即返回。所以对所有 `JSON.parse` 结果执行裁剪，开销也只有几次 `in` 检查，不需要按 URL 过滤。
+- `guard`（可选）：从"要删字段所在的对象"出发的路径，存在且值为真时才删。
 
-P1 的规则（`src/shared/adblock.ts` 的 `PRUNE_PATHS`）：
+P1 的规则（`src/shared/adblock.ts` 的 `AD_PRUNE_RULES`）：
 
-| 用途 | 路径 | 来源 |
-| --- | --- | --- |
-| player 响应 | `adPlacements`、`adSlots`、`playerAds`、`adBreakHeartbeatParams` | uBO quick-fixes L61、L69；NouTube；pear-desktop #4696 |
-| `/next` 等嵌套的 player 响应 | `playerResponse.adPlacements`、`playerResponse.adSlots`、`playerResponse.playerAds`、`playerResponse.adBreakHeartbeatParams` | 同上 |
-| `/get_watch`（顶层是数组） | `[].playerResponse.adPlacements`、`[].playerResponse.adSlots`、`[].playerResponse.playerAds` | uBO quick-fixes L61 |
-| Shorts 信息流 | `entries.[-].command.reelWatchEndpoint.adClientParams.isAd`、`reelWatchSequenceResponse.entries.[-].command.reelWatchEndpoint.adClientParams.isAd` | uBO filters.txt L46-47 |
-| 首页信息流 | `contents.twoColumnBrowseResultsRenderer.tabs.[].tabRenderer.content.richGridRenderer.contents.[-].richItemRenderer.content.adSlotRenderer` | uBO experimental.txt L23 |
+| 用途 | 路径 | guard | 来源 |
+| --- | --- | --- | --- |
+| player 响应 | `adPlacements`、`adSlots`、`playerAds`、`adBreakHeartbeatParams` | `streamingData.serverAbrStreamingUrl` | uBO quick-fixes L61、L69；NouTube；pear-desktop #4696；guard 同 AdGuard |
+| `/next` 等嵌套的 player 响应 | `playerResponse.` 加上面 4 个字段 | 同上 | 同上 |
+| `/get_watch`（顶层是数组） | `[].playerResponse.` 加上面 4 个字段 | 同上 | uBO quick-fixes L61 |
+| Shorts 信息流 | `entries.[-].command.reelWatchEndpoint.adClientParams.isAd`、`reelWatchSequenceResponse.entries.[-].command.reelWatchEndpoint.adClientParams.isAd` | 无 | uBO filters.txt L46-47 |
+| 首页信息流 | `contents.twoColumnBrowseResultsRenderer.tabs.[].tabRenderer.content.richGridRenderer.contents.[-].richItemRenderer.content.adSlotRenderer` | 无 | uBO experimental.txt L23 |
 
-`INITIAL_VARS = ['ytInitialPlayerResponse', 'ytInitialData']`。
+`AD_INITIAL_VARS = ['ytInitialPlayerResponse', 'ytInitialData']`。
 
 搜索结果、推荐栏、商品栏的广告 uBO 也只用 CSS 隐藏，这里不做数据裁剪。
 
-AdGuard 只在带 `serverAbrStreamingUrl` 的响应上裁剪（2.1）。P1 先按 uBO 的方式无条件裁剪，P0 如果观察到"裁剪后被判异常"，再改成 AdGuard 的条件。
+**player 响应的规则必须带 guard**。草案按 uBO 的方式无条件裁剪，实测（附录 D）YouTube 每次跳转都会构造几个带广告字段的假 player 响应，送进 `JSON.parse` 和 `new Response(...).json()`，例如 `{"adPlacements":true,"playerAds":true,"playerResponse":{"adPlacements":true,...}}`，以及 `videoId` 为 `ux` 的完整假响应。字段被删就判定装了拦截器，正片一直停在缓冲状态不起播。真实 player 响应都带 `streamingData.serverAbrStreamingUrl`（SABR 视频流地址），假响应没有，所以改成 AdGuard 的条件：只在带这个地址的对象上删。YouTube 以后给假响应也加上这个地址时，这条 guard 要换（第 7 节）。
 
-#### 5.1.4 代码骨架
+#### 5.1.4 实现
 
-主世界函数会被序列化后在新的 JS 世界里执行，和 `installNavHook` 一样**不能引用任何外部变量**，规则通过 `args` 传入。
+代码在 `src/render/shared/adblock-main-world.ts`。主世界函数会被序列化后在新的 JS 世界里执行，和 `installNavHook` 一样**不能引用任何外部变量**，规则通过 `args` 传入：
 
 ```ts
-// src/render/shared/adblock-hook.ts
-import { INITIAL_VARS, PRUNE_PATHS } from '../../shared/adblock'
-import { jsb } from './jsb'
-
-/**
- * L1 响应裁剪（ad-block 5.1）。会被序列化后在主世界执行：不能引用外部变量，不能 import，
- * 不能用需要打包器注入 helper 的语法。单元测试用 node:vm 在新上下文里执行本函数的源码（ad-block 10.1）。
- */
-export function adblockMainWorld(paths: string[], initialVars: string[], token: string, debug: boolean) {
-  const PATHS = paths.map((p) => p.split('.'))
-  const hits: Record<string, number> = {}
-
-  const has = (node: any, segs: string[], i: number) => {
-    for (; i < segs.length; i++) {
-      if (node === null || typeof node !== 'object' || !(segs[i] in node)) return false
-      node = node[segs[i]]
-    }
-    return true
-  }
-  const pruneAt = (node: any, segs: string[], i: number): number => {
-    if (node === null || typeof node !== 'object') return 0
-    const seg = segs[i]
-    if (seg === '[]' || seg === '[-]') {
-      if (!Array.isArray(node)) return 0
-      let n = 0
-      for (let k = node.length - 1; k >= 0; k--) {
-        if (seg === '[]') n += pruneAt(node[k], segs, i + 1)
-        else if (has(node[k], segs, i + 1)) {
-          node.splice(k, 1)
-          n++
-        }
-      }
-      return n
-    }
-    if (!(seg in node)) return 0
-    if (i === segs.length - 1) return delete node[seg] ? 1 : 0
-    return pruneAt(node[seg], segs, i + 1)
-  }
-  const prune = <T>(obj: T, via: string): T => {
-    if (obj === null || typeof obj !== 'object') return obj
-    for (const segs of PATHS) {
-      try {
-        const n = pruneAt(obj, segs, 0)
-        if (n && debug) hits[`${via}:${segs[0]}`] = (hits[`${via}:${segs[0]}`] ?? 0) + n
-      } catch {
-        // 裁剪失败时保留原数据，不影响页面
-      }
-    }
-    return obj
-  }
-
-  const patched = new WeakSet<object>()
-  const install = (w: any) => {
-    if (!w || patched.has(w)) return
-    patched.add(w)
-    w.JSON.parse = new Proxy(w.JSON.parse, { apply: (t, self, args) => prune(Reflect.apply(t, self, args), 'parse') })
-    const rp = w.Response?.prototype
-    if (rp?.json) rp.json = new Proxy(rp.json, { apply: (t, self, args) => Reflect.apply(t, self, args).then((o: unknown) => prune(o, 'json')) })
-    const xp = w.XMLHttpRequest?.prototype
-    const rd = xp && Object.getOwnPropertyDescriptor(xp, 'response')
-    if (rd?.get) {
-      Object.defineProperty(xp, 'response', {
-        ...rd,
-        get(this: XMLHttpRequest) {
-          const v = rd.get!.call(this)
-          return this.responseType === 'json' ? prune(v, 'xhr') : v
-        },
-      })
-    }
-    // about:blank iframe 是 YouTube 取原生 fetch 的旁路（ad-block 2.2）：第一次访问时给子窗口装同一套 hook
-    const fp = w.HTMLIFrameElement?.prototype
-    for (const prop of ['contentWindow', 'contentDocument']) {
-      const d = fp && Object.getOwnPropertyDescriptor(fp, prop)
-      if (!d?.get) continue
-      Object.defineProperty(fp, prop, {
-        ...d,
-        get(this: HTMLIFrameElement) {
-          const v = d.get!.call(this)
-          try {
-            install(prop === 'contentWindow' ? v : v?.defaultView)
-          } catch {
-            // 跨源 iframe：访问子窗口属性会抛错，跳过
-          }
-          return v
-        },
-      })
-    }
-  }
-  install(globalThis)
-
-  // 冷启动的内联数据是对象字面量，不经过 JSON.parse
-  for (const name of initialVars) {
-    let value: unknown
-    Object.defineProperty(globalThis, name, { configurable: true, get: () => value, set: (v) => (value = prune(v, 'init')) })
-  }
-
-  // 只在开发时上报命中次数：主世界的 postMessage 页面脚本也能收到，生产环境不发（ad-block 8）
-  if (debug) setInterval(() => window.postMessage({ __ytdc: token, type: 'adblock', hits }, location.origin), 5000)
-}
-
-export function installAdblockHook(token: string, debug: boolean) {
-  jsb.executeInMainWorld({ func: adblockMainWorld, args: [PRUNE_PATHS, INITIAL_VARS, token, debug] })
+// src/render/shared/adblock.ts
+export function installAdblock() {
+  const config = jsb.platform.adBlock
+  if (!config.enabled) return
+  jsb.executeInMainWorld({ func: adblockMainWorld, args: [AD_PRUNE_PATHS, AD_INITIAL_VARS, config.debug] })
+  jsb.insertCSS(adblockCss)
 }
 ```
+
+结构：
+
+- `matches` / `pruneAt` / `prune`：按 5.1.3 的语法原地裁剪，返回同一个对象；每条路径单独 try，出错时跳过。
+- `install(w)`：给一个窗口装 4 类 hook（`JSON.parse`、`Response.prototype.json`、XHR `response`、iframe 的 `contentWindow` / `contentDocument` getter）。每个 hook 点用 `attempt()` 单独 try：某个属性已被冻结时跳过它，其它照常安装，整个函数不抛错，不会打断 preload 后面的页面初始化。
+- 最后把 `ytInitialPlayerResponse`、`ytInitialData` 定义成 accessor。
+- `debug`（未打包时为真）：每次裁剪 `console.debug('[ytdc-adblock]', hook 点, 路径, 个数)`。不 `postMessage`，所以不需要 token；验证脚本通过 Playwright 的 `console` 事件统计（`.claude/skills/drive-player-page/scenario-adblock.mjs`）。
 
 #### 5.1.5 实现时要注意的坑
 
 | 坑 | 处理 |
 | --- | --- |
-| hook 必须在 `bc-def` 之前装好，否则 `defineProperty` 会因为属性已被冻结而失败 | preload 顶层同步执行。P0-1 验证：页面加载完后 `Object.getOwnPropertyDescriptor(window.JSON, 'parse')` 的 `writable` 为 `false`，并且值是我们的 Proxy |
+| hook 必须在 `bc-def` 之前装好，否则 `defineProperty` 会因为属性已被冻结而失败 | preload 顶层同步执行。实测页面加载完后 `JSON.parse` 是我们的 Proxy，`writable` 仍为 `true`：这次会话里 YouTube 没有冻结它（附录 D） |
+| YouTube 用带广告字段的假 player 响应检测拦截器 | player 响应的规则带 guard，只删带 SABR 视频流地址的真实响应（5.1.3）。不带 guard 时正片一直缓冲不起播 |
 | 同一个函数被包好几层，每次调用开销翻倍（ghostery #5855：6 条 scriptlet 叠加后，每次 `JSON.stringify` 实际调用 64 次，评论晚出现约 4 秒） | 一个 Proxy 处理全部路径，不按规则分别包装 |
 | 页面递归调用到自己的 hook | 裁剪逻辑里不调用 `JSON.parse` / `JSON.stringify` |
 | 异常导致页面出错 | 每条路径各自 try/catch，失败返回原数据 |
-| 打包器改写函数体（注入 `__name` 之类的 helper），序列化后引用不存在的变量 | 单元测试在 `node:vm` 的新上下文里执行源码；P1 还要用 `pnpm build:vite` 的产物在应用里确认一次 |
+| 打包器改写函数体（注入 `__name` 之类的 helper），序列化后引用不存在的变量 | 单元测试在 `node:vm` 的新上下文里执行源码；`pnpm build:vite` 的产物里函数体原样保留，没有 helper，应用里实测生效 |
 | Proxy 的 `toString()` 返回 `function () { [native code] }`，丢了函数名，可以用来发现 hook | P1 不伪装 `Function.prototype.toString`（5.6 的 R2）。P0 观察是否被针对 |
-| Web Worker 里发的请求不经过页面的 hook | P0-5 确认 YouTube 是否在 Worker 里请求 `/player` |
+| Web Worker 里发的请求不经过页面的 hook | 实测 `/get_watch` 在页面主线程用 `fetch` 发出（附录 D 第 5 项） |
 
 ### 5.2 L2：样式隐藏
 
@@ -428,12 +343,12 @@ yt-overlay-product-sticker,
 
 `src/render/player/ad-fallback.ts`，只在播放页上运行，在隔离世界里操作 DOM。
 
-1. 用 MutationObserver 监听播放器（`SEL.player`）的 `class` 属性。
-2. 出现 `ad-showing` 时：
-   - 写日志 `[adblock] fallback ad-showing hit`，同一页面只写一次，只记录路径（AGENTS.md 的日志约束）；
-   - 记下 `video.muted`，然后静音；
-   - `video.duration` 有限且大于 0 时，把 `currentTime` 设为 `duration`，让广告立即结束。
-3. `ad-showing` 消失后，恢复原来的静音状态。
+1. 用 MutationObserver 监听播放器（`SEL.player`）的 `class` 属性。播放器在 DOMContentLoaded 之后创建、页内切换视频时可能重建，所以在 `onReady`、`yt-navigate-finish` 和 `<video>` 的 `durationchange` / `playing`（捕获阶段）时确认监听的是当前节点，并再检查一次。
+2. 出现 `ad-showing`（`SEL.playerAdShowing`）时：
+   - 写日志 `[adblock] fallback ad-showing hit on <路径>`，同一页面只写一次，只记录路径（AGENTS.md 的日志约束）；
+   - `video.duration` 有限且大于 0 时，把 `currentTime` 设为 `duration`，让广告立即结束；时长还没加载出来时，等 `durationchange` 再处理。
+
+实现时去掉了静音：广告时长一确定就拖到结尾，来不及出声；直接改 `video.muted` 还会被 YouTube 当成用户的音量设置记下来。
 
 **不点"跳过"按钮**：YouTube 检查 click 事件的 `isTrusted`（2.2），页面脚本模拟的点击是 `false`。uBO 和 AdGuard 跳过 SSAP 广告都是用 seek，说明 seek 目前还可以用。
 
@@ -478,11 +393,11 @@ export function applyAdblockNetwork(enabled: boolean) {
 
 YouTube 识别出拦截器时会有这些表现。客户端只记录，不尝试绕过：
 
-| 表现 | 检测方式 | 处理 |
-| --- | --- | --- |
-| 强制弹窗（"不允许使用广告拦截器"） | 选择器 `SEL.enforcement`。社区记载的元素名是 `ytd-enforcement-message-view-model`，**未核实**，P0 确认 | 日志 `[adblock] enforcement dialog shown`，并在播放页显示一次客户端提示："YouTube 可能检测到了广告屏蔽，可以在设置中关闭后刷新" |
-| 无法播放，错误里带 `support.google.com/youtube/answer/3037019` 链接 | 现有的 `.ytp-error` 轮询（`player/index.ts`）已经把错误文字写进日志 | 日志里加上 `adBlock=on/off`，方便对比 |
-| "Experiencing interruptions" 提示条、播放前长时间转圈 | 记录从 `loadstart` 到正片 `playing` 的时间，超过 3 秒写日志 | 只记录，作为假缓冲的统计依据（11.2） |
+| 表现 | 检测方式 | 处理 | P1 |
+| --- | --- | --- | --- |
+| 无法播放，错误里带 `support.google.com/youtube/answer/3037019` 链接 | 现有的 `.ytp-error` 轮询（`player/index.ts`）已经把错误文字写进日志 | 日志里加上 `(adBlock on/off)`，方便对比 | 已做 |
+| 强制弹窗（"不允许使用广告拦截器"） | 社区记载的元素名是 `ytd-enforcement-message-view-model`，**未核实** | 日志加播放页提示 | 未做：实测没有出现过弹窗，选择器无法核实。设置说明里已写明遇到时可以关闭 |
+| "Experiencing interruptions" 提示条、播放前长时间转圈 | 记录从 `loadstart` 到正片 `playing` 的时间 | 超过 3 秒写日志 | 未做：实测开关打开、关闭两组的起播时间没有差别（附录 D），等出现问题再加 |
 
 ### 5.6 不做的事
 
@@ -502,24 +417,44 @@ YouTube 识别出拦截器时会有这些表现。客户端只记录，不尝试
 
 **设置**（按 AGENTS.md "新增设置项"的步骤）
 
-- `Settings.adBlock: boolean`，`DEFAULT_SETTINGS.adBlock = false`，加进 `SettingsPatch`。`normalizeSettings` 遇到非布尔值时回退默认，`applySettingsPatch` 遇到非布尔值返回 `settingsErrorAdBlock`。
-- 新增字段，没有改变已有字段的含义，**不提升 `version`**。旧配置里没有这个字段，读出来就是默认值。
-- `settings().onChange`：`adBlock` 变化时调用 `applyAdblockNetwork(next.adBlock)`、`reloadMain()`，播放页打开着的话再调用 `players.current.reloadForTheme()`。
+- `Settings.adBlock: boolean`，`DEFAULT_SETTINGS.adBlock = true`（第 0 节第 2 项），加进 `SettingsPatch`。`normalizeSettings` 遇到非布尔值时回退默认，`applySettingsPatch` 遇到非布尔值返回 `settingsErrorAdBlock`。
+- 新增字段，没有改变已有字段的含义，**不提升 `version`**。旧配置里没有这个字段，读出来就是默认值，所以已安装的用户升级后也是打开的。
+- `settings().onChange`：`adBlock` 变化时调用 `applyAdblock()`：`applyAdblockNetwork(next.adBlock)`、设置 modal 开着时记下重新打开"通用"、`reloadMain()`，播放页打开着的话再调用 `players.current.reloadForTheme()`。
 - 启动时在 `setupSession` 之后调用一次 `applyAdblockNetwork(settings().get().adBlock)`。
 
 **IPC**
 
-- 同步通道 `app:adblock`（`ADBLOCK_CHANNEL`），和 `app:language`、`app:zoom` 一样用 `ipcMain.on` 注册，返回 `AdblockConfig = { enabled: boolean; debug: boolean }`。`debug` 在未打包或开发模式已生效时为 `true`。
+- 同步通道 `app:adblock`（`ADBLOCK_CHANNEL`），和 `app:language`、`app:zoom` 一样用 `ipcMain.on` 注册，返回 `AdblockConfig = { enabled: boolean; debug: boolean }`。`debug` 在未打包时为 `true`。preload 读不到时按关闭处理，页面保持原样。
 - 不新增 Send / Invoke 通道。日志走现有的 `app:log`。
 
-**设置界面**：放在"通用"分组，一个开关加一行说明。
+**设置界面**：放在"通用"分组，在"启动"和"图形"之间新增"广告"一节，一个开关加一行说明。
+
+```text
+┌ 设置 ─────────────────────────────────────────────────────────────┐
+│ ● 通用     │  语言                                                 │
+│   账号     │  客户端语言                              [ 简体中文 ▾ ] │
+│   外观     │                                                       │
+│   网络     │  启动                                                 │
+│   快捷键   │  开机自启                                       (  ○) │
+│   开发     │  关闭主窗口时                            [ 隐藏到托盘 ▾ ] │
+│   关于     │                                                       │
+│            │  广告                                                 │
+│            │  屏蔽广告                                       (●  ) │
+│            │  不播放视频广告，隐藏首页、搜索和推荐里的广告。         │
+│            │  YouTube 检测到后可能限制播放，遇到无法播放或一直        │
+│            │  加载时可以关闭。切换后页面会重新加载。                 │
+│            │                                                       │
+│            │  图形                                                 │
+│            │  禁用GPU加速                                    (  ○) │
+└───────────────────────────────────────────────────────────────────┘
+```
 
 | key | zh | en |
 | --- | --- | --- |
+| `adBlockSection` | 广告 | Ads |
 | `adBlock` | 屏蔽广告 | Block ads |
-| `adBlockDesc` | 隐藏视频广告和信息流广告。YouTube 可能因此限制播放，遇到无法播放或长时间加载时请关闭。切换后页面会重新加载 | Hides video and feed ads. YouTube may restrict playback when it detects this; turn it off if videos fail to play or keep loading. Pages reload after switching |
-| `adBlockEnforcementTip` | YouTube 可能检测到了广告屏蔽，可以在设置中关闭后刷新 | YouTube may have detected ad blocking. You can turn it off in Settings and reload |
-| `settingsErrorAdBlock` | 屏蔽广告的设置值无效 | Invalid ad blocking setting |
+| `adBlockDesc` | 不播放视频广告，隐藏首页、搜索和推荐里的广告。YouTube 检测到后可能限制播放，遇到无法播放或一直加载时可以关闭。切换后页面会重新加载。 | Skips video ads and hides ads on Home, Search and recommendations. YouTube may restrict playback if it detects this; turn it off if videos fail to play or keep loading. Pages reload after switching. |
+| `settingsErrorAdBlock` | 屏蔽广告选项不正确 | Invalid ad blocking option |
 
 `zh-TW.json` 同步添加，`tests/unit/i18n.spec.ts` 会检查三份词表的 key 是否一致。
 
@@ -532,7 +467,7 @@ YouTube 识别出拦截器时会有这些表现。客户端只记录，不尝试
 | 裁剪路径 | `src/shared/adblock.ts` | 字段名多年未变，低 |
 | CSS 选择器 | `src/render/shared/css/adblock.css` | 跟随 YouTube 改版，中 |
 | 网络规则 | `src/shared/adblock.ts` | 低 |
-| 主世界 hook 点 | `src/render/shared/adblock-hook.ts` | YouTube 换取数路径（如 `bc-def`、iframe 旁路）时，中 |
+| 主世界 hook 点 | `src/render/shared/adblock-main-world.ts` | YouTube 换取数路径（如 `bc-def`、iframe 旁路）时，中 |
 
 **P1 的更新方式**：规则随代码走现有的增量更新（[docs/updater-patch.md](../docs/updater-patch.md)），只替换 `app.asar`，支持灰度。`src/index.ts` 和 Electron 版本都不涉及，所以这些改动都能推给已安装的用户。
 
@@ -553,8 +488,8 @@ YouTube 识别出拦截器时会有这些表现。客户端只记录，不尝试
 | 约束 | 本方案 |
 | --- | --- |
 | 远程页面的 webContents 一律 `contextIsolation` + `sandbox` + `nodeIntegration: false` | 不改 `web-preferences.ts` |
-| 不向页面主世界暴露任何对象；主世界 hook 只能 `postMessage` | 主世界函数自包含，规则通过 `args` 以值的形式传入，不 `exposeInMainWorld`。生产环境里主世界不发任何消息（见下） |
-| 隔离世界校验 `source`、`origin` 和 token | 开发时的命中统计消息复用 `onHookMessage` 的校验方式，`type: 'adblock'` |
+| 不向页面主世界暴露任何对象；主世界 hook 只能 `postMessage` | 主世界函数自包含，规则通过 `args` 以值的形式传入，不 `exposeInMainWorld`。主世界不发任何消息（见下） |
+| 隔离世界校验 `source`、`origin` 和 token | 不涉及：广告 hook 不和隔离世界通信。开发时的命中统计走 `console.debug` |
 | IPC 通道集中声明、按角色校验 | 只新增一个不带参数、只返回两个布尔值的同步通道 |
 | URL 只用 `classify()` 路由 | L4 不做路由，只决定是否 `cancel`；`isBlockedAdRequest` 是纯函数，有单元测试 |
 | 会话权限只放行全屏、剪贴板写入、DRM | 不变 |
@@ -564,7 +499,7 @@ YouTube 识别出拦截器时会有这些表现。客户端只记录，不尝试
 新增的风险点：
 
 - **主世界的全局函数被替换**。页面脚本本来就能改这些全局函数，替换它们不会让页面多拿到任何权限。最坏情况是裁剪逻辑出错导致页面功能异常，用 try/catch 和"失败返回原数据"兜住。
-- **生产环境不从主世界发 `postMessage`**。页面脚本能监听到 `message` 事件，带 `adblock` 字样的消息等于主动告诉 YouTube。现有导航 hook 的消息不涉及广告，不受影响。
+- **主世界不发 `postMessage`**。页面脚本能监听到 `message` 事件，带 `adblock` 字样的消息等于主动告诉 YouTube。现有导航 hook 的消息不涉及广告，不受影响。开发时的 `console.debug` 只在未打包时输出。
 - **L4 只拦不改**：不重定向、不返回伪造的响应体。
 
 ---
@@ -591,7 +526,7 @@ architecture.md 第 11 节的日志表要加上这些前缀。
 | 文件 | 内容 |
 | --- | --- |
 | `tests/unit/adblock.spec.ts` | 路径语法：删除属性、`[]` 遍历、`[-]` 删除元素、路径不存在时对象不变且身份不变；`isBlockedAdRequest`：规则命中、例外（`ad_status.js`、`/api/stats/atr`）、相似但不该命中的地址 |
-| `tests/unit/adblock-hook.spec.ts` | 用 `node:vm` 新建上下文（提供 `JSON`、`Response`、一个最小的 `XMLHttpRequest` 替身），执行 `adblockMainWorld.toString()`：①函数能在没有外部变量的环境里运行，即自包含；②`JSON.parse` 的结果被裁剪；③`new Response(JSON.stringify(sample)).json()` 被裁剪；④不相关的 JSON 原样返回；⑤`ytInitialPlayerResponse` 赋值后被裁剪。样本用脱敏后的真实 `/player` 响应片段，放在 `tests/unit/fixtures/` |
+| `tests/unit/adblock-main-world.spec.ts` | 用 `node:vm` 新建上下文（提供 `Response`、`XMLHttpRequest`、`HTMLIFrameElement` 的最小替身），执行 `adblockMainWorld.toString()`：①函数能在没有外部变量的环境里运行，即自包含；②`JSON.parse`、`Response.json`、XHR json 的结果被裁剪，嵌套和数组形式的 player 响应也被裁剪；③`ytInitialPlayerResponse` / `ytInitialData` 赋值后被裁剪，对象身份不变；④YouTube 用来检测的假响应（没有 SABR 地址）原样返回；⑤不相关的 JSON、reviver、解析错误行为不变；⑥某个 hook 点被冻结时其它照常安装；⑦同源 iframe 装上同一套 hook。样本是手写的最小对象，字段形状取自实测 |
 | `tests/unit/settings.spec.ts` | `adBlock` 的默认值、非法值回退、patch 校验 |
 
 ### 10.2 在真实应用里验证
@@ -624,7 +559,7 @@ architecture.md 第 11 节的日志表要加上这些前缀。
 
 | 风险 | 影响 | 应对 |
 | --- | --- | --- |
-| 服务条款与账号 | YouTube 明确表示使用拦截器可能被限制播放（2.2）；惩罚按账号生效 | 默认关闭；设置里写清楚后果；识别到拦截时提示用户可以关闭（5.5） |
+| 服务条款与账号 | YouTube 明确表示使用拦截器可能被限制播放（2.2）；惩罚按账号生效 | 默认打开（第 0 节第 2 项），设置说明里写清楚后果和"遇到无法播放时可以关闭"；README FAQ 同样说明 |
 | 产品定位与公开承诺 | 现有文档和 README 都承诺"不去广告" | 0 节第 1 项由负责人决定；按第 13 节同步修改 |
 | 规则失效 | uBO 的 YouTube 总帖一年多有 1784 条评论，规则几乎每周都在变 | L3 兜底加日志；规则数据化；通过增量更新快速发布 |
 | 裁剪后被判异常 | 无法播放、弹窗 | 2.1 提到播放器对"响应里没有广告字段"有专门分支，P0 观察；必要时改用 AdGuard 的"只裁剪 SABR 响应" |
@@ -666,14 +601,15 @@ P0 要回答的问题：
 
 ## 13. 需要同步修改的文档
 
-| 文档 | 修改 |
-| --- | --- |
-| `docs/youtube-desktop.md` | 2.4 非目标的"不去广告"；16.1 风险表"品牌与服务条款"一行；新增一节实现补充，链接到本文 |
-| `docs/architecture.md` | 4.2 模块地图加 `adblock.ts` 和 `adblock-hook.ts`；新增"广告屏蔽"一节（分层图、四层职责）；8 安全设计加"主世界全局函数替换""两个分区的 webRequest 归 `adblock.ts` 所有"；11 日志表加 `[adblock]`；6.6 设置变更图加 `adBlock` |
-| `README.md`、`README_zh-tw.md`、`README_en-us.md` | 第 43 行的简介；第 189~191 行的 FAQ |
-| `app/README.md` | 第 70 行 |
-| `docs/release.md` | 第 35 行 |
-| `docs/starts-width-ai.md` | 这是记录开发过程的文章，当时的说法属实。建议保留原文，在文末加一条后续说明，由负责人决定 |
+| 文档 | 修改 | 状态 |
+| --- | --- | --- |
+| `docs/youtube-desktop.md` | 2.4 非目标的"不去广告"；11.1 设置结构；16.1 风险表"品牌与服务条款"一行；新增 17.11，链接到本文 | 已改 |
+| `docs/architecture.md` | 4.2 模块地图；新增 5.5"广告屏蔽"（分层图、四层职责、guard）；5.3 同步通道；6.6 设置变更图；7.3；8 安全设计加"广告屏蔽替换主世界全局函数"；11 日志表加 `[adblock]`；12、14、15 | 已改 |
+| `README.md`、`README_zh-tw.md`、`README_en-us.md` | 播放功能列表加一条；FAQ"会去广告吗" | 已改 |
+| `app/README.md` | 功能列表、设置一览、遇到问题、说明 | 已改 |
+| `CHANGELOG.md` | "未发布"下加新功能 | 已改 |
+| `docs/release.md` | 已发布版本（v1.0.0 及以前）的说明，"不去广告"在当时属实；下次发版时在新版本的说明里写 | 不改 |
+| `docs/starts-width-ai.md` | 这是记录开发过程的文章，当时的说法属实。建议保留原文，在文末加一条后续说明，由负责人决定 | 不改 |
 
 ---
 
@@ -710,4 +646,14 @@ SponsorBlock 跳过的是视频内容里的赞助、片头片尾等片段，不�
 
 ## 附录 D：P0 结论
 
-（P0 完成后填写）
+2026-12-15，macOS，Electron 45.6.1，单窗口，未登录，代理出口 `gl=US`。详细数据见 [ad-block_changes.md](ad-block_changes.md) 第 3.2 节。
+
+| # | 问题 | 结论 |
+| --- | --- | --- |
+| 1 | `executeInMainWorld` 是否先于 `bc-def` 和内联的 `ytInitialPlayerResponse` | 是。页面加载完后 `JSON.parse` 是我们的 Proxy；冷启动的 `ytInitialPlayerResponse` 经过了 setter（每个视频都有 `init` 命中）。`JSON.parse` 的 `writable` 仍为 `true`，这次会话里 YouTube 没有冻结它，`bc-def` 是否还在用无法确认 |
+| 2 | `/player` 的响应走哪条路径 | 站内跳转走 `/youtubei/v1/get_watch`（`fetch`），YouTube 读的是 `Response.body` 流，再自己 `JSON.parse`，所以 `JSON.parse` 能拦到；`Response.prototype.json` 只被检测用的假响应调用过。`/next` 用 `Response.text` |
+| 3 | 只做 L1 时有多少比例不再出现广告 | **没有测到**：对照组 8 个视频都没有排广告（只有 `adBreakHeartbeatParams`）。需要换会排广告的会话再测 |
+| 4 | 有没有假缓冲、弹窗、无法播放 | 没有弹窗、没有无法播放；起播时间开关前后没有差别。**发现了另一种检测**：YouTube 每次跳转都把几个带广告字段的假 player 响应送进 `JSON.parse` 和 `new Response(...).json()`（如 `{"adPlacements":true,"playerAds":true,"playerResponse":{...}}`，以及 `videoId` 为 `ux` 的完整假响应），字段被删时正片停在缓冲状态不起播。已用 guard 解决（5.1.3） |
+| 5 | 是否通过 about:blank iframe 或 Worker 发 `/player` | 没有观察到：`/get_watch` 在页面主线程用 `fetch` 发出 |
+| 6 | `base.js` 里"没有广告字段"的分支 | 没有单独核实。第 4 项的假响应检测可能就是它 |
+| 7 | hook 增加的长任务时间 | 没有测。裁剪只对带广告字段的对象做几次 `in` 检查，没有观察到页面变慢 |

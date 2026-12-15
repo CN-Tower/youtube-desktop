@@ -62,7 +62,8 @@
 ### 2.4 非目标
 
 - 不重写 YouTube 页面，不替换播放器，不调用 YouTube Data API。
-- 不去广告，不处理付费 / DRM 内容（见第 15 节）。
+- 不处理付费 / DRM 内容（见第 15 节）。
+- ~~不去广告~~：2026-12-15 起默认屏蔽广告，设置里可以关闭（17.11、[specs/ad-block.md](../specs/ad-block.md)）。
 - 不支持 Linux（技术上可行，一期不测试、不发布）。
 
 ## 3. 已验证的关键事实
@@ -1473,6 +1474,7 @@ export interface Settings {
   disableGpu: boolean                        // 禁用 GPU 加速，重启后生效
   devMode: boolean                           // 开发模式，重启后可以打开开发者工具（17.10）
   language: 'zh' | 'zh-TW' | 'en'            // 客户端语言，切换后重新加载页面
+  adBlock: boolean                           // 屏蔽广告，默认打开，切换后重新加载页面（17.11）
   proxy: { mode: 'system' | 'direct' | 'custom'; url: string }
 }
 
@@ -1487,6 +1489,7 @@ export const DEFAULT_SETTINGS: Settings = {
   disableGpu: false,
   devMode: false,
   language: 'zh',
+  adBlock: true,
   proxy: { mode: 'system', url: '' },
 }
 ```
@@ -1755,7 +1758,7 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 | 付费电影、部分会员内容需要 Widevine | Electron 官方版本不含 Widevine，这类内容无法播放 | 一期不支持并在文档中说明；如需支持，评估 castlabs 的 Electron 发行版 |
 | 内存占用 | 主窗口和播放页是两个完整的 YouTube 页面 | 关闭播放页时加载 `about:blank`；M0 测量常驻内存 |
 | Windows 下 `WebContentsView` 的拖拽区域问题 | 单窗口模式下 header 点不了或拖不动 | 9.7 的对策；M3 复测 |
-| 品牌与服务条款 | 应用名含 YouTube，图标若沿用 YouTube 的 logo 可能违反品牌规范；修改页面行为需符合服务条款 | README、安装包说明和设置里说明与 YouTube、Google 没有关联；发布前确认名称、图标和分发方式；不去广告 |
+| 品牌与服务条款 | 应用名含 YouTube，图标若沿用 YouTube 的 logo 可能违反品牌规范；修改页面行为需符合服务条款 | README、安装包说明和设置里说明与 YouTube、Google 没有关联；发布前确认名称、图标和分发方式。屏蔽广告（17.11）同样涉及服务条款：YouTube 明确表示检测到拦截器可能限制播放，设置里可以关闭，说明文字写明后果 |
 | 网络 | 部分地区直连不可用 | 代理默认跟随系统，设置中可以自定义；客户端不内置代理服务 |
 
 ### 16.2 M0 验证清单
@@ -1952,6 +1955,15 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 - 开发模式（`devMode`，默认关闭）：和禁用 GPU 加速一样只在启动时读取（`src/main/devtools.ts` 的 `initDevMode`），修改后底栏提示重启。`app:info` 返回本次启动实际应用的 `devModeApplied`，设置 modal 对比两个值决定是否显示"重启客户端"；GPU 和开发模式同时待重启时提示"部分设置修改后需要重启客户端"。
 - 开启后：每个 webContents（主页面、播放页、内置浏览器、登录窗口）都能用 F12，或 macOS 的 ⌥⌘I、其它平台的 Ctrl+Shift+I，打开当前页面的开发者工具；macOS 的"显示"菜单里出现"开发者工具"，作用于当前聚焦的页面（单窗口模式下可能是播放视图）。开发者工具使用独立窗口（`mode: 'detach'`），不挤压无边框窗口和 `WebContentsView` 的布局。关闭时不注册快捷键、不显示菜单项。开发环境（未打包）始终可用。
 - 打开目录：用户数据目录（`app.getPath('userData')`，设置、Cookie、缓存）和日志目录（`userData/logs`，`main.log`），通过 `app:open-folder` 调用 `shell.openPath`。主进程只接受 `userData`、`logs` 两个值，不接受页面传入的路径；目录不存在时先创建。
+
+### 17.11 屏蔽广告（2026-12-15）
+
+推翻 2.4 的"不去广告"：设置"通用"分组新增"广告 → 屏蔽广告"（`adBlock`，默认打开）。技术方案、调研和实测结论见 [specs/ad-block.md](../specs/ad-block.md)，改动清单见 [specs/ad-block_changes.md](../specs/ad-block_changes.md)。
+
+- 做法和 uBlock Origin、AdGuard 的主线一致：preload 顶层用 `executeInMainWorld` 在 YouTube 脚本之前包装主世界的 `JSON.parse` 等函数，删掉 player 响应里的 `adPlacements`、`adSlots`、`playerAds`、`adBreakHeartbeatParams`；CSS 隐藏信息流广告位；播放器仍进入 `ad-showing` 时把广告拖到结尾并写日志；主进程拦掉广告上报请求。
+- 不伪造请求参数、不伪装 UA 和指纹（16.1 的原则不变），所以插在视频流里的广告（SSAP）和播放前的假缓冲屏蔽不了。
+- 切换后重新加载主页面，播放页按原进度重新打开；内置浏览器的站外网页不屏蔽。
+- 16.2 第 11 项"前贴片广告期间的小窗、标题、宽高比"在开关打开时不再出现；开关关闭时仍未测。
 
 ## 附录 A：YouTube 选择器
 

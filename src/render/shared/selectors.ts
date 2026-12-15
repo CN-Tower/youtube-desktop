@@ -20,6 +20,8 @@ export const SEL = {
   player: '#movie_player',
   shortsPlayer: '#shorts-player',
   playerVideo: '#movie_player video',
+  /** 播放器正在播放广告（ad-block 5.3）：YouTube 在广告期间给 #movie_player 加 ad-showing */
+  playerAdShowing: '#movie_player.ad-showing',
   shortsVideo: '#shorts-player video',
   watchTitle: 'ytd-watch-metadata h1',
   channelTrailer: 'ytd-channel-video-player-renderer',

@@ -26,6 +26,7 @@
     "src/index.ts",
     "src/main/**/*.ts",
     "src/shared/**/*.ts",
+    "src/render/shared/adblock-main-world.ts",
     "scripts/**/*.ts",
     "tests/**/*.ts",
     "playwright.config.ts"

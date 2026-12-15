@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer, webFrame } from 'electron'
+import type { AdblockConfig } from '../shared/adblock'
 import { isLanguage, DEFAULT_LANGUAGE } from '../shared/i18n'
 import {
+  ADBLOCK_CHANNEL,
   ARG_PLATFORM,
   ARG_THEME,
   ARG_TL_WIDTH,
@@ -41,6 +43,13 @@ function readPlatform(): JsbPlatform {
   } catch {
     // 主进程尚未注册时回退 100%
   }
+  let adBlock: AdblockConfig = { enabled: false, debug: false }
+  try {
+    const value = ipcRenderer.sendSync(ADBLOCK_CHANNEL) as Partial<AdblockConfig> | null
+    if (value && typeof value.enabled === 'boolean') adBlock = { enabled: value.enabled, debug: value.debug === true }
+  } catch {
+    // 主进程尚未注册时不屏蔽：读不到开关就保持页面原样
+  }
   return {
     name,
     isMacUi: name === 'darwin',
@@ -49,6 +58,7 @@ function readPlatform(): JsbPlatform {
     theme,
     language,
     zoom,
+    adBlock,
     css: `html.ytdc-mac { --ytdc-tl-width: ${trafficLightWidth}px; }`,
   }
 }

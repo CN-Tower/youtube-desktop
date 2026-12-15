@@ -290,6 +290,13 @@ async function setLaunchAtLogin(v: boolean) {
   if (r.ok) applySettings(r.settings)
 }
 
+// ---- 屏蔽广告（specs/ad-block.md）：切换后主进程重新加载页面，设置 modal 自动重新打开 ----
+async function setAdBlock(v: boolean) {
+  if (!settings.value || settings.value.adBlock === v) return
+  const r = await jsb.invoke('settings:set', { adBlock: v })
+  if (r.ok) applySettings(r.settings)
+}
+
 // ---- 图形选项 ----
 async function setDisableGpu(v: boolean) {
   if (!settings.value || settings.value.disableGpu === v) return
@@ -562,6 +569,24 @@ function openLink(url: string) {
                 <option value="quit">{{ t('quitClient') }}</option>
               </select>
             </div>
+          </section>
+
+          <section class="section">
+            <h3>{{ t('adBlockSection') }}</h3>
+            <label class="row switch-row">
+              <span class="row-text">
+                <span class="row-title">{{ t('adBlock') }}</span>
+                <span class="row-desc">{{ t('adBlockDesc') }}</span>
+              </span>
+              <span class="switch">
+                <input
+                  type="checkbox"
+                  :checked="settings?.adBlock ?? true"
+                  @change="setAdBlock(($event.target as HTMLInputElement).checked)"
+                />
+                <span class="switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
           </section>
 
           <section class="section">

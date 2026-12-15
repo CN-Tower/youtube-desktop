@@ -1,0 +1,26 @@
+/*
+ * L2 样式隐藏（ad-block 5.2）：信息流、搜索、推荐栏里的广告位。选择器参照 EasyList 的 youtube.com 规则。
+ * 开关打开时才在 preload 顶层注入。
+ *
+ * 不能隐藏的（YouTube 用来判断是否装了拦截器，ad-block 2.1、2.2）：
+ * - #player-ads 容器；
+ * - 跳过广告按钮及其容器 .ytp-ad-skip-button-slot。
+ */
+
+/* 首页信息流里的广告卡片、首页顶部大横幅 */
+ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer),
+ytd-rich-grid-renderer > #masthead-ad,
+/* 搜索结果里的广告 */
+ytd-item-section-renderer > #contents > ytd-ad-slot-renderer,
+ytd-search-pyv-renderer,
+/* 播放页推荐栏里的广告、简介下的商品栏、播放器上的商品贴纸、右侧的广告面板 */
+ytd-watch-next-secondary-results-renderer ytd-ad-slot-renderer,
+ytd-merch-shelf-renderer,
+#shopping-timely-shelf,
+yt-overlay-product-sticker,
+.ytp-suggested-action > .ytp-suggested-action-badge,
+ytd-engagement-panel-section-list-renderer[target-id='engagement-panel-ads'],
+/* Shorts 信息流里的广告条目 */
+#shorts-inner-container > .ytd-shorts:has(> .ytd-reel-video-renderer > ytd-ad-slot-renderer) {
+  display: none !important;
+}

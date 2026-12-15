@@ -51,3 +51,16 @@ test('devMode is a boolean, off by default', () => {
   expect(normalizeSettings({ devMode: true }).settings.devMode).toBe(true)
   expect(normalizeSettings({ devMode: 1 }).fixed).toEqual(['devMode'])
 })
+
+test('adBlock is a boolean, on by default; old configs without it stay on', () => {
+  expect(DEFAULT_SETTINGS.adBlock).toBe(true)
+  const off = applySettingsPatch(DEFAULT_SETTINGS, { adBlock: false })
+  expect(off.ok).toBe(true)
+  if (off.ok) expect(off.settings.adBlock).toBe(false)
+  const bad = applySettingsPatch(DEFAULT_SETTINGS, { adBlock: 'off' })
+  expect(bad.ok).toBe(false)
+  if (!bad.ok) expect(bad.error).toBe('settingsErrorAdBlock')
+  expect(normalizeSettings({ version: 2, language: 'zh' }).settings.adBlock).toBe(true)
+  expect(normalizeSettings({ adBlock: false }).settings.adBlock).toBe(false)
+  expect(normalizeSettings({ adBlock: 0 }).fixed).toEqual(['adBlock'])
+})

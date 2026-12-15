@@ -2,11 +2,11 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | 草案，2026-12-10，待评审 |
+| 状态 | 草案，2026-12-10，待评审。2026-12-15 补充下载管理页（第 10 节）和本地播放（第 11 节） |
 | 读者 | 参与开发、评审和维护本项目的工程师 |
 | 前置阅读 | [docs/architecture.md](../docs/architecture.md)（文中"架构 x.y"）、[docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"） |
-| 调研时间点 | 2026-12-10。版本号、体积、默认行为都按这一天的上游状态记录，第 18 节列出来源 |
-| 结论 | 用 yt-dlp 子进程下载，FFmpeg 合并。两者作为"组件"在首次使用时下载，不打进安装包，按我们自己签名的清单独立更新。yt-dlp 需要的 JS 运行时直接用客户端自带的 Electron（`ELECTRON_RUN_AS_NODE`） |
+| 调研时间点 | 2026-12-10。版本号、体积、默认行为都按这一天的上游状态记录，第 20 节列出来源 |
+| 结论 | 用 yt-dlp 子进程下载，FFmpeg 合并。两者作为"组件"在首次使用时下载，不打进安装包，按我们自己签名的清单独立更新。yt-dlp 需要的 JS 运行时直接用客户端自带的 Electron（`ELECTRON_RUN_AS_NODE`）。下载好的视频在主窗口的本地管理页里管理，在播放页里通过只对播放页分区开放、按令牌授权的 `ytdc-media://` 协议播放 |
 
 ---
 
@@ -17,7 +17,9 @@
 ### 1.1 一期目标
 
 - 在播放页 header 上一键下载当前视频，可以选画质，也可以只下载音频。
-- 主界面有下载列表：显示进度、速度、剩余时间，可以暂停、继续、取消、重试、打开文件、在文件夹中显示。
+- 主界面有下载列表：显示进度、速度、剩余时间，可以暂停、继续、取消、重试、播放、在文件夹中显示。
+- 下载管理页：浏览、搜索、筛选已下载的视频，删除文件，断网时也能打开（第 10 节）。
+- 播放页可以播放已下载的视频，小窗、悬浮窗、固定照常可用，记住播放进度（第 11 节）。
 - 首次使用时自动安装组件，之后组件独立更新，不依赖客户端发版。
 - 下载走客户端的代理设置。
 - 可选：下载时使用客户端的登录信息，默认关闭。
@@ -34,6 +36,10 @@
 | PO Token 生成 | 违反方案 17.2。只使用不需要 PO Token 的播放器客户端（3.2） |
 | 主界面视频卡片右键下载、主界面内的 Shorts 下载 | 入口先只放在播放页。Shorts 用"在播放页中打开"后可以下载 |
 | 自定义 yt-dlp 参数、使用系统里已装的 yt-dlp / FFmpeg | 版本和配置不受控，问题难排查 |
+| 扫描保存目录、导入客户端以外下载的文件 | 管理页只管理客户端自己下载的记录。文件被改名或移走后不追踪 |
+| 管理页批量选择、批量删除 | 先做单个删除 |
+| 本地播放的自动连播、播放队列、字幕 | 一期不下载字幕；连播要另外设计播放队列 |
+| 本地播放的自绘控制条 | 一期用 Chromium 自带的 `<video controls>` |
 
 ---
 
@@ -45,11 +51,15 @@ flowchart LR
         PH["播放页 header<br/>下载按钮 + 画质弹层"]
         MH["主界面 masthead<br/>下载按钮 + 下载列表"]
         ST["设置 modal<br/>'下载'分组"]
+        DP["下载管理页<br/>主窗口里的本地页面"]
+        LP["本地播放页<br/>播放页里的本地页面"]
     end
     subgraph Main["主进程"]
         DS["DownloadService<br/>队列、并发、持久化、推送"]
         RN["Runner<br/>一个任务一个 yt-dlp 进程"]
         CM["ComponentManager<br/>清单验签、安装、更新"]
+        LB["Library<br/>downloads.json、缩略图、删除"]
+        MP["ytdc-media 协议<br/>只在播放页分区，令牌 + Range"]
     end
     subgraph Child["子进程"]
         YT["yt-dlp（onedir）"]
@@ -67,6 +77,10 @@ flowchart LR
     YT --> FF
     YT --> YTS
     DS --> CM --> CDN
+    DS --> LB
+    DP -->|"download:list / play / thumb / delete-file"| LB
+    LP -->|"local:open / position"| LB
+    LP -->|"video 元素请求文件"| MP
 ```
 
 | 部分 | 选择 | 主要理由 |
@@ -75,7 +89,8 @@ flowchart LR
 | 合并与转码 | FFmpeg（ffmpeg + ffprobe） | YouTube 1080p 以上只有音视频分离的流，必须合并 |
 | JS 运行时 | 客户端自己的 Electron 可执行文件，以 Node 24 模式运行 | yt-dlp 2025 年起要求外部 JS 运行时；Electron 45.6.1 内置 Node 24.23.0，满足 yt-dlp 对 Node ≥ 22 的要求，不用再下载 Deno |
 | 分发 | 首次使用时下载，按签名清单更新 | 安装包体积、GPL 二进制和应用本体分开、yt-dlp 的更新频率远高于客户端发版（6.1） |
-| 界面 | 播放页弹层选画质，主界面下拉面板看列表 | 下载动作发生在看视频的时候，管理列表放在常驻的主界面 |
+| 界面 | 播放页弹层选画质，主界面下拉面板看进度，主窗口里的本地管理页管理已下载的视频 | 下载动作发生在看视频的时候，进度和管理放在常驻的主界面；管理页是本地页面，断网时也能用（10.1） |
+| 本地播放 | 在现有播放页里加载本地播放页，`<video>` + `ytdc-media://` 协议 | 小窗、悬浮窗、固定、窗口模式切换直接沿用；文件路径不交给页面（11.1） |
 
 下载功能本身（主进程、preload、页面代码）都是纯 JS，在 app.asar 里，可以通过增量更新发布（[updater-patch.md](../docs/updater-patch.md)）。不改 `src/index.ts`，不改 Electron 版本。
 
@@ -130,6 +145,8 @@ YouTube 网页播放器已经改用 SABR 协议：播放器用 protobuf 格式�
 | `--permission` 下读文件、启动子进程 | 都抛出 `ERR_ACCESS_DENIED` |
 | `electron-builder.js` 是否配置了 fuses | 没有，`runAsNode` fuse 保持默认的开启状态 |
 
+本地播放相关的验证见 11.6。
+
 ---
 
 ## 4. 模块划分
@@ -144,13 +161,25 @@ src/main/download/
   components.ts               ComponentManager：清单拉取与验签、下载、解压、自检、版本切换
   runtime.ts                  JS 运行时路径、子进程环境变量
   cookies.ts                  导出登录 Cookie 到临时文件，任务结束删除
+  library.ts                  下载记录（downloads.json）、文件是否存在、缩略图缩放与缓存、移到废纸篓
+  media-protocol.ts           ytdc-media 协议：令牌、Range（11.2）
 src/main/update/archive.ts    增加 extractZip：多文件、权限位、符号链接、防目录穿越
+src/main/ipc-router.ts        allowLocalPage 按角色登记（10.5）
+src/main/windows/main-window.ts   管理页地址登记、openDownloadsPage（10.2）
+src/main/windows/player-host.ts   openLocal、readResume 支持本地播放页（11.4）
+resources/downloads.html      管理页（主窗口加载）
+resources/local-player.html   本地播放页（播放页加载）
 src/render/download/          画质弹层（播放页）、下载列表面板（主界面），Vue + closed Shadow DOM
+src/render/downloads/         管理页的 Vue 应用
+src/render/player/shell.ts    从 player/index.ts 拆出的通用部分：状态、header、悬浮条、小窗与悬浮窗、客户端快捷键（11.3）
+src/render/player/local.ts    本地播放页
 src/render/player/header.ts   下载按钮
 src/render/main/masthead.ts   下载按钮
 src/render/settings/App.vue   "下载"分组
 tests/unit/download.spec.ts   src/shared/download.ts 的单元测试
 ```
+
+`src/shared/download.ts` 另外放管理页和本地播放用到的纯函数：`parseRange`、`filterLibrary` / `sortLibrary`、`qualityLabel`（按短边出画质标签）、`resumePosition`（10s 到结束前 10s 才续播）、本地播放页地址的生成和解析。
 
 依赖方向不变：主进程和页面都只引用 `src/shared/download.ts`；页面不接触任何文件路径和子进程。
 
@@ -176,7 +205,7 @@ sequenceDiagram
         DS-->>PP: missing（附下载体积）
         U->>PP: 点击"下载组件"
         PP->>CM: invoke download:install-components
-        CM-->>PP: push download:components（进度）
+        CM-->>PP: push download:components-state（进度）
     end
     PP->>DS: invoke download:probe { url }
     DS->>DS: downloadTarget(url)：classify 为 video，按视频 ID 重建地址
@@ -258,7 +287,7 @@ stateDiagram-v2
 | --- | --- |
 | 体积 | 当前安装包每个架构约 116~128 MB（`dist/` 里的 0.1.1）。yt-dlp onedir 包 23~54 MB，FFmpeg 再加几十 MB，安装包会大 40%~100%，而大部分用户可能从不下载 |
 | 更新频率 | yt-dlp 约两周一个版本，YouTube 一改就要跟。全量更新还没打通（`publish: null`），增量更新只能换 app.asar，带不了平台相关的二进制（[updater-patch.md](../docs/updater-patch.md)"能更新什么"） |
-| 许可 | yt-dlp 可执行文件和 FFmpeg 的 GPL 构建都是 GPL。作为独立程序在运行时下载、通过命令行调用，和 MIT 的客户端本体分开分发，边界最清楚（第 12 节） |
+| 许可 | yt-dlp 可执行文件和 FFmpeg 的 GPL 构建都是 GPL。作为独立程序在运行时下载、通过命令行调用，和 MIT 的客户端本体分开分发，边界最清楚（第 14 节） |
 
 ### 6.2 组件来源
 
@@ -327,7 +356,7 @@ stateDiagram-v2
 **发布流程**：上游 yt-dlp 发布新版本后，
 
 1. 下载新版本各平台的 onedir zip，以及 `SHA2-256SUMS` 和 `SHA2-256SUMS.sig`，用 yt-dlp 仓库里的 `public.key` 验证 GPG 签名，再核对每个文件的哈希。
-2. 在一台机器上用新版本跑一遍第 15 节的冒烟用例。
+2. 在一台机器上用新版本跑一遍第 17 节的冒烟用例。
 3. 改 `components.json`，重新签名，上传 `components.json` 和 `.sig`。
 
 前两步可以做成定时运行的 GitHub Action，第 3 步保留人工确认。
@@ -401,9 +430,11 @@ userData/components/
   --color never --newline --progress --progress-delta 0.5 --no-simulate
   <画质参数>                                           # 7.3
   -P <保存目录> -o "%(title).150B [%(id)s].%(ext)s"
+  --write-thumbnail --convert-thumbnails jpg           # 管理页的缩略图（10.4）
+  -P "thumbnail:<userData>/downloads/thumbs" -o "thumbnail:<记录 ID>.%(ext)s"
   --progress-template "download:YTDC_P %(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,speed,eta,fragment_index,fragment_count})j %(info.format_id)j"
   --progress-template "postprocess:YTDC_PP %(progress.{status,postprocessor})j"
-  -O "video:YTDC_INFO %(.{id,title,channel,duration,live_status,format_id,filesize_approx})j"
+  -O "video:YTDC_INFO %(.{id,title,channel,duration,live_status,format_id,filesize_approx,width,height})j"
   -O "after_move:YTDC_FILE %(filepath)j"
   -- https://www.youtube.com/watch?v=<ID>
 ```
@@ -418,6 +449,7 @@ userData/components/
 | `--no-simulate` | `-O` 默认带 `--simulate`，只有 `after_move` 这类后期阶段才会自动取消，显式写上更稳 |
 | `--progress` | `-O` 默认带 `--quiet`，会把进度也关掉 |
 | 不传 `--remote-components` | 解算脚本 yt-dlp-ejs 已经打进官方可执行文件，不在运行时从 npm 或 GitHub 拉取脚本 |
+| `-P thumbnail:` / `-o thumbnail:` | 缩略图写到 userData 下，用记录 ID 命名，不在用户的下载目录里多出图片文件。同时有 `--embed-thumbnail`（音频）时，yt-dlp 嵌入封面后保留这份文件 |
 
 探测用同一套公共参数加 `-J`，不带画质、输出和进度参数。
 
@@ -463,7 +495,7 @@ yt-dlp 进程的环境变量（`runtime.ts`）：
 所有画质都加 `--embed-metadata`。默认画质是 `1080`。
 
 - `-S "res:<N>"` 的含义是优先选不超过 N 的最高分辨率，没有时降级，不会报"格式不存在"。`res` 按短边计算，竖屏视频（Shorts 1080×1920）也算 1080p。界面上的画质标签同样按短边。
-- 同一分辨率下优先 H.264 和 AAC。YouTube 的 H.264 一般只到 1080p，所以 1080p 及以下得到的是兼容性最好的 H.264 MP4；1440p 及以上是 VP9 或 AV1 封装在 MP4 里，QuickTime 等播放器可能放不了，界面上要提示。
+- 同一分辨率下优先 H.264 和 AAC。YouTube 的 H.264 一般只到 1080p，所以 1080p 及以下得到的是兼容性最好的 H.264 MP4；1440p 及以上是 VP9 或 AV1 封装在 MP4 里，用 QuickTime 等系统播放器可能放不了，界面上要提示；在客户端里播放不受影响（11.5）。
 - 一律输出 MP4。如果实测发现 VP9 / AV1 封装进 MP4 有问题，再加 MKV 选项。
 - 音频 M4A：源流本身是 M4A（YouTube 的 140 格式）时只是提取，不重新编码。
 
@@ -475,7 +507,7 @@ stdout 里只认带前缀的行，其它行写进调试日志：
 
 | 前缀 | 来源 | 用途 |
 | --- | --- | --- |
-| `YTDC_INFO` | `-O video:` | 标题、时长、直播状态、最终格式、总体积估计。`live_status` 是 `is_live` / `is_upcoming` 时直接结束任务，报 `live` |
+| `YTDC_INFO` | `-O video:` | 标题、时长、直播状态、最终格式、总体积估计、实际宽高（管理页的画质标签）。`live_status` 是 `is_live` / `is_upcoming` 时直接结束任务，报 `live` |
 | `YTDC_P` | `--progress-template download:` | 当前流的已下载字节、总字节、速度、剩余时间。`format_id` 变化说明进入下一条流（视频 → 音频） |
 | `YTDC_PP` | `--progress-template postprocess:` | 进入合并或后处理阶段 |
 | `YTDC_FILE` | `-O after_move:` | 最终文件路径。退出码 0 且拿到这一行才算完成 |
@@ -554,7 +586,13 @@ yt-dlp wiki 明确写着：用账号 Cookie 下载可能导致账号被临时或
 
 ## 8. 任务与持久化
 
-任务记录存在 electron-store 的 `downloads` 键下，最多 200 条，新的在前，超出时丢掉最旧的已完成、已取消记录。进度不持久化，只在状态变化时写入。
+任务记录存在单独的 `userData/downloads.json`，不放进 electron-store 的 `config.json`：已完成的记录就是管理页的内容，会越积越多，播放进度每 5s 更新一次，放在 `config.json` 里每次都要重写整个设置文件。
+
+- 文件结构是 `{ "version": 1, "records": [...] }`，新的在前。读出后逐条校验，非法的记录丢掉并写日志，和设置的处理方式一致。
+- 写入先写临时文件再改名；1s 内的多次修改合并成一次写入；退出前同步写一次。
+- 已完成的记录不自动清理，由用户在管理页删除或移除。失败、已取消的记录最多保留 50 条，超出时丢掉最旧的。
+- 下载进度不持久化，只在状态变化时写入。播放进度（`positionSec`）随 `local:position` 写入。
+- 缩略图在 `userData/downloads/thumbs/`，记录被删除或移除时一起删掉。
 
 ```ts
 // src/shared/download.ts
@@ -576,8 +614,19 @@ export interface DownloadRecord {
   /** 完成后的文件路径，只在主进程里使用 */
   filePath?: string
   bytesTotal?: number
+  /** 完成后的文件大小 */
+  fileSize?: number
+  /** 视频 / 纯音频，由画质决定 */
+  kind: 'video' | 'audio'
+  /** 实际下载到的宽高（YTDC_INFO），管理页按短边显示画质 */
+  width?: number
+  height?: number
   createdAt: number
   finishedAt?: number
+  /** 本地播放进度（秒），看完后清零 */
+  positionSec?: number
+  watched?: boolean
+  lastPlayedAt?: number
 }
 
 /** 推送给页面的任务：不含文件路径，只带显示需要的字段 */
@@ -592,9 +641,9 @@ export interface DownloadTask extends Omit<DownloadRecord, 'filePath'> {
 }
 ```
 
-- 页面拿不到文件路径。"打开文件""在文件夹中显示"只传任务 ID，路径在主进程里查。
-- 缩略图由页面按视频 ID 拼 `https://i.ytimg.com/vi/<ID>/mqdefault.jpg`，主页面本身就是 youtube.com，能正常加载。
-- 去重：同一视频、同一画质已经在排队或进行中时，不新建任务，界面定位到已有的任务。已经下载完成且文件还在时，弹层显示"已下载"，提供"打开"和"再次下载"。
+- 页面拿不到文件路径。"播放""用系统播放器打开""在文件夹中显示""删除文件"都只传任务 ID，路径在主进程里查。
+- 缩略图：进行中的任务还没有本地缩略图，气泡在 YouTube 页面上按视频 ID 拼 `https://i.ytimg.com/vi/<ID>/mqdefault.jpg`。已完成的任务，以及在本地页面（错误页、管理页，CSP 只放行 `data:` 图片）上，用 `download:thumb` 返回的本地缩略图（10.4）。
+- 去重：同一视频、同一画质已经在排队或进行中时，不新建任务，界面定位到已有的任务。已经下载完成且文件还在时，弹层显示"已下载"，提供"播放"（在播放页播放本地文件，第 11 节）和"再次下载"。
 - 磁盘空间：开始前用 `fs.promises.statfs` 检查保存目录所在磁盘。剩余空间小于估计体积的 2 倍（合并时音视频和输出文件同时存在）时提示"空间可能不足"，用户可以继续。
 
 ---
@@ -621,10 +670,10 @@ header 右侧按钮变为：下载、固定、小窗、设置。小窗和悬浮�
                            │ ○ 仅音频 M4A              约 9 MB │
                            │ ○ 仅音频 MP3                     │
                            │ 1440p 及以上为 VP9/AV1 编码，     │
-                           │ 部分播放器不支持                   │
+                           │ 部分系统播放器不支持                │
                            │────────────────────────────────│
                            │ 保存到：下载                      │
-                           │            [查看下载列表] [下载]  │
+                           │              [全部下载] [下载]    │
                            └────────────────────────────────┘
 ```
 
@@ -635,11 +684,12 @@ header 右侧按钮变为：下载、固定、小窗、设置。小窗和悬浮�
 | 探测中 | 列出全部画质，体积处显示"获取中"，可以直接点下载 |
 | 探测完成 | 不可用的画质置灰，显示大约体积 |
 | 直播中、未开播、需要登录、不可用 | 显示原因，下载按钮不可用 |
-| 已在下载 | 显示当前进度和"查看下载列表" |
+| 已在下载 | 显示当前进度和"全部下载" |
+| 已下载过，文件还在 | 顶部显示"已下载 · 1080p"，按钮"播放"（在当前播放页换成本地文件，11.1）和"再次下载" |
 
 - 默认选中设置里的 `download.quality`。用户选了别的画质并开始下载后，主进程把它写回设置，下次默认选中。
 - 点"下载"后弹层关闭，按钮上显示一个小的进度环，并弹出轻提示"已开始下载"。
-- "查看下载列表"：发 `download:show-panel`，主进程执行 `players.current.goMain()`，再向主页面推送 `download:open-panel`。
+- "全部下载"：发 `download:open-page { focus }`，主进程让播放页回到主界面，再在主窗口打开管理页，定位到当前视频的任务（10.2）。
 - 下载动作只由隔离世界里的按钮点击触发，不经过主世界的 `postMessage`，页面脚本没有办法触发下载。
 
 ### 9.2 主界面：下载按钮和列表面板
@@ -650,21 +700,24 @@ masthead 的按钮组在主题按钮后面加一个下载按钮（更新按钮�
 
 ```text
 ┌──────────────────────────────────────────────┐
-│ 下载                     [打开下载目录] [清除已完成] │
+│ 下载                                  [全部下载] │
 │──────────────────────────────────────────────│
 │ [缩略图] 视频标题                     [暂停] [取消] │
 │          1080p · 下载视频 45% · 3.2 MB/s · 剩余 1 分钟 │
 │          ▓▓▓▓▓▓▓▓▓░░░░░░░░░░                   │
-│ [缩略图] 视频标题           [打开] [文件夹] [移除] │
+│ [缩略图] 视频标题                   [播放] [文件夹] │
 │          1080p · 已完成 · 320 MB                  │
 │ [缩略图] 视频标题                     [重试] [移除] │
 │          720p · 失败：网络连接失败，检查代理设置       │
+│──────────────────────────────────────────────│
+│                    查看全部下载（32）               │
 └──────────────────────────────────────────────┘
 ```
 
-- 进行中：暂停、取消。已暂停：继续、取消。失败：重试、从列表移除。已完成：打开、在文件夹中显示、从列表移除（不删文件）。
-- 文件已被移动或删除：显示"文件已移动或删除"，只保留"从列表移除"。
-- 主界面停在启动页、网络错误页时也能打开面板。
+- 气泡只显示进行中的任务和最近 5 条已完成的任务，完整列表在管理页（第 10 节）。
+- 进行中：暂停、取消。已暂停：继续、取消。失败：重试、从列表移除。已完成：播放（在播放页播放，第 11 节）、在文件夹中显示。删除文件、从列表中移除只放在管理页，气泡里不做。
+- 文件已被移动或删除：显示"文件已移动或删除"，按钮换成"全部下载"，到管理页处理。
+- 主界面停在启动页、网络错误页、管理页时也能打开气泡。
 
 ### 9.3 设置："下载"分组
 
@@ -675,19 +728,308 @@ masthead 的按钮组在主题按钮后面加一个下载按钮（更新按钮�
 | 同时下载 | 下拉框 1 / 2 / 3 | |
 | 下载时使用登录信息 | 开关 | 默认关闭，下方常驻显示风险说明（7.6） |
 | 下载完成时通知 | 开关 | 默认开启 |
-| 组件 | 文字 + "检查更新" + "重新安装" | 显示 yt-dlp 和 FFmpeg 的版本、上次检查时间；附许可说明（第 12 节） |
+| 已下载的视频 | 条数和总大小 + "管理" | 打开管理页（10.2） |
+| 组件 | 文字 + "检查更新" + "重新安装" | 显示 yt-dlp 和 FFmpeg 的版本、上次检查时间；附许可说明（第 14 节） |
 
 ### 9.4 通知
 
-下载完成或失败时发系统通知（主进程的 `Notification`，不是网页通知权限，不涉及分区权限白名单）。点击完成通知时在文件夹中显示文件。
+下载完成或失败时发系统通知（主进程的 `Notification`，不是网页通知权限，不涉及分区权限白名单）。点击完成通知时打开管理页并定位到这一项（10.2）。不直接开始播放，避免用户在做别的事时突然出声。
 
 ### 9.5 文案
 
-新增的文案在 `src/shared/i18n/` 的 `zh.json`、`zh-TW.json`、`en.json` 里同时加，key 用 `download` 前缀。用户可见的名称里不出现 YouTube 的名字，界面上叫"下载""下载组件"。
+新增的文案在 `src/shared/i18n/` 的 `zh.json`、`zh-TW.json`、`en.json` 里同时加，key 用 `download` 前缀，管理页和本地播放页的文案也用这个前缀。功能在界面上叫"下载""下载组件""已下载的视频"，不叫"YouTube 下载器"（第 14 节）。
 
 ---
 
-## 10. IPC
+## 10. 下载管理页
+
+管理页列出客户端下载过的视频，可以搜索、筛选、播放、删除，也显示进行中的任务。它是一个本地页面，断网时也能打开，配合第 11 节的本地播放，可以离线观看。
+
+### 10.1 承载方式
+
+**采用：本地页面 `resources/downloads.html`，在主窗口自己的 webContents 里加载**，和启动页、网络错误页一样，由主窗口的 preload（`main.cjs`，角色 `main`）在页面上挂 header 和页面内容。
+
+| 方案 | 做法 | 优点 | 缺点 |
+| --- | --- | --- | --- |
+| A：主窗口导航到本地页面（采用） | 主进程 `loadFile(downloads.html)`，后退回到 YouTube | 不新增角色、窗口和视图；断网时从网络错误页直接进入；单窗口模式下从管理页播放、回到主界面后，悬浮窗盖在管理页上，用户回到原处 | 离开了 YouTube 页面，后退时 YouTube 重新加载，首页滚动位置丢失（Electron 是否启用往返缓存待 M0 第 10 项确认） |
+| B：新增一种承载页面（同内置浏览器） | 新角色 `downloads`；单窗口模式是盖在主窗口上的视图，多窗口模式是独立窗口 | YouTube 页面保持原样 | 要再写一个 Host（内置浏览器的 `BrowserHost` 约 770 行），处理和播放页、内置浏览器的叠放，B / Ctrl+Tab 的切换顺序，窗口模式切换；播放页显示前会收起盖在主窗口上的页面（同内置浏览器），从管理页播放、回到主界面后落在 YouTube 页面，不是管理页 |
+| C：YouTube 主页面上的全屏浮层（同设置 modal） | Vue 挂在主页面的 closed Shadow DOM 里 | 改动最少 | 浮层跟着 YouTube 页面的生命周期，站内跳转、主题和语言切换重新加载时都要重建；和 YouTube 自己的快捷键、滚动容器冲突；断网时只能挂在错误页上 |
+
+A 的缺点只在"从 YouTube 进入管理页再回去"时出现，代价是 YouTube 重新加载一次。如果评审认为保留 YouTube 页面状态更重要，改用 B，第 11 节的本地播放不受影响。
+
+### 10.2 进入与离开
+
+| 入口 | 行为 |
+| --- | --- |
+| masthead 下载按钮的气泡底部"全部下载"（9.2） | 主窗口打开管理页 |
+| 播放页画质弹层的"全部下载"（9.1） | 播放页先回到主界面（单窗口缩成悬浮窗，多窗口把主窗口提到前面），主窗口再打开管理页，定位到当前视频的任务 |
+| 网络错误页 | 有已下载的视频时显示"观看已下载的视频" |
+| 设置"下载"分组 | "已下载的视频"一行的"管理"按钮 |
+| 快捷键 ⌘⇧J / Ctrl+Shift+J | 与 Chrome 打开下载页的快捷键一致。macOS 在应用菜单"窗口"下加"下载"一项；Windows / Linux 在主页面的 `before-input-event` 里处理 |
+| 下载完成的系统通知 | 打开管理页并定位到这一项 |
+
+所有入口都调用 `openDownloadsPage(focus?)`（`src/main/windows/main-window.ts`）：
+
+- 主窗口已经在管理页上时不重新加载，推送 `download:focus` 让页面滚动到对应条目。
+- 否则 `loadFile(DOWNLOADS_FILE, { query: { focus } })`，然后 `showMainWindow()`。单窗口模式下播放页铺满时，先 `players.current.goMain()`。
+- 管理页地址用 `allowLocalPage(url, ['main'])` 登记（10.5），网络错误页之后打开时，现有的 `dropLocalEntries` 只删除错误页的历史条目，管理页的条目保留。
+
+离开：header 的后退按钮照常可用；页面标题旁边有"返回首页"，发 `download:close-page`，上一条历史是 YouTube 页面时后退，否则加载 `targetUrl`（首页，或网络错误前要打开的地址）。
+
+### 10.3 页面布局
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ● ● ●  [后退] [前进] [刷新] [设置] [主题] [下载]                                    │ ← 客户端 header，与错误页同一套
+├──────────────────────────────────────────────────────────────────────────────┤
+│  [返回首页]  下载                                       [搜索标题或频道          ]  │
+│  32 个视频 · 共 12.4 GB · 磁盘剩余 120 GB          [全部|视频|音频]  [最近下载 ▾]   │
+│                                                                              │
+│  下载中（2）                                                                   │
+│  [缩略图] 视频标题                    1080p · 下载视频 45% · 3.2 MB/s  [暂停] [取消] │
+│           ▓▓▓▓▓▓▓▓▓░░░░░░░░░░                                                │
+│  [缩略图] 视频标题                    720p · 失败：网络连接失败         [重试] [移除] │
+│                                                                              │
+│  已下载                                                                        │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
+│  │              │  │              │  │    封面图     │  │  （灰色）      │      │
+│  │    缩略图     │  │    缩略图     │  │              │  │ 文件已移动或删除 │      │
+│  │ 1080p  12:34 │  │ 4K      3:21 │  │ M4A     4:05 │  │        8:10 │      │
+│  │▓▓▓▓▓░░░░░░░░░│  │              │  │              │  │              │      │
+│  └──────────────┘  └──────────────┘  └──────────────┘  └──────────────┘      │
+│  视频标题，最多两行     视频标题            歌曲标题            视频标题               │
+│  频道 · 320 MB [更多]  频道 · 1.2 GB [更多] 频道 · 9 MB [更多]  频道    [更多]        │
+│  3 天前下载            昨天下载             今天下载             [重新下载]            │
+│                                                                              │
+│  保存位置：~/Downloads  [打开] [更改]                                             │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+卡片的"更多"菜单：
+
+```text
+┌──────────────────────┐
+│ 播放                  │
+│ 在线观看原视频          │
+│ 用系统播放器打开         │
+│ 在文件夹中显示          │
+│ ──────────────────── │
+│ 删除文件               │
+│ 从列表中移除            │
+└──────────────────────┘
+```
+
+| 区域 | 说明 |
+| --- | --- |
+| 顶部统计 | 已下载的条数、文件总大小（只算文件还在的）、保存目录所在磁盘的剩余空间（`statfs`） |
+| 搜索 | 按标题和频道过滤，忽略大小写，先做 NFKC 规范化，全角半角都能搜到。`/` 键聚焦搜索框 |
+| 筛选、排序 | 全部 / 视频 / 音频；最近下载（默认）、最近播放、标题、文件大小、时长 |
+| 下载中 | 排队、进行中、已暂停、失败的任务，没有时整块隐藏。操作和气泡相同（9.2） |
+| 已下载 | 网格卡片，列数随窗口宽度变化（`grid-template-columns: repeat(auto-fill, minmax(240px, 1fr))`）。缩略图左下角是画质（按短边：`4K`、`1440p`、`1080p`…，音频为 `M4A` / `MP3`），右下角是时长；底部红线是播放进度，看完的显示"已看完" |
+| 卡片点击 | 在播放页播放（第 11 节）。焦点在卡片上时 Enter 播放、Delete 删除 |
+| 文件不在了 | 卡片变灰，显示"文件已移动或删除"，按钮换成"重新下载"（同一画质），菜单只剩"在线观看原视频"和"从列表中移除" |
+| 删除文件 | 页面内弹确认框："删除'标题'？文件会移到废纸篓。"（Windows / Linux 为"回收站"）。主进程用 `shell.trashItem` 移到废纸篓，可以从废纸篓恢复；这个文件正在播放时先关闭本地播放页。删除后记录和缩略图缓存一起移除 |
+| 从列表中移除 | 只删记录和缩略图缓存，文件保留 |
+| 空状态 | "还没有下载过视频。在播放页点击下载按钮即可下载。" |
+| 定位 | 地址带 `focus` 或收到 `download:focus` 时滚动到对应条目，高亮 2s |
+
+- 页面内容用 Vue 写（`src/render/downloads/`），挂在 closed Shadow DOM 里，挂载方式、颜色变量和设置 modal 共用。主题跟随主界面主题。
+- 文案按 9.5 的规则加到三份词表。
+- 窗口标题（`document.title`）为"下载"。
+- header 上的下载按钮在管理页上显示为按下状态，点击时滚动到页面顶部。
+
+### 10.4 数据
+
+- 页面加载时调用 `download:list` 拿全部记录，之后跟随 `download:tasks` 推送更新。任务完成后，条目从"下载中"移到"已下载"的最前面。
+- **文件是否还在**：页面加载时，以及主窗口重新获得焦点时，主进程对已完成的记录逐个 `stat`（最多 16 个并发），结果放在 `DownloadTask.fileExists`。文件被移回原处后会恢复正常显示。客户端不扫描保存目录，被改名或移走的文件找不回来（1.2）。
+- **缩略图**：下载时由 yt-dlp 写到 `userData/downloads/thumbs/<记录 ID>.jpg`（7.1）。页面按需调用 `download:thumb { id }`，主进程用 `nativeImage` 缩到宽 480px、JPEG 质量 80，缓存为 `<记录 ID>-480.jpg`，返回 data URL（约 30 KB）。页面用 `IntersectionObserver` 只请求可见的卡片，结果缓存在内存里。没有缩略图时显示占位图标。
+- 管理页不加载任何远程资源，CSP 和错误页一样只放行 `data:` 图片，断网时显示正常。
+- 管理页要的"保存位置"和"磁盘剩余空间"由 `download:storage` 返回。
+
+### 10.5 本地页面的 IPC 授权
+
+`ipc-router.ts` 现在的规则是：已登记的本地页面只允许 `main`、`browser` 两个角色调用 IPC（架构 5.3）。改为登记时写明角色：
+
+```ts
+allowLocalPage(OFFLINE_URL, ['main'])
+allowLocalPage(DOWNLOADS_URL, ['main'])
+allowLocalPage(SHELL_URL, ['browser'])
+allowLocalPage(LOCAL_PLAYER_URL, ['player'])   // 第 11 节
+```
+
+调用方校验时，页面地址是本地页面的，要求调用方角色在这个页面登记的角色里。这样本地播放页只能以播放页的身份调用，管理页只能以主页面的身份调用。
+
+---
+
+## 11. 本地播放
+
+已下载的视频在**现有的播放页**里播放：播放页 webContents 加载本地页面 `resources/local-player.html?id=<记录 ID>`，preload 仍是 `player.cjs`，用 `<video>` 播放。文件通过自定义协议 `ytdc-media://` 提供。播放页的 header、固定、小窗、悬浮窗、窗口模式切换都直接沿用。
+
+### 11.1 流程
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant DP as 管理页（主窗口）
+    participant M as 主进程
+    participant H as PlayerHost
+    participant LP as 本地播放页（播放页 webContents）
+    participant P as ytdc-media 协议
+
+    DP->>M: invoke download:play { id }
+    M->>M: 查记录：已完成，文件存在，扩展名在白名单内
+    M->>H: openLocal(id)
+    H->>LP: 显示加载图，loadFile(local-player.html?id=…)
+    LP->>M: invoke local:open { id }
+    M->>M: 确认调用方是本地播放页，生成令牌，绑定到这个 webContents
+    M-->>LP: 标题、频道、时长、类型、封面、上次进度、媒体地址 ytdc-media://play/令牌
+    LP->>P: video 元素请求文件，带 Range
+    P->>P: 令牌 → 文件路径，按 Range 返回 206
+    LP->>LP: 跳到上次进度，开始播放
+    loop 每 5s、暂停时、离开页面时
+        LP->>M: send local:position { id, sec }
+    end
+```
+
+其它入口：播放页画质弹层里，当前视频已经下载过时显示"播放"（9.1），在同一个播放页里换成本地文件播放；后退可以回到 YouTube 页面。
+
+| 不采用的做法 | 原因 |
+| --- | --- |
+| `<video src="file://…">` | 页面要拿到文件的真实路径，违反第 8 节"页面拿不到文件路径"；任何被授权的本地页面都能读取任意本地媒体文件 |
+| 协议处理函数里直接 `net.fetch('file://…')` 转发 | 实测不支持 Range，不能拖动进度条（11.6） |
+| 交给系统播放器 | 保留为"用系统播放器打开"。默认用系统播放器的话，客户端的小窗、悬浮窗、置顶都用不上 |
+| 单独做一个本地播放窗口 | 要把小窗、悬浮窗、固定和窗口模式切换再实现一遍 |
+
+### 11.2 ytdc-media 协议
+
+**注册**：`src/main/index.ts` 顶层（app ready 之前）调用：
+
+```ts
+protocol.registerSchemesAsPrivileged([{ scheme: 'ytdc-media', privileges: { standard: true, secure: true, stream: true } }])
+```
+
+`stream: true` 是媒体流式读取需要的。这个 API 在整个应用里只能调用一次，以后新增自定义协议要加到同一个调用里，这一条要写进 AGENTS.md。调用位置在 `app/main/index.js` 里，不在 `src/index.ts`，可以走增量更新。
+
+**处理函数只注册在播放页分区**（`playerSession().protocol.handle('ytdc-media', …)`）。主分区（主页面、内置浏览器、登录窗口）不注册，那里的页面请求 `ytdc-media://` 直接失败。
+
+**令牌**：播放页分区里同样运行着 YouTube 页面。实测同一分区里的 https 页面可以把 `ytdc-media://` 地址作为 `<video>` 加载，而处理函数收到的请求里没有 Referer 和 Origin，分不出是谁发的（11.6）。所以访问权限只靠令牌：
+
+- 地址形式是 `ytdc-media://play/<令牌>`。令牌是 16 字节随机数，base64url 编码，对应 `{ 记录 ID, 文件路径, webContents ID }`。
+- 由 `local:open` 生成，每个 webContents 同时只有一个有效令牌。
+- 这个 webContents 开始新的主框架导航（`did-start-navigation`，不含同文档导航）或者被销毁时，令牌作废。后退回到本地播放页时，页面重新调用 `local:open` 拿新令牌。
+- 令牌只出现在本地播放页里。离开本地播放页、换成 YouTube 页面时它已经作废。
+
+**处理请求**：
+
+1. 取出令牌，查不到返回 404。
+2. `fs.promises.stat` 确认是普通文件，扩展名在白名单（`mp4`、`m4a`、`mp3`、`webm`）内，否则返回 404。
+3. 用 `parseRange(header, size)`（`src/shared/download.ts`）解析 `Range`：
+   - 没有 `Range`：返回 200 和整个文件，带 `Accept-Ranges: bytes`。
+   - `bytes=a-b`、`bytes=a-`、`bytes=-n`：返回 206 和 `Content-Range: bytes a-b/size`。
+   - 超出文件大小：返回 416 和 `Content-Range: bytes */size`。
+   - 多段 Range：按整个文件返回 200。Chromium 的媒体请求只用单段。
+4. 响应体是 `Readable.toWeb(createReadStream(path, { start, end }))`，`Content-Type` 按扩展名设置（`video/mp4`、`audio/mp4`、`audio/mpeg`、`video/webm`），带 `Cache-Control: no-store`。
+
+日志前缀 `[media]`，只记录记录 ID 和状态码，不记录路径和令牌。
+
+### 11.3 本地播放页
+
+`resources/local-player.html` 的 CSP：`default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src ytdc-media:`。页面内容由播放页 preload 生成：`startPlayerPage` 在判断 YouTube 域名之前，先判断是否本地播放页，是的话进入 `startLocalPlayerPage`。
+
+**视频**
+
+```text
+┌────────────────────────────────────────────────────────────────────────────┐
+│ ● ● ● [主界面] [关闭] [后退][前进][刷新]     视频标题     [在线观看] [固定] [小窗] [设置] │ ← 48px header，和 YouTube 播放页相同
+├────────────────────────────────────────────────────────────────────────────┤
+│                                                                            │
+│                                                                            │
+│                         <video>，黑底，按比例居中                              │
+│                                                                            │
+│                                                                            │
+│  [播放] ─────────●─────────────────  03:12 / 12:34   [音量] [更多] [全屏]       │ ← Chromium 自带的控制条
+├────────────────────────────────────────────────────────────────────────────┤
+│ 视频标题                                                                     │
+│ 频道 · 1080p · 320 MB · 2026-12-12 下载        [在文件夹中显示] [用系统播放器打开] │ ← 信息栏，64px
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+**音频**
+
+```text
+├────────────────────────────────────────────────────────────────────────────┤
+│                          ┌────────────────────┐                            │
+│                          │       封面图         │                            │
+│                          └────────────────────┘                            │
+│                                                                            │
+│  [播放] ─────────●─────────────────  01:02 / 04:05   [音量] [更多]            │
+├────────────────────────────────────────────────────────────────────────────┤
+```
+
+**小窗、悬浮窗**：隐藏 header 和信息栏，`<video>` 铺满；小窗的悬浮条和 YouTube 播放页一样在鼠标移入时显示。
+
+| 项 | 做法 |
+| --- | --- |
+| header | 复用 `initPlayerHeader`，右侧多一个"在线观看"：在当前播放页打开原视频（`local:action online`），后退可以回到本地播放 |
+| 控制条 | Chromium 自带的 `<video controls>`，加 `controlsList="nodownload noremoteplayback"` 和 `disablePictureInPicture`，保留倍速。自绘控制条不在一期范围内 |
+| 快捷键 | 和 YouTube 播放页一致的常用键：空格 / K 播放暂停，J / L 后退 / 前进 10s，← / → 5s，↑ / ↓ 音量，M 静音，F 全屏，0~9 跳到 0%~90%，`<` / `>` 倍速。客户端快捷键（S 小窗、Esc、A / B、Ctrl+Tab）不变 |
+| 视频宽高比 | `loadedmetadata` 后用 `videoWidth / videoHeight` 发 `player:video-ratio`，小窗按它锁定比例；音频按 16:9 |
+| 续播 | 打开时，保存的进度在 10s 到结束前 10s 之间就从那里开始；地址带 `t` 参数时（窗口模式切换、主题切换后重新加载）以 `t` 为准 |
+| 保存进度 | 每 5s、暂停、`pagehide` 时发 `local:position`。播放到 95% 以上记为看完，下次从头播放 |
+| 被内置浏览器盖住 | 和 YouTube 播放页一样：`covered` 为真时暂停，露出来后继续 |
+| 窗口模式切换 | `startPaused` 同样生效（架构 6.5） |
+| 系统媒体控制 | 设置 `navigator.mediaSession.metadata`（标题、频道、封面），macOS 的"正在播放"、耳机和键盘的媒体键可以控制 |
+| 播放结束 | 停在最后一帧，显示"重新播放"。一期不自动播放下一个 |
+| 主题 | 跟随播放页主题。`local:open` 返回当前主题；主题变化时走现有的 `reloadForTheme`，按当前进度重新加载本地播放页 |
+| 文件不在了 | 显示"文件已移动或删除"，按钮"在线观看""从列表中移除" |
+| 解码失败 | `video.error` 时显示"无法播放这个文件"，按钮"用系统播放器打开""在文件夹中显示" |
+| 窗口标题 | `document.title` 设为视频标题，多窗口模式的播放窗口标题跟着变 |
+
+页面代码的拆分：`src/render/player/index.ts` 里既有 YouTube 相关的部分（播放器选择器、masthead 样式、站内跳转分流、标题同步），也有通用的部分（状态、header、悬浮条、小窗和悬浮窗布局、悬浮窗恢复握手、`startPaused`、`covered`、客户端快捷键）。把通用部分拆到 `player/shell.ts`，参数是一个媒体适配器：
+
+```ts
+interface MediaAdapter {
+  /** 当前的 <video>，用于暂停、续播、读取宽高比 */
+  video(): HTMLVideoElement | null
+  /** 小窗、悬浮窗时加 ytdc-fill-player 的元素 */
+  fillTarget(): Element | null
+}
+```
+
+YouTube 播放页和本地播放页各提供一个适配器。
+
+### 11.4 PlayerHost 改动
+
+| 位置 | 改动 |
+| --- | --- |
+| 打开 | 新增 `openLocal(id, opts)`：拼出本地播放页地址，走 `open` 的同一套流程（加载图、显示、小窗恢复）。统计 `open_player`，`reason` 为 `local` |
+| `sameVideo` | 本地播放页按记录 ID 比较。同一条记录正在播放时只显示播放页，不重新加载 |
+| `syncPlayerSession` | 打开本地播放页时跳过，不需要 Cookie |
+| `readResume` | 现在只认 YouTube 视频地址。改为本地播放页也返回 `{ url, t, paused }`。脚本里已经有取 `document.querySelector('video')` 的兜底，地址用本地播放页地址 |
+| `withStartTime` | 对本地播放页地址同样加 `t` 参数 |
+| 兜底分流 | 不用改：`did-navigate` 里 `classify` 对 file:// 地址返回 `invalid`，不会被当成站外页面；页面发起的 file:// 导航（例如把文件拖进窗口）仍由 nav-guard 拦截 |
+| 播放本地文件时删除这个文件 | 管理页删除前，主进程检查当前播放页是不是这条记录的本地播放页，是的话先 `closePage()`，否则 Windows 上文件被占用，移不到回收站 |
+
+### 11.5 编码兼容
+
+下载产物（7.3）在客户端内都能播放：H.264 / VP9 / AV1 视频封装在 MP4 里，音频是 AAC 或 Opus，纯音频是 M4A 或 MP3（11.6 实测）。所以画质弹层里对 1440p 及以上的提示只针对系统播放器（7.3、9.1）。
+
+### 11.6 已验证（2026-12-15）
+
+用 Electron 45.6.1（macOS，开发版二进制）写的最小脚本，页面在 `sandbox: true` 的窗口里，测试文件用 ffmpeg 生成：
+
+| 验证项 | 结果 |
+| --- | --- |
+| H.264 + AAC 的 MP4、VP9 + Opus 的 MP4、AV1 + AAC 的 MP4、AAC 的 M4A、MP3 | 都能读出元数据并播放；音频文件的 `videoWidth` 为 0 |
+| 文件名带中文、空格、方括号 | 正常。地址里只有令牌，不含路径 |
+| 处理函数自己按 Range 返回 206 | 30s 的文件 `seekable` 为 0~30，跳到 80% 后从 24s 继续播放 |
+| 处理函数直接 `net.fetch('file://…')` 转发 | 能播放，但 `seekable` 为空，跳转后回到 0。只有 5s 的小文件因为整个缓冲了才能跳转 |
+| 同一分区里的 https 页面加载 `ytdc-media://` | `<video>` 能加载成功；处理函数收到的请求没有 Referer 和 Origin |
+| file:// 页面用 `fetch()` 请求 `ytdc-media://` | 失败。本地播放页只用 `<video>`，不需要 `fetch` |
+
+---
+
+## 12. IPC
 
 新增的通道（`src/shared/ipc.ts`）：
 
@@ -701,22 +1043,34 @@ masthead 的按钮组在主题按钮后面加一个下载按钮（更新按钮�
 | `download:list` | invoke | `void` → `DownloadTask[]` | main、player |
 | `download:control` | invoke | `{ id, action: 'pause' \| 'resume' \| 'cancel' \| 'retry' \| 'remove' }` → `void` | main |
 | `download:reveal` | invoke | `{ id }` → `void` | main |
-| `download:open-file` | invoke | `{ id }` → `{ ok: boolean }` | main |
+| `download:open-file` | invoke | `{ id }` → `{ ok: boolean }`，用系统播放器打开 | main |
 | `download:choose-dir` | invoke | `void` → `{ ok: true; dir } \| { ok: false }` | main |
 | `download:open-dir` | invoke | `void` → `void` | main |
-| `download:show-panel` | send | `void` | player |
+| `download:play` | invoke | `{ id }` → `{ ok: true } \| { ok: false; error: 'not-found' \| 'missing' }`，在播放页播放 | main、player |
+| `download:thumb` | invoke | `{ id }` → `string \| null`（data URL） | main |
+| `download:delete-file` | invoke | `{ id }` → `{ ok: true } \| { ok: false; error: 'not-found' \| 'trash-failed' }` | main |
+| `download:storage` | invoke | `void` → `{ dirLabel, freeBytes, usedBytes }` | main |
+| `download:open-page` | send | `{ focus?: string }`，打开管理页 | main、player |
+| `download:close-page` | send | `void`，管理页的"返回首页" | main |
+| `local:open` | invoke | `{ id }` → `LocalMedia \| { ok: false; error: 'not-found' \| 'missing' }` | player（仅本地播放页） |
+| `local:position` | send | `{ id, sec, ended?: boolean }` | player（仅本地播放页） |
+| `local:action` | send | `{ id, action: 'online' \| 'reveal' \| 'open-file' \| 'remove' }` | player（仅本地播放页） |
 | `download:tasks` | push | `DownloadTask[]` | → main、player |
 | `download:components-state` | push | `ComponentsState`（含安装进度） | → main、player |
-| `download:open-panel` | push | `void` | → main |
+| `download:focus` | push | `{ id }`，已在管理页时定位条目 | → main |
 
 - 架构 5.3 写着"所有 Invoke 通道只允许 `main`"。这是第一次给 `player` 开放 invoke 通道，文档要同步改。调用方校验（角色、顶层 frame、youtube.com 页面）照旧。
 - `download:probe` / `download:start` 的 `url` 在主进程里经 `downloadTarget()` 重新判断（5.2）。`quality` 不在枚举内就拒绝。
 - `download:tasks` 在进度变化时节流到每秒最多 4 次；状态变化立即推送。
 - `download:open-file` 只打开扩展名为 `mp4`、`m4a`、`mp3`、`mkv`、`webm` 的文件，其它情况返回失败。
+- 管理页是主窗口里的本地页面，调用方角色是 `main`；本地播放页是播放页里的本地页面，角色是 `player`（10.5）。
+- `local:*` 三个通道除了角色，还要求调用方 frame 的地址是本地播放页，YouTube 播放页（角色同样是 `player`）调用会被拒绝。`local:open` 返回的 `LocalMedia` 含标题、频道、时长、类型、封面（data URL）、续播位置、播放页主题和媒体地址 `ytdc-media://play/<令牌>`，不含文件路径。
+- `local:position` 的 `sec` 不是有限非负数时丢弃；`id` 必须是当前令牌绑定的记录。
+- `download:delete-file` 在主进程里再查一次记录，只对记录里的路径调用 `shell.trashItem`。
 
 ---
 
-## 11. 设置项
+## 13. 设置项
 
 ```ts
 export interface DownloadSettings {
@@ -743,7 +1097,7 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 
 ---
 
-## 12. 许可、合规与统计
+## 14. 许可、合规与统计
 
 **许可**
 
@@ -769,12 +1123,14 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 | `download_done` | `quality` |
 | `download_failed` | `quality`、`code`（7.7 的错误码） |
 | `component_install` | `result`：`ok` / `verify` / `download` / `selftest` |
+| `open_downloads_page` | `entry`：`bubble` / `player` / `offline` / `settings` / `shortcut` / `notification` |
+| `open_player`（已有） | 本地播放时 `reason` 为 `local` |
 
 不上报视频 ID、标题、文件路径。
 
 ---
 
-## 13. 安全
+## 15. 安全
 
 | 威胁 | 措施 |
 | --- | --- |
@@ -786,10 +1142,14 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 | 登录 Cookie 泄露 | 默认不使用；开启后只导出 `youtube.com` 域，临时文件 0600，用完即删，启动时清理残留，不写回分区 |
 | 日志泄露 | 日志只记任务 ID、视频 ID、错误码和最后一条 `ERROR:` 行；记录命令行时去掉 `--cookies` 和 `--proxy` 的值。前缀用 `[download]`、`[component]` |
 | 权限白名单 | 不新增会话权限。系统通知由主进程发出，不经过网页的通知权限 |
+| 网页读取本地下载的文件 | `ytdc-media` 只注册在播放页分区，主分区的页面请求直接失败；播放页分区里的 YouTube 页面能发请求，但没有令牌；令牌 128 位随机、绑定一个 webContents、离开本地播放页即作废（11.2）；处理函数只返回记录里的文件，检查扩展名和普通文件 |
+| 本地页面被当成别的角色调用 IPC | `allowLocalPage` 按页面登记角色（10.5）；`local:*` 再检查 frame 地址是本地播放页 |
+| 管理页误删文件 | 页面内确认；`shell.trashItem` 移到废纸篓，可以恢复；主进程按记录 ID 查路径，页面传不了路径 |
+| 本地页面加载远程内容 | 管理页、本地播放页的 CSP 只放行 `data:` 图片和 `ytdc-media:` 媒体，没有脚本来源（脚本都在 preload 的隔离世界里） |
 
 ---
 
-## 14. 平台差异
+## 16. 平台差异
 
 | 方面 | macOS | Windows | Linux |
 | --- | --- | --- | --- |
@@ -799,11 +1159,14 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 | 结束进程 | 进程组 `SIGTERM`，3s 后 `SIGKILL` | `taskkill /T /F` | 同 macOS |
 | 运行下载来的二进制 | 应用用 `fetch` 下载并自己写入的文件不带 quarantine 扩展属性，预计 Gatekeeper 不拦截（待 M0 验证）。yt-dlp_macos 是否签名未知 | PyInstaller 程序可能被杀毒软件误报，onedir 比单文件版少（待验证） | 无 |
 | 默认保存目录 | `~/Downloads` | `%USERPROFILE%\Downloads` | `xdg-user-dir DOWNLOAD` |
+| 删除文件 | 移到废纸篓 | 移到回收站；文件正在被占用时失败，先关闭本地播放页（11.4） | 依赖桌面环境的回收站实现，失败时提示，不改为直接删除 |
+| 系统媒体控制 | "正在播放"、媒体键（macOS 已有 Chromium 支持，待 M3 实测） | 系统媒体传输控件（未实测） | MPRIS（未实测） |
+| 管理页快捷键 | ⌘⇧J，应用菜单"窗口 → 下载" | Ctrl+Shift+J | Ctrl+Shift+J |
 | 实测状态 | M0、M1 实测 | 未实测 | 未实测 |
 
 ---
 
-## 15. 测试
+## 17. 测试
 
 **单元测试**（`tests/unit/download.spec.ts`，覆盖 `src/shared/download.ts`）
 
@@ -816,9 +1179,16 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 | `proxyFromPac` | 7.5 表里每一行 |
 | `toNetscapeCookies` | hostOnly、secure、httpOnly、会话 Cookie |
 | `summarizeFormats` | 横屏、竖屏、只有 360p、没有体积字段、直播 |
-| 设置 | 第 11 节列出的用例 |
+| `parseRange` | 无 Range、`a-b`、`a-`、`-n`、`b` 超出文件大小、起点超出（416）、多段、格式错误、空文件 |
+| `filterLibrary` / `sortLibrary` | 标题和频道搜索、大小写和全角半角、视频 / 音频筛选、每种排序、文件不在了的记录 |
+| `qualityLabel` | 横屏 1920×1080、竖屏 1080×1920、3840×2160 显示 `4K`、音频 |
+| `resumePosition` | 小于 10s、结束前 10s 以内、已看完、地址带 `t` |
+| 本地播放页地址 | 生成和解析；非法记录 ID 被拒绝 |
+| 设置 | 第 13 节列出的用例 |
 
 **组件**：`extractZip` 的目录穿越、符号链接越界、权限位用小的 zip 样例测试；验签用测试密钥对。
+
+**下载记录**：`downloads.json` 损坏、字段非法、超过 50 条失败记录时的清理，用临时目录测试（主进程模块，测试时把文件读写和校验拆成可以单独调用的函数）。
 
 **手工与自动化验证**（Playwright `_electron.launch`，`YTDC_USER_DATA` 指向临时目录）
 
@@ -834,20 +1204,28 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 | 清单 `on: false` | 下载入口显示说明，进行中的任务不受影响 |
 | 断网、磁盘满、保存目录被删除 | 错误码和提示正确 |
 | 登录信息 | 开启后能下载年龄限制视频；临时 Cookie 文件被删除 |
-| 两种窗口模式 | 单窗口：弹层位置、"查看下载列表"切回主界面打开面板；多窗口：同上 |
+| 两种窗口模式 | 单窗口：弹层位置、"全部下载"让播放页缩成悬浮窗并在主窗口打开管理页；多窗口：主窗口提到前面并打开管理页 |
+| 管理页 | 每个入口都能打开；搜索、筛选、排序；`focus` 定位；文件被移走后显示"文件已移动或删除"，移回后恢复；删除文件后废纸篓里能找到；从列表中移除后文件还在；"返回首页"回到 YouTube |
+| 断网离线观看 | 断网启动，网络错误页上出现"观看已下载的视频"，进入管理页，缩略图正常，能播放 |
+| 本地播放：格式 | H.264 MP4、VP9 / AV1 MP4、M4A、MP3 都能播放和拖动进度 |
+| 本地播放：播放页能力 | 固定、小窗、悬浮窗、悬浮窗恢复铺满、被内置浏览器盖住时暂停、Ctrl+Tab 和 B 切换 |
+| 本地播放：状态 | 续播位置；看完后从头播放；切换窗口模式后从原进度继续且保持暂停状态；切换播放页主题后从原进度继续 |
+| 本地播放：其它 | 全屏（单窗口、多窗口）；快捷键；媒体键；"在线观看"后后退回到本地播放；播放中删除这个文件 |
+| 本地播放：安全 | 播放页在 YouTube 页面上时，从页面里请求 `ytdc-media://play/<任意值>` 返回 404；离开本地播放页后，旧令牌请求返回 404；主窗口里请求 `ytdc-media://` 直接失败 |
 
 上游每发一个 yt-dlp 版本，发布前用新版本跑"各画质"这一组（6.3 发布流程第 2 步）。
 
 ---
 
-## 16. 里程碑
+## 18. 里程碑
 
 | 阶段 | 内容 | 产出 |
 | --- | --- | --- |
 | M0 验证 | 见下面的清单，用脚本在本机跑通，不写正式代码 | 实测结论补进本文（新增"M0 结论"一节） |
 | M1 引擎 | `src/shared/download.ts` 及单元测试；组件管理（先用开发用的测试密钥和本地清单）；Runner；最简单的播放页弹层和主界面列表 | macOS 上能完整下载 |
-| M2 完整功能 | 设置分组、登录信息、错误分类、通知、退出确认、防休眠、去重、磁盘空间检查、统计 | 第 15 节用例在 macOS 上通过 |
-| M3 发布 | 正式签名密钥、清单和 FFmpeg 包上传、发布流程脚本；Windows / Linux 验证；文档同步（第 19 节） | 增量包发布 |
+| M2 完整功能 | 设置分组、登录信息、错误分类、通知、退出确认、防休眠、去重、磁盘空间检查、统计；`downloads.json` | 第 17 节的下载用例在 macOS 上通过 |
+| M3 管理页与本地播放 | `allowLocalPage` 按角色登记；管理页；`ytdc-media` 协议；`player/shell.ts` 拆分和本地播放页；`PlayerHost.openLocal` 等改动（11.4） | 第 17 节的管理页和本地播放用例在 macOS 上通过 |
+| M4 发布 | 正式签名密钥、清单和 FFmpeg 包上传、发布流程脚本；Windows / Linux 验证；文档同步（第 21 节） | 增量包发布 |
 
 **M0 验证清单**
 
@@ -860,10 +1238,11 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 7. `--progress-template` 字段选取语法和 `-O` 各阶段的真实输出，存成单元测试样例。
 8. Node 24 权限模型是否限制网络（只为在文档里写准确）。
 9. Windows：`windowsHide` 下 yt-dlp、ffmpeg、Electron 子进程都不闪窗口；`taskkill /T` 能结束整棵进程树（有 Windows 机器时做）。
-
+10. 主窗口从 YouTube 首页进入本地管理页再后退时，YouTube 页面是否从往返缓存恢复（看后退的耗时和首页滚动位置）。不能恢复时把 10.1 的取舍交给评审再确认一次。
+11. 单窗口模式下，播放视图（`WebContentsView`）里 `<video>` 自带的全屏按钮能让窗口进入全屏，退出后布局恢复；多窗口模式同样检查。
 ---
 
-## 17. 风险
+## 19. 风险
 
 | 风险 | 影响 | 应对 |
 | --- | --- | --- |
@@ -873,12 +1252,15 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 | yt-dlp 坏版本 | 所有人下载失败 | 清单控制版本，发布前冒烟测试，可以回滚；`on` 开关 |
 | 关闭 `runAsNode` fuse 的加固需求 | 下载功能失效 | 7.2 的 QuickJS-ng 备选；在 `electron-builder.js` 和 AGENTS.md 里写明依赖 |
 | 首次下载组件体积大 | 用户等待，部分网络下载不下来 | 界面显示体积和进度；组件下载跟随客户端代理；必要时做精简版 FFmpeg（6.2） |
-| 服务条款与分发渠道 | 法律和商店上架风险 | 第 12 节；目前只发布 dmg、NSIS、AppImage、deb，不涉及应用商店审核 |
+| 服务条款与分发渠道 | 法律和商店上架风险 | 第 14 节；目前只发布 dmg、NSIS、AppImage、deb，不涉及应用商店审核 |
 | FFmpeg 的 Intel Mac 构建停更 | 2027-01 之后 Intel Mac 拿不到新版本 | 合并和转封装对 FFmpeg 版本不敏感，继续用最后一个版本 |
+| 进入管理页后 YouTube 页面要重新加载 | 从管理页后退时首页重新加载，滚动位置丢失 | M0 第 10 项实测；影响大时改用 10.1 的方案 B |
+| 用户在客户端外移动、改名文件 | 记录指向不存在的文件 | 显示"文件已移动或删除"，提供重新下载和移除；不扫描目录（1.2） |
+| `player/index.ts` 拆分 | 拆出通用部分时可能影响 YouTube 播放页现有的小窗、悬浮窗行为 | 拆分单独提交，先用 `drive-player-page` skill 的现有场景回归，再加本地播放页 |
 
 ---
 
-## 18. 参考资料
+## 20. 参考资料
 
 调研时间 2026-12-10。
 
@@ -904,13 +1286,14 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 
 ---
 
-## 19. 需要同步修改的文档
+## 21. 需要同步修改的文档
 
 | 文档 | 改动 |
 | --- | --- |
 | `docs/youtube-desktop.md` 2.4 | 2.4 指向本文 |
-| `docs/architecture.md` | 模块地图加 `src/main/download/`、`src/render/download/`；5.3 改掉"所有 Invoke 通道只允许 main"；第 8 节安全表加第 13 节的内容；第 7.2 节持久化加 `downloads` 和 `userData/components`；第 11 节加日志前缀；第 15 节加 `runAsNode` 依赖 |
-| `AGENTS.md` | "必须遵守的约束"加一条：下载功能依赖 `runAsNode` fuse，不要关闭；组件清单的签名私钥不进仓库 |
-| `docs/ga-analytics.md` | 第 12 节的事件 |
-| `README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 功能说明、首次使用会下载组件、登录信息的风险、第三方组件的许可 |
+| `docs/architecture.md` | 模块地图加 `src/main/download/`、`src/render/download/`、`src/render/downloads/`、`player/shell.ts`；3.1 的 webContents 表里主页面加管理页、播放页加本地播放页；5.3 改掉"所有 Invoke 通道只允许 main"，本地页面按角色登记；7.1 写明 `ytdc-media` 只在播放页分区；第 8 节安全表加第 15 节的内容；第 7.2 节持久化加 `downloads.json`、`userData/downloads/thumbs` 和 `userData/components`；第 11 节加日志前缀 `[download]`、`[component]`、`[media]`；第 15 节加 `runAsNode` 依赖 |
+| `AGENTS.md` | "必须遵守的约束"加：下载功能依赖 `runAsNode` fuse，不要关闭；组件清单的签名私钥不进仓库；`protocol.registerSchemesAsPrivileged` 整个应用只能调用一次，新协议加到 `src/main/index.ts` 里的同一个调用；`ytdc-media` 不要注册到主分区 |
+| `docs/ga-analytics.md` | 第 14 节的事件 |
+| `README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 功能说明、首次使用会下载组件、登录信息的风险、第三方组件的许可、管理页和离线观看 |
+| `CHANGELOG.md` | 新增下载、管理页、本地播放 |
 | 新增 `docs/components.md` | 清单格式、签名、发布与回滚流程（实现后从本文第 6 节整理过去） |

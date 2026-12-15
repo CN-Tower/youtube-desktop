@@ -88,6 +88,7 @@ Switch modes in Settings at any time. The current video continues from the same 
 - **Theater mode**: press <kbd>X</kbd> or <kbd>T</kbd> and the player fills the whole window below the top bar. Scroll down for the title and comments.
 - **Corner player**: when you scroll down to comments or recommendations and the player leaves the window, the video keeps playing in a small player in the bottom-right corner. Scroll back up to restore it.
 - **Navigation inside the player**: related videos, playlists and autoplay stay in the player. Channels, hashtags and other non-video pages open in the main window without interrupting playback.
+- **Ad blocking**: on by default. Video ads don't play, and ad cards on Home, Search and recommendations are hidden. You can turn it off in Settings → General.
 
 ### Personalization and system integration
 
@@ -192,7 +193,7 @@ By default the client uses your system proxy settings. If the system proxy is of
 <details>
 <summary><b>Does it block ads?</b></summary>
 
-No. YouTube Desktop does not modify ads and does not handle paid or DRM content. It is a desktop shell around the YouTube website.
+Yes, by default. YouTube Desktop removes ads from the player data inside the page and hides ad cards on Home, Search and recommendations. The video itself is not modified. If YouTube detects ad blocking it may restrict playback, for example with a few extra seconds of loading, a warning, or videos that won't play. If that happens, turn off "Block ads" in Settings → General. Ads that YouTube stitches into the video stream can't be blocked yet. The client does not handle paid or DRM content.
 
 </details>
 

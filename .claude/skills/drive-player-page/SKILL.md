@@ -30,6 +30,7 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode s
 | `--theme <light\|dark>` | 主界面主题，播放页默认跟随，默认 `light` |
 | `--shots <dir>` | 场景里 `shot(name)` 的截图目录 |
 | `--data <dir>` | 指定数据目录并保留；不指定时用临时目录，结束后删除 |
+| `--settings <json>` | 新数据目录的其它设置项，按 JSON 合并进 `config.json`，如 `'{"adBlock":false}'` |
 
 输出每项一行 `PASS` / `FAIL`（带测量值），最后列出 `main.log` 里的告警，有未通过项时退出码为 1。只看问题时 `| grep -v '^PASS'`。
 
@@ -58,6 +59,36 @@ done
 ```
 
 全部通过时只剩 `全部通过` 和 `main.log` 告警。告警里出现 `[theater]` 说明 X 键转发的 T 键没生效。
+
+## 广告屏蔽场景
+
+`scenario-adblock.mjs` 对应 `specs/ad-block.md` 第 10.2 节：依次打开 8 个热门视频（冷启动，走 `ytInitialPlayerResponse`），再点一个推荐视频（站内跳转，走 `/youtubei/v1/player`），检查：
+
+- 主页面和播放页的 `JSON.parse` 已被包装、广告位样式已注入；
+- 每个视频起播阶段按 250ms 采样，`#movie_player` 没有进入 `ad-showing`；
+- 播放器实际拿到的数据（`movie_player.getPlayerResponse()`、`ytInitialPlayerResponse`）里没有 `adPlacements` / `adSlots` / `playerAds` / `adBreakHeartbeatParams`；
+- 正片开始播放，并输出起播时间（假缓冲会让它变长）；
+- `main.log` 里没有 `[adblock] fallback`（L3 兜底命中说明 L1 漏了）。
+
+同时输出 YouTube 判定的地区（`gl`）、hook 在哪个 hook 点裁剪了什么（主世界 hook 在未打包时 `console.debug`，脚本从 Playwright 的 `console` 事件统计）、页面发出的广告相关请求和被 L4 拦下的请求。
+
+开关打开和关闭（对照）各跑一次：
+
+```bash
+YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs \
+  --scenario .claude/skills/drive-player-page/scenario-adblock.mjs | grep -v '^  \['
+YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs \
+  --scenario .claude/skills/drive-player-page/scenario-adblock.mjs --settings '{"adBlock":false}' | grep -v '^  \['
+```
+
+对照组只报告不判定。`YTDC_ADBLOCK_VIDEOS`（逗号分隔的视频 ID）换视频，`YTDC_ADBLOCK_SAMPLE_MS` 改每个视频的采样时长（默认 12000）。
+
+### 广告场景的坑
+
+- **对照组看不到广告不代表屏蔽没用**：广告投放按地区和账号，代理出口所在地区可能根本不投前贴片。看对照组的 `adPlacements` / `playerAds` 字段和 `ad-showing` 次数：两者都为 0 时，这一轮只能证明 hook 装上了、没有破坏播放，证明不了能拦住广告。换广告多的地区的出口，或用 `--data` 指向导入过 Cookie 的数据目录再测。
+- **只有 `adBreakHeartbeatParams` 不算排了广告**：未登录、没有前贴片时，player 响应里通常也带这个字段。
+- **`ad-showing` 采样间隔 250ms**：L3 兜底会立即把广告拖到结尾，短于采样间隔的广告可能采不到，所以同时看 `main.log` 的 `[adblock] fallback`。
+- **hook 命中只在未打包时有**：打包后 `debug` 为 false，不输出 `console.debug`。
 
 ## 页面滚动条场景
 

@@ -14,7 +14,7 @@
 YouTube Desktop 是 YouTube 网页的桌面客户端。页面内容全部来自 `https://www.youtube.com`，客户端不打包任何页面代码，只负责三件事：
 
 - **窗口编排**：主窗口用于浏览，播放页用于播放，站外链接进内置浏览器，Google 登录进独立登录窗口。播放页和内置浏览器支持多窗口、单窗口两种承载方式。
-- **页面增强**：通过 preload 向 YouTube 页面注入客户端 UI，包括 header 适配、导航按钮、设置 modal、Windows 三键、播放页 header、小窗和悬浮窗。
+- **页面增强**：通过 preload 向 YouTube 页面注入客户端 UI，包括 header 适配、导航按钮、设置 modal、Windows 三键、播放页 header、小窗和悬浮窗；默认屏蔽广告（5.5）。
 - **会话与系统集成**：分区与 Cookie、代理、主题、语言、缩放、托盘、开机自启、日志和更新。
 
 ### 1.1 架构原则
@@ -181,6 +181,7 @@ flowchart BT
 | `windows/browser-host.ts` | `BrowserHost`（两种模式都在一个类里分支实现）、`BrowserManager` |
 | `windows/login-window.ts` | Google 登录窗口、登录完成判定、被拒绝时的兜底选项 |
 | `devtools.ts` | 开发模式：启动时读取、开发者工具快捷键和菜单项（方案 17.10） |
+| `adblock.ts` | 广告屏蔽的网络层：两个 YouTube 分区的 `webRequest.onBeforeRequest`，只拦 `main`、`player` 角色发出的广告上报（5.5） |
 | `analytics.ts` | 使用统计：隐藏的 GTM 页面（独立分区、虚构的 https 来源）、事件缓存与上报（[ga-analytics.md](ga-analytics.md)） |
 | `account/` | 账号：登录状态、浏览器登录（本机 Chromium 内核浏览器 + DevTools 读 Cookie）、手动导入 Cookie、写入前验证、退出登录（方案 17.9） |
 | `windows/loading-view.ts` | 加载图视图（15s 超时自动收起） |
@@ -202,10 +203,10 @@ flowchart BT
 | 目录 | 内容 |
 | --- | --- |
 | `main/` | 主页面：注入流程（`index.ts`）、masthead 让位与五个按钮、首页网格列数（正式网格的主世界 hook、加载骨架的列数、隔离世界核对）、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
-| `player/` | 播放页：隐藏 masthead、48px header、小窗 / 悬浮窗顶部条、站内跳转分流、标题同步、回到顶部、剧场模式（铺满、X 键转发为 T）、播放器滚出可视区后的右下角小播放器（方案 theater） |
+| `player/` | 播放页：隐藏 masthead、48px header、小窗 / 悬浮窗顶部条、站内跳转分流、标题同步、回到顶部、剧场模式（铺满、X 键转发为 T）、播放器滚出可视区后的右下角小播放器（方案 theater）、广告兜底（`ad-fallback.ts`，5.5） |
 | `browser/` | 内置浏览器壳页的 header |
 | `settings/` | Vue 3 设置 modal，挂在 closed Shadow DOM 里，分为通用、外观、网络、快捷键、关于五个分组 |
-| `shared/` | `jsb` 代理、主世界 hook、DOM 工具（不用 `innerHTML`）、选择器、图标、主题监听、i18n、Windows 三键、缩放变量、样式（`?inline` 导入，含首页加载骨架的列数覆盖 `css/home-grid.css`） |
+| `shared/` | `jsb` 代理、主世界 hook（导航、广告裁剪 `adblock-main-world.ts`）、DOM 工具（不用 `innerHTML`）、选择器、图标、主题监听、i18n、Windows 三键、缩放变量、样式（`?inline` 导入，含首页加载骨架的列数覆盖 `css/home-grid.css`、广告位隐藏 `css/adblock.css`） |
 
 注入的类名和 ID 统一用 `ytdc-` 前缀，避免和 YouTube 自己的 `ytd-` 前缀冲突。
 
@@ -332,7 +333,7 @@ stateDiagram-v2
 | `SendChannels` | 页面 → 主进程，单向 | `ipcRenderer.send` | `video:open`、`player:toggle-mini`、`browser:back` |
 | `InvokeChannels` | 页面 → 主进程，有返回 | `ipcRenderer.invoke` | `settings:set`、`window-mode:set`、`app:info` |
 | `PushChannels` | 主进程 → 页面 | `webContents.send` | `player:state`、`nav:state`、`settings:changed`、`zoom:changed` |
-| 同步通道 | preload → 主进程，加载时读取 | `ipcRenderer.sendSync` | `app:language`、`app:zoom` |
+| 同步通道 | preload → 主进程，加载时读取 | `ipcRenderer.sendSync` | `app:language`、`app:zoom`、`app:adblock` |
 
 每个 Send / Invoke 通道在 `SEND_ROLES` / `INVOKE_ROLES` 里声明允许的调用方角色。两张表的类型是 `Record<通道, Role[]>`，新增通道时漏写角色会编译失败。所有 Invoke 通道只允许 `main`（设置 modal 只在主页面上）。
 
@@ -381,6 +382,43 @@ flowchart TD
 | 2. 隔离世界点击捕获 | `render/main/video-intercept.ts`、`render/player/nav-split.ts` | 不经过 YouTube 路由的普通 `<a>` 链接，比如简介和评论里的链接 |
 | 3. 主进程导航事件 | `nav-guard.ts`（`will-navigate`、`will-redirect`、`setWindowOpenHandler`） | 整页导航、服务器重定向、新窗口 |
 | 4. 主进程兜底 | `main-window.ts`、`PlayerHost.setupContents`（`did-navigate`、`did-navigate-in-page`） | 前几层都漏掉的情况。命中时写 `[nav] fallback … hit` 日志，然后把页面退回 |
+
+### 5.5 广告屏蔽
+
+设置 `adBlock`（默认打开）控制，方案见 [specs/ad-block.md](../specs/ad-block.md)（代码注释里的"ad-block x.y"）。广告数据在页面里删，不在主进程改响应：`webRequest` 改不了响应体，`protocol.handle` 接管 https 会让视频分片也经过主进程 JS。
+
+```mermaid
+flowchart TB
+    subgraph Page["YouTube 页面（main、player 角色）"]
+        subgraph MW["主世界"]
+            L1["L1 响应裁剪 adblock-main-world.ts<br/>JSON.parse · Response.json · XHR json<br/>ytInitialPlayerResponse / ytInitialData · 同源 iframe"]
+        end
+        subgraph IW["隔离世界"]
+            L2["L2 样式隐藏 css/adblock.css"]
+            L3["L3 播放兜底 player/ad-fallback.ts<br/>.ad-showing → 拖到结尾，写日志"]
+        end
+    end
+    subgraph Main["主进程"]
+        SET["adBlock 设置<br/>同步通道 app:adblock"]
+        L4["L4 网络拦截 adblock.ts<br/>两个分区的 onBeforeRequest"]
+    end
+    SET -->|"sendSync，每次页面加载读一次"| IW
+    IW -->|"preload 顶层 executeInMainWorld"| MW
+    L3 -->|"app:log"| Main
+    SET --> L4
+```
+
+| 层 | 做法 | 失效时 |
+| --- | --- | --- |
+| L1 响应裁剪 | preload 顶层用 `executeInMainWorld` 包装主世界的 `JSON.parse`、`Response.prototype.json`、XHR 的 json 响应，把 `ytInitialPlayerResponse` / `ytInitialData` 定义成 setter；按 `src/shared/adblock.ts` 的规则删掉 `adPlacements`、`adSlots`、`playerAds`、`adBreakHeartbeatParams`，以及首页、Shorts 信息流里的广告条目。player 响应的字段只在带 `streamingData.serverAbrStreamingUrl` 的真实响应上删：YouTube 会把带广告字段的假响应送进 `JSON.parse` 检测拦截器，删了它们正片就不起播。抢在 YouTube 的内联脚本和 `bc-def`（冻结 `JSON` 等全局函数）之前执行 | 视频广告照常播放，L3 命中 |
+| L2 样式隐藏 | 顶层 `insertCSS`，首帧前生效。不隐藏 `#player-ads` 和跳过按钮容器（YouTube 用来判断是否装了拦截器） | 信息流里出现广告卡片 |
+| L3 播放兜底 | 播放器出现 `ad-showing` 时把广告视频的 `currentTime` 设到结尾，写 `[adblock] fallback` 告警。不点跳过按钮（YouTube 检查 `isTrusted`） | 广告闪一下再结束 |
+| L4 网络拦截 | 拦 `/pagead/`、`/api/stats/ads` 等广告上报；`/api/stats/atr`、`ad_status.js` 是诱饵，永不拦截 | 只影响上报 |
+
+- 开关切换：主进程重新挂 L4，重新加载主页面，播放页按原进度重新打开（`reloadForTheme`）。页面里的 hook 装上后卸不掉，所以靠重新加载生效，关闭时页面里什么都不装。
+- 两个 YouTube 分区的 `webRequest.onBeforeRequest` 归 `adblock.ts` 所有：Electron 每个事件只保留最后一个监听，其它模块再注册会互相覆盖。
+- 内置浏览器的内容视图和主界面共用 `persist:youtube`，但不登记角色，L4 不拦它的请求；站外网页不屏蔽广告。
+- 屏蔽不了的：YouTube 插在视频流里的广告（SSAP）、播放前的假缓冲（SABR backoff）。方案第 11.2 节。
 
 ---
 
@@ -568,6 +606,7 @@ flowchart LR
     Commit --> Lang["language：applyLanguage<br/>Accept-Language、PREF.hl、菜单、托盘、重新加载"]
     Commit --> Proxy["proxy：applyProxy<br/>两个分区 setProxy、断开现有连接、重新加载"]
     Commit --> Zoom["zoom：applyZoom<br/>setZoomFactor、zoom:changed、最小尺寸、交通灯"]
+    Commit --> AdBlock["adBlock：applyAdblock<br/>两个分区的网络拦截、重新加载主页面、按原进度重新加载播放页"]
     Commit --> Other["launchAtLogin：登录项<br/>closeMainWindow 改为 quit：销毁托盘"]
 ```
 
@@ -657,6 +696,7 @@ flowchart LR
 | 主界面主题 | `mainTheme`（跟随系统 / 浅色 / 深色）+ `nativeTheme` | 写入主分区 `PREF.f6`（深色 `400`，浅色 `80000`）后重新加载；同时设置窗口底色（`#0f0f0f` / `#ffffff`），并通过 `additionalArguments` 传给本地页面。播放窗口主题为跟随主窗口时，播放页和内置浏览器 header 跟着变 |
 | 播放页主题 | `playerTheme`（跟随主界面 / 浅色 / 深色） | 写入播放页分区 `PREF.f6`，按原进度重新加载。只改 `html[dark]` 会让 YouTube 组件样式不一致，所以必须走 Cookie。内置浏览器 header（本地壳页）也用这个设置，直接切换 `html[dark]` 和底色 |
 | 语言 | `language`（`zh` / `zh-TW` / `en`） | 两个分区的 Accept-Language 和 `PREF.hl`；客户端文案由 preload 在页面加载时通过同步通道读取，切换后重新加载页面即可，不需要重启 |
+| 广告屏蔽 | `adBlock`（默认打开） | preload 在页面加载时通过同步通道 `app:adblock` 读取，打开时在页面脚本之前安装主世界 hook 和样式；切换后重新加载页面（5.5） |
 | 缩放 | `zoom`（50% 到 200%，共 10 档） | 每个 webContents 调用 `setZoomFactor`，导航后再校正一次。按 DIP 写死的值（窗口最小尺寸、交通灯位置）由 `zoom.ts` 换算；页面通过 `--ytdc-zoom` 预留交通灯空间 |
 
 ---
@@ -667,7 +707,7 @@ flowchart LR
 flowchart LR
     subgraph Untrusted["不可信：远程页面主世界"]
         YTJS["YouTube 和第三方脚本"]
-        Hook["主世界 hook<br/>导航 hook：只调用 postMessage<br/>首页网格 hook：改写 YouTube 组件方法"]
+        Hook["主世界 hook<br/>导航 hook：只调用 postMessage<br/>首页网格 hook：改写 YouTube 组件方法<br/>广告 hook：包装 JSON.parse 等，不发消息"]
     end
     subgraph Isolated["隔离世界：preload，sandbox"]
         Render["src/render 页面代码"]
@@ -689,6 +729,7 @@ flowchart LR
 | 威胁 | 措施 |
 | --- | --- |
 | 页面脚本调用 Node 或 Electron API | `contextIsolation`、`sandbox`、`nodeIntegration: false`。不向主世界暴露任何对象，主世界 hook 用 `executeInMainWorld` 注入。导航 hook 只能 `postMessage`；首页网格 hook 会改写 YouTube 自己的网格控制器方法，但不接收任何客户端对象，参数只有断点表等数字，失败时退回 YouTube 默认排版（方案 home-grid 5.2） |
+| 广告屏蔽替换主世界全局函数 | 广告 hook 包装 `JSON.parse`、`Response.prototype.json`、XHR `response` 和 iframe 的 `contentWindow` getter。页面脚本本来就能改这些函数，替换它们不会让页面多拿到权限。hook 不接收客户端对象（参数只有路径字符串），不 `postMessage`（页面能收到 message，等于告诉 YouTube 装了拦截器）；每个 hook 点单独 try，裁剪出错时返回原数据（5.5） |
 | 页面伪造 hook 消息 | 隔离世界校验 `source`、`origin` 和每次加载随机生成的 token。即使伪造成功，主进程也只接受 `classify` 为 `video` 的地址，最坏结果是打开一个 YouTube 视频 |
 | 非预期页面调用 IPC | 角色登记 + 通道白名单 + 顶层 frame + 页面 URL 校验（5.3）。浏览器内容视图、登录窗口不登记角色，不能调用 IPC |
 | 主窗口被导航到任意站点 | `nav-guard` 分流加 `did-navigate` 兜底。主页面和播放页只停留在 youtube.com，站外地址进内置浏览器 |
@@ -806,6 +847,8 @@ flowchart LR
 | `[net] main frame load failed` | 主窗口加载失败，显示网络错误页，附带当前代理模式 |
 | `[login]` | 登录窗口打开、完成、被 Google 拒绝 |
 | `[page:main]` / `[page:player]` | 页面上报，比如选择器找不到节点、YouTube 播放器报错 |
+| `[adblock] network on` / `off` | 广告屏蔽的网络层开关状态，启动和切换时各一条 |
+| `[page:player] [adblock] fallback ad-showing hit on /watch` | 播放器还是进入了广告状态，L3 把广告拖到结尾。说明 L1 漏了，通常是 YouTube 改了取数路径或字段名（5.5） |
 | `[page:player] [theater] X 键转发的 T 键没有切换…` | X 键转发的 T 键 1s 后没有切换剧场模式，说明 YouTube 的快捷键处理改了（方案 theater 4.3） |
 | `[process] … gone` / `[render] wc#… gone` / `[preload] … failed` | 子进程崩溃、渲染进程退出、preload 异常 |
 
@@ -825,7 +868,7 @@ flowchart LR
 
 | 类型 | 现状 |
 | --- | --- |
-| 单元测试 | `tests/unit/urls.spec.ts`（URL 分类）、`tests/unit/settings.spec.ts`（设置校验）。用 Playwright Test 运行，不启动 Electron |
+| 单元测试 | `tests/unit/` 下 `src/shared` 的纯函数测试（URL 分类、设置校验、广告规则等），以及 `adblock-main-world.spec.ts`：把主世界的广告 hook 放进 `node:vm` 新上下文执行，确认它不依赖外部变量。用 Playwright Test 运行，不启动 Electron |
 | 类型检查 | `pnpm typecheck`：tsc 检查主进程，vue-tsc 检查页面与 preload |
 | 固定页面 e2e、线上冒烟 | 方案 14.1 已有设计，尚未实现 |
 | 手工验证 | macOS 上按方案 14.3 的用例实测，记录在方案 17.6。需要真实指针的项和 Windows 项待测 |
@@ -887,6 +930,7 @@ flowchart LR
 | 缩放用 `setZoomFactor`，全局统一比例 | 不改页面 CSS，所有窗口一致 | 方案 17.7 |
 | 站外链接进内置浏览器，共用主分区，内容视图禁用 WebGL | 共享登录态；WebGL 残留的 GPU 合成状态会让主窗口黑屏 | 方案 17.8 |
 | 设置不用 electron-store schema，读出后逐字段校验 | schema 校验失败会让应用起不来 | `src/main/store.ts` |
+| 广告在页面主世界里删，不用 `@ghostery/adblocker-electron`、不在主进程改响应 | ghostery 用 `webContents.executeJavaScript` 注入，晚于页面脚本，拦不住视频广告；`webRequest` 改不了响应体；`protocol.handle` 接管 https 有 seek、Cookie 问题 | ad-block 2.3、3.1 |
 
 ---
 
@@ -897,7 +941,8 @@ flowchart LR
 | Windows、Linux 未实测 | 三键、托盘、系统缩放、`WebContentsView` 在 Windows 上的表现（方案 9.7）均未验证 | 需要 Windows / Linux 机器按方案 14.3 复测 |
 | Linux 没有导航快捷键 | `Alt+←/→`、`Ctrl+R` 只在 `IS_WIN` 下注册，Linux 也没有菜单栏 | 把快捷键条件改为非 macOS |
 | 自动化测试只有少量单元测试 | 改版和回归主要靠手测；播放页剧场模式有一个驱动真实应用的场景（`.claude/skills/drive-player-page`），不在 `pnpm test` 里 | 落地方案 14.1 的固定页面用例和线上冒烟用例 |
-| 依赖 YouTube 非公开实现 | `yt-navigate` 结构、选择器、CSS 变量、`PREF` 字段、首页网格控制器字段（`refreshGridLayout`、`reflowContent`、`elementsPerRow` 等）、剧场模式的属性和容器（`ytd-watch-flexy[theater]`、`#full-bleed-container`）、合成按键能触发 T 键随时可能变化 | 兜底日志加线上冒烟用例，尽早发现；首页网格 hook 失效时退回 YouTube 默认列数并写 `[grid]` 告警 |
+| 依赖 YouTube 非公开实现 | `yt-navigate` 结构、选择器、CSS 变量、`PREF` 字段、首页网格控制器字段（`refreshGridLayout`、`reflowContent`、`elementsPerRow` 等）、剧场模式的属性和容器（`ytd-watch-flexy[theater]`、`#full-bleed-container`）、合成按键能触发 T 键、player 响应里的广告字段名和 `ad-showing` 类名随时可能变化 | 兜底日志加线上冒烟用例，尽早发现；首页网格 hook 失效时退回 YouTube 默认列数并写 `[grid]` 告警；广告裁剪失效时 L3 兜底并写 `[adblock] fallback` 告警 |
+| 广告屏蔽有屏蔽不了的部分 | 插在视频流里的广告（SSAP）、播放前的假缓冲；YouTube 检测到后可能限制播放 | 设置里可以关闭；规则随增量更新修复（ad-block 7、11） |
 | 主进程有少量 `executeJavaScript` 进入播放页 | 读取播放进度（`readResume`）、悬浮窗过渡、等待首帧，是"主进程不读 DOM"原则的例外 | 范围小且有超时；如果继续增加，改为页面通过 IPC 上报 |
 | 全量更新未打通 | `publish: null`，electron-updater 不检查更新；只有增量更新可用，改 Electron 版本、`app/index.js` 时没有途径推给已安装的用户 | 确定更新源后配置 `publish` |
 | `index.ts` 职责集中 | 组合根和全部 IPC handler 在同一个文件（约 450 行） | 通道继续增加时，按领域拆出 `registerXxxIpc()` |

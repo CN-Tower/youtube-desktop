@@ -1,10 +1,12 @@
 import { mkdir } from 'node:fs/promises'
 import { app, BrowserWindow, ipcMain, nativeTheme, shell, systemPreferences, type WebContents } from 'electron'
-import { LANGUAGE_CHANNEL, ZOOM_CHANNEL, type AppInfo, type Role, type SettingsTab } from '../shared/ipc'
+import type { AdblockConfig } from '../shared/adblock'
+import { ADBLOCK_CHANNEL, LANGUAGE_CHANNEL, ZOOM_CHANNEL, type AppInfo, type Role, type SettingsTab } from '../shared/ipc'
 import type { Language } from '../shared/i18n'
 import { classify, externalRedirectTarget, isShortsUrl, YOUTUBE_HOME } from '../shared/urls'
 import { nextWindow } from '../shared/window-switch'
 import { AccountService } from './account'
+import { applyAdblockNetwork } from './adblock'
 import { initAnalytics, retryAnalytics, track } from './analytics'
 import { appState } from './app-state'
 import { configureLoginItem } from './autostart'
@@ -223,6 +225,17 @@ async function applyLanguage(language: Language) {
   await playerSession().clearCache().catch(() => {})
   buildMenu()
   refreshTray()
+  if (settingsModalVisible) reopenSettingsTab = 'general'
+  reloadMain()
+  if (players.current.state.opened) void players.current.reloadForTheme()
+}
+
+/**
+ * 广告屏蔽开关切换（ad-block 4.3）：页面里的 hook 和样式在加载时安装，装上后卸不掉，所以重新加载页面；
+ * 播放页按原进度重新打开，设置 modal 重新打开到"通用"。
+ */
+function applyAdblock(enabled: boolean) {
+  applyAdblockNetwork(enabled)
   if (settingsModalVisible) reopenSettingsTab = 'general'
   reloadMain()
   if (players.current.state.opened) void players.current.reloadForTheme()
@@ -449,6 +462,8 @@ app.whenReady().then(async () => {
   // 窗口创建前确定缩放比例：窗口最小尺寸、交通灯位置、页面首帧的 --ytdc-zoom 都按它
   initZoom()
   await setupSession(s.proxy, s.language)
+  // 广告上报的网络拦截要在页面发出第一个请求前挂上（ad-block 5.4）
+  applyAdblockNetwork(s.adBlock)
   // 窗口创建前恢复上次的主题：底色、本地启动页，并把主题写回 YouTube 的 PREF cookie（11.3）
   if (initTheme()) await applyThemeCookie(youtubeSession())
   await applyLanguageCookie(youtubeSession(), s.language)
@@ -482,6 +497,11 @@ app.whenReady().then(async () => {
   })
   ipcMain.on(ZOOM_CHANNEL, (event) => {
     event.returnValue = zoomPercent()
+  })
+  // 广告屏蔽开关：只返回两个布尔值，和语言、缩放一样不经过调用方校验（ad-block 6）
+  ipcMain.on(ADBLOCK_CHANNEL, (event) => {
+    const config: AdblockConfig = { enabled: settings().get().adBlock, debug: IS_DEV }
+    event.returnValue = config
   })
   createMainWindow(mainHooks)
   // 三端启动就常驻托盘图标，与"关闭主窗口时"设置无关（docs 9.6）
@@ -554,6 +574,7 @@ app.whenReady().then(async () => {
         if (pwc && players.current.state.opened) pwc.reload()
       })
     }
+    if (next.adBlock !== prev.adBlock) applyAdblock(next.adBlock)
   })
 
   registerIpc()

@@ -301,3 +301,8 @@ export const ARG_THEME = '--ytdc-theme='
 export const LANGUAGE_CHANNEL = 'app:language'
 /** preload 在页面加载时同步读取当前窗口缩放比例；完整导航后窗口的 additionalArguments 是旧值，不能用来初始化 */
 export const ZOOM_CHANNEL = 'app:zoom'
+/**
+ * preload 在页面加载时同步读取广告屏蔽开关（返回 AdblockConfig）。开关切换后页面重新加载，
+ * 多窗口模式的播放窗口是复用的，所以不能用创建时的 additionalArguments（ad-block 4.3）
+ */
+export const ADBLOCK_CHANNEL = 'app:adblock'

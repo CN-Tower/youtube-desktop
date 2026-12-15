@@ -41,6 +41,8 @@ export interface Settings {
   devMode: boolean
   /** 客户端语言（重启后生效） */
   language: Language
+  /** 屏蔽广告（specs/ad-block.md），默认打开；切换后重新加载页面 */
+  adBlock: boolean
   proxy: ProxySettings
 }
 
@@ -55,12 +57,13 @@ export const DEFAULT_SETTINGS: Settings = {
   disableGpu: false,
   devMode: false,
   language: DEFAULT_LANGUAGE,
+  adBlock: true,
   proxy: { mode: 'system', url: '' },
 }
 
 /** 设置 modal 可以通过 settings:set 修改的字段。windowMode 只能走 window-mode:set（docs 10）。 */
 export type SettingsPatch = Partial<
-  Pick<Settings, 'closeMainWindow' | 'mainTheme' | 'playerTheme' | 'zoom' | 'launchAtLogin' | 'disableGpu' | 'devMode' | 'language' | 'proxy'>
+  Pick<Settings, 'closeMainWindow' | 'mainTheme' | 'playerTheme' | 'zoom' | 'launchAtLogin' | 'disableGpu' | 'devMode' | 'language' | 'adBlock' | 'proxy'>
 >
 
 const PROXY_RE = /^(https?|socks5?):\/\/(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+):(\d{1,5})$/
@@ -121,6 +124,10 @@ export function applySettingsPatch(current: Settings, patch: unknown): PatchResu
     if (!isLanguage(p.language)) return { ok: false, error: 'settingsErrorLanguage' }
     next.language = p.language
   }
+  if ('adBlock' in p) {
+    if (typeof p.adBlock !== 'boolean') return { ok: false, error: 'settingsErrorAdBlock' }
+    next.adBlock = p.adBlock
+  }
   if ('proxy' in p) {
     const proxy = p.proxy as Record<string, unknown> | null
     if (!proxy || typeof proxy !== 'object') return { ok: false, error: 'settingsErrorProxyFormat' }
@@ -158,6 +165,9 @@ export function normalizeSettings(raw: unknown): { settings: Settings; fixed: st
   else if (r.devMode !== undefined) fixed.push('devMode')
   if (isLanguage(r.language)) s.language = r.language
   else if (r.language !== undefined) fixed.push('language')
+  // 旧配置里没有这个字段，读出来就是默认的打开，不需要迁移
+  if (typeof r.adBlock === 'boolean') s.adBlock = r.adBlock
+  else if (r.adBlock !== undefined) fixed.push('adBlock')
   const proxy = r.proxy as Record<string, unknown> | undefined
   if (proxy && typeof proxy === 'object') {
     const mode = proxy.mode
