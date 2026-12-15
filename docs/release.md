@@ -1,5 +1,56 @@
 # RELEASE
 
+## YouTube Desktop v1.0.1
+
+YouTube Desktop 是仿 B 站客户端的 YouTube 第三方桌面客户端，直接加载 YouTube 官方网页，在上面补齐桌面应用的体验。
+
+### 主要功能
+
+- **浏览和播放分开**：点开视频进入独立的播放页，主界面不会播放悬停预览。
+- **两种窗口模式**：单窗口模式下，播放页铺满主窗口，回到主界面后缩成右下角的悬浮窗继续播放；多窗口模式下，播放窗口独立。切换模式时保留播放进度。
+- **播放体验**：播放页可以置顶、缩成锁定比例的小窗；支持剧场模式和右下角小播放器。
+- **屏蔽广告**：默认不播放视频广告，隐藏首页、搜索、推荐里的广告卡片，可以在"设置 → 通用"关闭。
+- **账号登录**：可以在客户端内登录。被 Google 拒绝时，可以改用本机的 Chrome、Edge 等浏览器登录，或者导入 Cookie。
+- **个性化**：主题（主界面和播放页可以分别设置）、简体中文 / 繁體中文 / English、50% 到 200% 窗口缩放、网络代理。
+- **首页与导航**：首页视频列表按窗口宽度显示 3 / 4 / 5 列；顶栏提供后退、前进、刷新、设置和主题切换。
+- **系统集成**：原生标题栏、托盘、开机自启、快捷键（含隐藏所有窗口的老板键、最大化 / 还原窗口的 <kbd>G</kbd>）；新版本在后台下载，重启后生效。
+- **内置浏览器**：站外链接在客户端内打开。
+
+### 下载
+
+| 平台 | 文件 |
+| --- | --- |
+| macOS（Apple 芯片） | [YouTubeDesktop-macos-v1.0.1-arm64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.1/YouTubeDesktop-macos-v1.0.1-arm64.dmg) |
+| macOS（Intel 芯片） | [YouTubeDesktop-macos-v1.0.1-x64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.1/YouTubeDesktop-macos-v1.0.1-x64.dmg) |
+| macOS（两种芯片通用，体积约为两倍） | [YouTubeDesktop-macos-v1.0.1-universal.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.1/YouTubeDesktop-macos-v1.0.1-universal.dmg) |
+| Windows（x64） | [YouTubeDesktop-windows-v1.0.1-x64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.1/YouTubeDesktop-windows-v1.0.1-x64.exe) |
+| Windows（ARM） | [YouTubeDesktop-windows-v1.0.1-arm64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.1/YouTubeDesktop-windows-v1.0.1-arm64.exe) |
+| Linux（x64，AppImage） | [YouTubeDesktop-linux-v1.0.1-x86_64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.1/YouTubeDesktop-linux-v1.0.1-x86_64.AppImage) |
+| Linux（x64，deb） | [YouTubeDesktop-linux-v1.0.1-amd64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.1/YouTubeDesktop-linux-v1.0.1-amd64.deb) |
+| Linux（arm64，AppImage） | [YouTubeDesktop-linux-v1.0.1-arm64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.1/YouTubeDesktop-linux-v1.0.1-arm64.AppImage) |
+| Linux（arm64，deb） | [YouTubeDesktop-linux-v1.0.1-arm64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.1/YouTubeDesktop-linux-v1.0.1-arm64.deb) |
+
+### 使用前须知
+
+- 安装包没有签名。macOS 提示"已损坏"时，在终端执行 `xattr -dr com.apple.quarantine "/Applications/YouTube Desktop.app"`；Windows 出现 SmartScreen 提示时，点"更多信息 → 仍要运行"。
+- macOS、Windows 和 Linux x64 已测试；Linux arm64 未实机测试。
+- 本版本新增的屏蔽广告、老板键和 <kbd>G</kbd> 快捷键只在 macOS 上实测，Windows、Linux 未实测。
+- 客户端会上报匿名使用统计，比如启动次数、打开播放页的次数，不包含视频、网址、搜索词和账号信息。目前没有关闭开关。
+- 默认屏蔽广告：不播放视频广告，隐藏首页、搜索、推荐里的广告卡片，可以在"设置 → 通用"关闭。YouTube 插在视频流里的广告目前屏蔽不了；YouTube 检测到广告屏蔽后可能限制播放，遇到无法播放或一直加载时可以关闭。本项目与 YouTube、Google 没有关联。
+- 老板键默认 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>（macOS 上是 Control 键），在其它应用里也生效，客户端运行期间会占用这个组合键；可以在"设置 → 快捷键"关闭或者换成别的组合键。
+- **从 v0.1.x 升级**：应用名、包名和 `appId` 都已变更，系统会把它当成新应用；请先退出旧版再安装。旧版的设置、登录状态和窗口布局不会自动迁移，需要时把旧数据目录 `Tube Desktop` 改名为 `YouTube Desktop`（macOS 在 `~/Library/Application Support/`，Windows 在 `%APPDATA%\`，Linux 在 `~/.config/`），装完可以卸载旧版。
+
+### 版本变更
+
+#### 新增功能
+
+- 屏蔽广告，默认打开：播放器拿到的数据里删掉视频广告（前贴片、中插），首页、搜索、推荐栏里的广告卡片和商品栏隐藏，广告展示上报请求被拦下。可以在"设置 → 通用 → 广告"关闭，切换后页面自动重新加载，播放页从原进度继续。YouTube 插在视频流里的广告目前屏蔽不了；YouTube 检测到后可能限制播放，遇到无法播放或一直加载时可以关闭
+- 老板键 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>（全局快捷键，macOS 上是 Control 键）：隐藏当前显示着的所有窗口，再按一次恢复。隐藏时正在播放的视频（播放页、主界面的 Shorts）暂停，显示后继续，自己暂停的保持暂停；隐藏期间从托盘、Dock、任务栏把窗口叫回来也会恢复其余窗口并继续播放。macOS 用系统的"隐藏应用"，全屏窗口也能隐藏；最小化的窗口保持最小化。可以在"设置 → 快捷键 → 全局"关闭老板键，或点"修改"后按下新的组合键：组合键要带 Ctrl / Alt / ⌘（Win）中的一个，不能和客户端自己的快捷键、复制粘贴等常用快捷键重复，被其它应用占用时提示换一个；连按时每次按下都立即隐藏或显示
+- 快捷键 <kbd>G</kbd> 最大化 / 还原窗口：主界面、播放页、内置浏览器（header 和网页）里按 <kbd>G</kbd>，所在窗口最大化，再按一次还原；单窗口模式下作用于主窗口（焦点在右下角悬浮窗里也是）。播放页小窗、全屏时不生效，输入框里不生效，长按只切换一次。"设置 → 快捷键"里列出了这个快捷键
+
+遇到问题请到 [Issues](https://github.com/CN-Tower/youtube-desktop/issues) 反馈。
+
+
 ## YouTube Desktop v1.0.0
 
 YouTube Desktop 是仿 B 站客户端的 YouTube 第三方桌面客户端，直接加载 YouTube 官方网页，在上面补齐桌面应用的体验。
