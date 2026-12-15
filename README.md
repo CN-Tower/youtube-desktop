@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="build/logo.png" width="128" alt="Tube Desktop" />
+<img src="build/logo.png" width="128" alt="YouTube Desktop" />
 
-# Tube Desktop
+# YouTube Desktop
 
 **把 YouTube 装进桌面：主界面专心逛，播放页独立看，小窗一直在。**
 
@@ -32,7 +32,7 @@
 
 [功能特性](#功能特性) · [下载安装](#下载安装) · [快捷键](#快捷键) · [常见问题](#常见问题) · [参与开发](#参与开发) · [路线图](#路线图)
 
-<img src="docs/screenshots/tube-mac.png" alt="Tube Desktop 在 macOS 上运行" />
+<img src="docs/screenshots/tube-mac.png" alt="YouTube Desktop 在 macOS 上运行" />
 
 </div>
 
@@ -40,7 +40,7 @@
 
 ## 简介
 
-Tube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改动视频和广告，也不调用 YouTube API。它在网页之上补齐了桌面应用该有的体验：
+YouTube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改动视频，也不调用 YouTube API。它在网页之上补齐了桌面应用该有的体验：
 
 - **浏览和播放分开**：主界面只负责逛，点开视频就进入独立的播放页，主界面不会被悬停预览和自动播放打扰。
 - **边看边逛**：回到主界面时，正在播放的视频自动缩成右下角的悬浮窗，继续播放。
@@ -51,7 +51,7 @@ Tube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改动�
 
 ### 窗口与界面
 
-<img src="docs/screenshots/main.png" alt="Tube Desktop 主界面" />
+<img src="docs/screenshots/main.png" alt="YouTube Desktop 主界面" />
 
 | | 功能 | 说明 |
 | :---: | --- | --- |
@@ -91,12 +91,12 @@ Tube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改动�
 
 ### 个性化与系统集成
 
-<img src="docs/screenshots/settings.png" alt="Tube Desktop 客户端设置" />
+<img src="docs/screenshots/settings.png" alt="YouTube Desktop 客户端设置" />
 
 - **主题**：主界面跟随系统、浅色或深色；播放页可以单独设置主题。
 - **界面语言**：简体中文、繁體中文、English。切换后页面自动重新加载，不需要重启。
 - **窗口缩放**：50% 到 200%，共十档，快捷键即时调整。
-- **网络代理**：跟随系统、不使用代理、自定义（HTTP / HTTPS / SOCKS5）。连不上 YouTube 时显示网络错误页，可以直接在那里改代理。
+- **网络代理**：跟随系统、不使用代理、自定义（HTTP / HTTPS / SOCKS5）。连不上 YouTube 时显示网络错误页，可以直接在那里打开网络设置改代理（会预设选中"自定义"）。
 - **系统集成**：开机自启；启动即显示托盘图标（macOS 菜单栏 / Windows 通知区域 / Linux 系统托盘）；关闭主窗口时隐藏到托盘或退出客户端；遇到黑屏、闪烁可以禁用 GPU 加速。
 - **更新**：新版本在后台下载，下载好后顶栏出现带红点的更新按钮，重启客户端后生效，并提示"版本已更新到 vx"。主界面左下角显示当前版本号。
 
@@ -113,9 +113,9 @@ Tube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改动�
 
 | 平台 | 架构 | 安装包 | 状态 |
 | --- | --- | --- | --- |
-| macOS 12 及以上 | Apple Silicon（arm64）/ Intel（x64） | `TubeDesktop-macos-v<版本>-<架构>.dmg`，架构为 `arm64`、`x64` 或 `universal`（两种芯片通用，体积约为两倍） | ✅ 已测试 |
-| Windows 10 / 11 | x64 / arm64 | `TubeDesktop-windows-v<版本>-<架构>.exe`（NSIS 安装程序，可选择安装目录） | ✅ 已测试 |
-| Linux | x64 / arm64 | `TubeDesktop-linux-v<版本>-x86_64.AppImage`、`TubeDesktop-linux-v<版本>-amd64.deb`；arm64 为 `-arm64.AppImage`、`-arm64.deb` | ✅ x64 已测试，arm64 未实机测试 |
+| macOS 12 及以上 | Apple Silicon（arm64）/ Intel（x64） | `YouTubeDesktop-macos-v<版本>-<架构>.dmg`，架构为 `arm64`、`x64` 或 `universal`（两种芯片通用，体积约为两倍） | ✅ 已测试 |
+| Windows 10 / 11 | x64 / arm64 | `YouTubeDesktop-windows-v<版本>-<架构>.exe`（NSIS 安装程序，可选择安装目录） | ✅ 已测试 |
+| Linux | x64 / arm64 | `YouTubeDesktop-linux-v<版本>-x86_64.AppImage`、`YouTubeDesktop-linux-v<版本>-amd64.deb`；arm64 为 `-arm64.AppImage`、`-arm64.deb` | ✅ x64 已测试，arm64 未实机测试 |
 
 <details>
 <summary><b>macOS 提示"已损坏，无法打开"或"无法验证开发者"</b></summary>
@@ -123,7 +123,7 @@ Tube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改动�
 安装包目前没有签名和公证，macOS 会拦截。把应用拖进"应用程序"后，在终端执行：
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Tube Desktop.app"
+xattr -dr com.apple.quarantine "/Applications/YouTube Desktop.app"
 ```
 
 也可以在"系统设置 → 隐私与安全性"里点"仍要打开"。
@@ -142,11 +142,11 @@ xattr -dr com.apple.quarantine "/Applications/Tube Desktop.app"
 
 ```bash
 # AppImage（arm64 设备把 x86_64 换成 arm64）
-chmod +x TubeDesktop-linux-v*-x86_64.AppImage
-./TubeDesktop-linux-v*-x86_64.AppImage
+chmod +x YouTubeDesktop-linux-v*-x86_64.AppImage
+./YouTubeDesktop-linux-v*-x86_64.AppImage
 
 # deb（Debian / Ubuntu；arm64 设备把 amd64 换成 arm64）
-sudo apt install ./TubeDesktop-linux-v*-amd64.deb
+sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 ```
 
 </details>
@@ -190,9 +190,9 @@ sudo apt install ./TubeDesktop-linux-v*-amd64.deb
 </details>
 
 <details>
-<summary><b>会去广告吗？能下载视频吗？</b></summary>
+<summary><b>会去广告吗？</b></summary>
 
-不会。Tube Desktop 不修改广告、不提供下载，也不处理付费或 DRM 内容。它只是 YouTube 网页的桌面外壳。
+不会。YouTube Desktop 不修改广告，也不处理付费或 DRM 内容。它只是 YouTube 网页的桌面外壳。
 
 </details>
 
@@ -210,18 +210,11 @@ sudo apt install ./TubeDesktop-linux-v*-amd64.deb
 
 | 平台 | 数据目录 |
 | --- | --- |
-| macOS | `~/Library/Application Support/Tube Desktop` |
-| Windows | `%APPDATA%\Tube Desktop` |
-| Linux | `~/.config/Tube Desktop` |
+| macOS | `~/Library/Application Support/YouTube Desktop` |
+| Windows | `%APPDATA%\YouTube Desktop` |
+| Linux | `~/.config/YouTube Desktop` |
 
 卸载后删除这个目录即可清除全部数据。
-
-</details>
-
-<details>
-<summary><b>为什么叫 Tube Desktop，而不是 YouTube Desktop？</b></summary>
-
-YouTube 是 Google LLC 的商标。为了避免让人误以为这是官方产品，客户端使用了中性的名字 Tube Desktop。本项目与 YouTube、Google 没有任何关联。
 
 </details>
 
@@ -326,11 +319,11 @@ YouTube 改版导致按钮错位、视频没被拦截时，通常要改 `src/ren
 
 ## 致谢
 
-Tube Desktop 建立在这些优秀的开源项目之上：[Electron](https://www.electronjs.org/)、[electron-vite](https://electron-vite.org/)、[Vue](https://vuejs.org/)、[electron-builder](https://www.electron.build/)、[electron-updater](https://www.electron.build/auto-update)、[electron-store](https://github.com/sindresorhus/electron-store)、[electron-log](https://github.com/megahertz/electron-log)、[Material Icons](https://fonts.google.com/icons)。
+YouTube Desktop 建立在这些优秀的开源项目之上：[Electron](https://www.electronjs.org/)、[electron-vite](https://electron-vite.org/)、[Vue](https://vuejs.org/)、[electron-builder](https://www.electron.build/)、[electron-updater](https://www.electron.build/auto-update)、[electron-store](https://github.com/sindresorhus/electron-store)、[electron-log](https://github.com/megahertz/electron-log)、[Material Icons](https://fonts.google.com/icons)。
 
 ## 免责声明
 
-Tube Desktop 是第三方开源项目，与 YouTube、Google LLC 没有任何关联，也没有得到其认可或赞助。YouTube 是 Google LLC 的商标，YouTube 及相关内容的版权归 Google LLC 及各内容作者所有。
+YouTube Desktop 是第三方开源项目，与 YouTube、Google LLC 没有任何关联，也没有得到其认可或赞助。YouTube 是 Google LLC 的商标，YouTube 及相关内容的版权归 Google LLC 及各内容作者所有。
 
 本项目的许可证只适用于本项目的源代码，不适用于通过本客户端访问的任何内容。使用时请遵守 [YouTube 服务条款](https://www.youtube.com/t/terms)。因使用本项目产生的任何问题（包括但不限于账号受限），维护者不承担责任。如有不当之处，请通过 [Issue](https://github.com/CN-Tower/youtube-desktop/issues) 联系。
 

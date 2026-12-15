@@ -1,4 +1,4 @@
-# Tube Desktop 架构文档
+# YouTube Desktop 架构文档
 
 | 项目 | 内容 |
 | --- | --- |
@@ -11,7 +11,7 @@
 
 ## 1. 概述
 
-Tube Desktop 是 YouTube 网页的桌面客户端。页面内容全部来自 `https://www.youtube.com`，客户端不打包任何页面代码，只负责三件事：
+YouTube Desktop 是 YouTube 网页的桌面客户端。页面内容全部来自 `https://www.youtube.com`，客户端不打包任何页面代码，只负责三件事：
 
 - **窗口编排**：主窗口用于浏览，播放页用于播放，站外链接进内置浏览器，Google 登录进独立登录窗口。播放页和内置浏览器支持多窗口、单窗口两种承载方式。
 - **页面增强**：通过 preload 向 YouTube 页面注入客户端 UI，包括 header 适配、导航按钮、设置 modal、Windows 三键、播放页 header、小窗和悬浮窗。
@@ -35,7 +35,7 @@ Tube Desktop 是 YouTube 网页的桌面客户端。页面内容全部来自 `ht
 ```mermaid
 flowchart LR
     user(["用户"])
-    app["Tube Desktop<br/>Electron 客户端"]
+    app["YouTube Desktop<br/>Electron 客户端"]
     yt["www.youtube.com<br/>页面、视频流"]
     google["accounts.google.com<br/>Google 登录"]
     ext["站外网站<br/>条款、帮助、外链"]
@@ -628,7 +628,7 @@ flowchart LR
     Login["登录窗口"] --> P1
     Account["AccountService<br/>浏览器登录 / 导入 Cookie"] -->|"验证后写入"| P1
     subgraph P3["persist:analytics"]
-        C3["Cookie：GA 的 _ga（app.tube-desktop.invalid）"]
+        C3["Cookie：GA 的 _ga（app.youtube-desktop.invalid）"]
     end
     Analytics["统计页面（隐藏，GTM）"] --> P3
     Browser["浏览器壳页、内容视图"] --> P1
@@ -646,7 +646,7 @@ flowchart LR
 | Chromium 分区 | `userData/Partitions/…` | 两个分区的 Cookie、缓存、站点数据 |
 | 日志 | `userData/logs/main.log` | electron-log，单文件上限 5MB |
 
-`userData` 目录名跟随 `productName`，macOS 上是 `~/Library/Application Support/Tube Desktop`。没有使用 electron-store 的 schema：schema 校验失败时构造函数会直接抛错，应用起不来。JSON 损坏时由 `clearInvalidConfig` 重建。
+`userData` 目录名跟随 `productName`，macOS 上是 `~/Library/Application Support/YouTube Desktop`。没有使用 electron-store 的 schema：schema 校验失败时构造函数会直接抛错，应用起不来。JSON 损坏时由 `clearInvalidConfig` 重建。
 
 以下状态只保存在内存里：播放页和浏览器的打开状态、悬浮窗位置、当前缩放比例、主题缓存、`appState.quitting`。
 

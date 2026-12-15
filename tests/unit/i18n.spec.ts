@@ -24,7 +24,7 @@ test('traditional chinese is a selectable language', () => {
   expect(isLanguage('zh-TW')).toBe(true)
   expect(isLanguage('zh-tw')).toBe(false)
   expect(translate('zh-TW', 'tabGeneral')).toBe('一般')
-  expect(translate('zh-TW', 'menuQuit', { name: 'Tube Desktop' })).toBe('結束 Tube Desktop')
+  expect(translate('zh-TW', 'menuQuit', { name: 'YouTube Desktop' })).toBe('結束 YouTube Desktop')
   expect(prefValueWithLanguage('f6=400&hl=zh-CN', 'zh-TW')).toBe('f6=400&hl=zh-TW')
 })
 

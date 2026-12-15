@@ -2,12 +2,13 @@ import { createApp, ref, type App as VueApp } from 'vue'
 import { htmlClass } from '../shared/dom'
 import { jsb } from '../shared/jsb'
 import { currentTheme, watchTheme } from '../shared/theme'
+import type { ProxyMode } from '../../shared/settings'
 import css from './settings.css?inline'
 import App from './App.vue'
 import { MODAL_API, type SettingsTab } from './api'
 
 export interface SettingsModal {
-  open(tab?: SettingsTab): void
+  open(tab?: SettingsTab, opts?: { proxyMode?: ProxyMode }): void
   close(): void
   toggle(): void
   isOpen(): boolean
@@ -30,6 +31,7 @@ export function createSettingsModal(opts: {
   let app: VueApp | null = null
   let opened = false
   const requestedTab = ref<SettingsTab | null>(null)
+  const requestedProxyMode = ref<ProxyMode | null>(null)
 
   const ensureHost = () => {
     if (host && host.isConnected) return
@@ -97,8 +99,9 @@ export function createSettingsModal(opts: {
   // 在 preload 顶层注册（早于页面脚本），保证排在 YouTube 的捕获监听之前
   for (const type of ['keydown', 'keyup', 'keypress'] as const) window.addEventListener(type, onKey, true)
 
-  function open(tab?: SettingsTab) {
+  function open(tab?: SettingsTab, options?: { proxyMode?: ProxyMode }) {
     if (tab) requestedTab.value = tab
+    if (options?.proxyMode) requestedProxyMode.value = options.proxyMode
     if (opened) return
     ensureHost()
     if (!app && root) {
@@ -106,7 +109,7 @@ export function createSettingsModal(opts: {
       mountPoint.className = 'ytdc-root'
       root.append(mountPoint)
       app = createApp(App)
-      app.provide(MODAL_API, { close, platform: jsb.platform.name, requestedTab })
+      app.provide(MODAL_API, { close, platform: jsb.platform.name, requestedTab, requestedProxyMode })
       app.mount(mountPoint)
     }
     host!.setAttribute('data-theme', currentTheme())

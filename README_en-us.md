@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="build/logo.png" width="128" alt="Tube Desktop" />
+<img src="build/logo.png" width="128" alt="YouTube Desktop" />
 
-# Tube Desktop
+# YouTube Desktop
 
 **YouTube, at home on your desktop. Browse in one window, watch in another, keep a mini player on top.**
 
@@ -32,7 +32,7 @@ A third-party YouTube desktop client modeled on the bilibili desktop app, built 
 
 [Features](#features) · [Download](#download) · [Keyboard Shortcuts](#keyboard-shortcuts) · [FAQ](#faq) · [Development](#development) · [Roadmap](#roadmap)
 
-<img src="docs/screenshots/tube-mac.png" alt="Tube Desktop running on macOS" />
+<img src="docs/screenshots/tube-mac.png" alt="YouTube Desktop running on macOS" />
 
 </div>
 
@@ -40,7 +40,7 @@ A third-party YouTube desktop client modeled on the bilibili desktop app, built 
 
 ## Overview
 
-Tube Desktop loads the official YouTube website as is. It does not replace the player, touch videos or ads, or call the YouTube API. What it adds is everything you expect from a desktop app:
+YouTube Desktop loads the official YouTube website as is. It does not replace the player, touch videos, or call the YouTube API. What it adds is everything you expect from a desktop app:
 
 - **Browsing and watching, separated.** The main window is for browsing. Videos open in a dedicated player, and hover previews never start playing behind your back.
 - **Keep watching while you browse.** Go back to the main window and the current video shrinks into a floating player in the corner.
@@ -51,7 +51,7 @@ Tube Desktop loads the official YouTube website as is. It does not replace the p
 
 ### Windows and interface
 
-<img src="docs/screenshots/main-en.png" alt="Tube Desktop main window" />
+<img src="docs/screenshots/main-en.png" alt="YouTube Desktop main window" />
 
 | | Feature | Details |
 | :---: | --- | --- |
@@ -91,12 +91,12 @@ Switch modes in Settings at any time. The current video continues from the same 
 
 ### Personalization and system integration
 
-<img src="docs/screenshots/settings-en.png" alt="Tube Desktop settings" />
+<img src="docs/screenshots/settings-en.png" alt="YouTube Desktop settings" />
 
 - **Theme**: the main window follows the system, or stays light or dark. The player can have its own theme.
 - **Interface language**: Simplified Chinese, Traditional Chinese and English. Pages reload automatically after switching, no restart needed.
 - **Zoom**: ten steps from 50% to 200%, adjustable with shortcuts.
-- **Proxy**: use system proxy settings, no proxy, or a custom HTTP / HTTPS / SOCKS5 proxy. When YouTube can't be reached, a network error page lets you change the proxy right there.
+- **Proxy**: use system proxy settings, no proxy, or a custom HTTP / HTTPS / SOCKS5 proxy. When YouTube can't be reached, a network error page lets you open the network settings and change the proxy right there ("Custom" is preselected).
 - **System integration**: launch at login; a tray icon from startup (macOS menu bar / Windows notification area / Linux system tray); hide to tray or quit when closing the main window; disable GPU acceleration if you see black screens or flicker.
 - **Updates**: new versions download in the background. When one is ready, an update button with a red dot appears in the header, and the update applies after a restart, followed by an "Updated to vx" notice. The current version is shown in the bottom-left corner of the main window.
 
@@ -113,9 +113,9 @@ Get the installer for your platform from [Releases](https://github.com/CN-Tower/
 
 | Platform | Architecture | Package | Status |
 | --- | --- | --- | --- |
-| macOS 12 or later | Apple Silicon (arm64) / Intel (x64) | `TubeDesktop-macos-v<version>-<arch>.dmg`, where arch is `arm64`, `x64`, or `universal` (runs on both, about twice the size) | ✅ Tested |
-| Windows 10 / 11 | x64 / arm64 | `TubeDesktop-windows-v<version>-<arch>.exe` (NSIS installer, install location selectable) | 🧪 Not yet tested on real hardware |
-| Linux | x64 / arm64 | `TubeDesktop-linux-v<version>-x86_64.AppImage`, `TubeDesktop-linux-v<version>-amd64.deb`; for arm64, `-arm64.AppImage` and `-arm64.deb` | 🧪 Not yet tested on real hardware |
+| macOS 12 or later | Apple Silicon (arm64) / Intel (x64) | `YouTubeDesktop-macos-v<version>-<arch>.dmg`, where arch is `arm64`, `x64`, or `universal` (runs on both, about twice the size) | ✅ Tested |
+| Windows 10 / 11 | x64 / arm64 | `YouTubeDesktop-windows-v<version>-<arch>.exe` (NSIS installer, install location selectable) | 🧪 Not yet tested on real hardware |
+| Linux | x64 / arm64 | `YouTubeDesktop-linux-v<version>-x86_64.AppImage`, `YouTubeDesktop-linux-v<version>-amd64.deb`; for arm64, `-arm64.AppImage` and `-arm64.deb` | 🧪 Not yet tested on real hardware |
 
 <details>
 <summary><b>macOS says the app "is damaged" or "the developer cannot be verified"</b></summary>
@@ -123,7 +123,7 @@ Get the installer for your platform from [Releases](https://github.com/CN-Tower/
 The builds are not signed or notarized yet, so macOS blocks them. After dragging the app into Applications, run:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Tube Desktop.app"
+xattr -dr com.apple.quarantine "/Applications/YouTube Desktop.app"
 ```
 
 Alternatively, click "Open Anyway" in System Settings → Privacy & Security.
@@ -142,11 +142,11 @@ The installer is not code-signed yet, so SmartScreen warns about it. Click "More
 
 ```bash
 # AppImage (on arm64, replace x86_64 with arm64)
-chmod +x TubeDesktop-linux-v*-x86_64.AppImage
-./TubeDesktop-linux-v*-x86_64.AppImage
+chmod +x YouTubeDesktop-linux-v*-x86_64.AppImage
+./YouTubeDesktop-linux-v*-x86_64.AppImage
 
 # deb (Debian / Ubuntu; on arm64, replace amd64 with arm64)
-sudo apt install ./TubeDesktop-linux-v*-amd64.deb
+sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 ```
 
 </details>
@@ -190,9 +190,9 @@ By default the client uses your system proxy settings. If the system proxy is of
 </details>
 
 <details>
-<summary><b>Does it block ads? Can it download videos?</b></summary>
+<summary><b>Does it block ads?</b></summary>
 
-No. Tube Desktop does not modify ads, does not download videos, and does not handle paid or DRM content. It is a desktop shell around the YouTube website.
+No. YouTube Desktop does not modify ads and does not handle paid or DRM content. It is a desktop shell around the YouTube website.
 
 </details>
 
@@ -210,18 +210,11 @@ Settings, window positions, cookies and cache live in the app's data directory. 
 
 | Platform | Data directory |
 | --- | --- |
-| macOS | `~/Library/Application Support/Tube Desktop` |
-| Windows | `%APPDATA%\Tube Desktop` |
-| Linux | `~/.config/Tube Desktop` |
+| macOS | `~/Library/Application Support/YouTube Desktop` |
+| Windows | `%APPDATA%\YouTube Desktop` |
+| Linux | `~/.config/YouTube Desktop` |
 
 Delete this directory after uninstalling to remove everything.
-
-</details>
-
-<details>
-<summary><b>Why "Tube Desktop" and not "YouTube Desktop"?</b></summary>
-
-YouTube is a trademark of Google LLC. The client uses the neutral name Tube Desktop so nobody mistakes it for an official product. This project is not affiliated with YouTube or Google.
 
 </details>
 
@@ -326,11 +319,11 @@ When a YouTube redesign misplaces the buttons or lets videos slip into the main 
 
 ## Acknowledgements
 
-Tube Desktop is built on these excellent open-source projects: [Electron](https://www.electronjs.org/), [electron-vite](https://electron-vite.org/), [Vue](https://vuejs.org/), [electron-builder](https://www.electron.build/), [electron-updater](https://www.electron.build/auto-update), [electron-store](https://github.com/sindresorhus/electron-store), [electron-log](https://github.com/megahertz/electron-log) and [Material Icons](https://fonts.google.com/icons).
+YouTube Desktop is built on these excellent open-source projects: [Electron](https://www.electronjs.org/), [electron-vite](https://electron-vite.org/), [Vue](https://vuejs.org/), [electron-builder](https://www.electron.build/), [electron-updater](https://www.electron.build/auto-update), [electron-store](https://github.com/sindresorhus/electron-store), [electron-log](https://github.com/megahertz/electron-log) and [Material Icons](https://fonts.google.com/icons).
 
 ## Disclaimer
 
-Tube Desktop is an independent open-source project. It is not affiliated with, endorsed by or sponsored by YouTube or Google LLC. YouTube is a trademark of Google LLC. YouTube and its content are copyright of Google LLC and the respective creators.
+YouTube Desktop is an independent open-source project. It is not affiliated with, endorsed by or sponsored by YouTube or Google LLC. YouTube is a trademark of Google LLC. YouTube and its content are copyright of Google LLC and the respective creators.
 
 The license of this project covers its source code only, not any content accessed through the client. Please follow the [YouTube Terms of Service](https://www.youtube.com/t/terms) when using it. The maintainers are not responsible for any issues arising from the use of this project, including but not limited to account restrictions. If anything here is inappropriate, please reach out through [Issues](https://github.com/CN-Tower/youtube-desktop/issues).
 

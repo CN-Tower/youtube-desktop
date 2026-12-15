@@ -12,7 +12,7 @@
 
 ## 1. 背景与范围
 
-方案 2.4 把"不下载视频"列为非目标。本方案放开这一条，"不处理付费 / DRM 内容"保持不变，方案 17.2 的约束也不变：不伪造或自行生成 PoToken，不改写、不拦截 YouTube 播放器和 BotGuard 的脚本。
+本方案新增视频下载功能；"不处理付费 / DRM 内容"保持不变，方案 17.2 的约束也不变：不伪造或自行生成 PoToken，不改写、不拦截 YouTube 播放器和 BotGuard 的脚本。
 
 ### 1.1 一期目标
 
@@ -429,8 +429,8 @@ yt-dlp 需要 JS 运行时执行 YouTube 播放器脚本，求出视频地址的
 
 | 平台 | JS 运行时路径 |
 | --- | --- |
-| macOS | `<App>.app/Contents/Frameworks/Tube Desktop Helper.app/Contents/MacOS/Tube Desktop Helper`。用 Helper 是为了不让子进程在 Dock 出现图标（VidBee 的做法，待 M0 验证）；开发环境是 `Electron Helper` |
-| Windows | `process.execPath`（`Tube Desktop.exe`） |
+| macOS | `<App>.app/Contents/Frameworks/YouTube Desktop Helper.app/Contents/MacOS/YouTube Desktop Helper`。用 Helper 是为了不让子进程在 Dock 出现图标（VidBee 的做法，待 M0 验证）；开发环境是 `Electron Helper` |
+| Windows | `process.execPath`（`YouTube Desktop.exe`） |
 | Linux | `process.execPath`。AppImage 运行时挂载在 `/tmp/.mount_*` 下，客户端运行期间路径有效 |
 
 yt-dlp 进程的环境变量（`runtime.ts`）：
@@ -795,7 +795,7 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 | --- | --- | --- | --- |
 | yt-dlp | `yt-dlp_macos.zip`（universal） | `yt-dlp_win.zip` / `yt-dlp_win_arm64.zip` | `yt-dlp_linux.zip` / `yt-dlp_linux_aarch64.zip` |
 | FFmpeg | martin-riedl.de（arm64 / x64） | yt-dlp/FFmpeg-Builds（win64 / winarm64） | yt-dlp/FFmpeg-Builds（linux64 / linuxarm64） |
-| JS 运行时 | `Tube Desktop Helper`（Dock 不出图标，待验证） | `Tube Desktop.exe` | `tube-desktop`（AppImage 挂载路径） |
+| JS 运行时 | `YouTube Desktop Helper`（Dock 不出图标，待验证） | `YouTube Desktop.exe` | `youtube-desktop`（AppImage 挂载路径） |
 | 结束进程 | 进程组 `SIGTERM`，3s 后 `SIGKILL` | `taskkill /T /F` | 同 macOS |
 | 运行下载来的二进制 | 应用用 `fetch` 下载并自己写入的文件不带 quarantine 扩展属性，预计 Gatekeeper 不拦截（待 M0 验证）。yt-dlp_macos 是否签名未知 | PyInstaller 程序可能被杀毒软件误报，onedir 比单文件版少（待验证） | 无 |
 | 默认保存目录 | `~/Downloads` | `%USERPROFILE%\Downloads` | `xdg-user-dir DOWNLOAD` |
@@ -851,7 +851,7 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 
 **M0 验证清单**
 
-1. macOS 打包版里，用 `Tube Desktop Helper` 以 Node 模式运行时 Dock 不出现图标；用主可执行文件对比一次。
+1. macOS 打包版里，用 `YouTube Desktop Helper` 以 Node 模式运行时 Dock 不出现图标；用主可执行文件对比一次。
 2. yt-dlp 2026.12.06 onedir 版配合 `--js-runtimes node:<Electron>`，在 `ELECTRON_RUN_AS_NODE=1` 下能完成 `aqz-KE-bpKQ` 的探测和 1080p 下载；记录探测耗时和每个任务的启动耗时。
 3. `yt-dlp_macos.zip` 用自己的 `extractZip` 解压后能运行（符号链接、可执行位）；确认 `entry` 路径。
 4. 应用自己下载、解压的 yt-dlp 和 ffmpeg 在 macOS 上不被 Gatekeeper 拦截（检查 `xattr`）。
@@ -908,7 +908,7 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 
 | 文档 | 改动 |
 | --- | --- |
-| `docs/youtube-desktop.md` 2.4 | 去掉"不下载视频"，指向本文 |
+| `docs/youtube-desktop.md` 2.4 | 2.4 指向本文 |
 | `docs/architecture.md` | 模块地图加 `src/main/download/`、`src/render/download/`；5.3 改掉"所有 Invoke 通道只允许 main"；第 8 节安全表加第 13 节的内容；第 7.2 节持久化加 `downloads` 和 `userData/components`；第 11 节加日志前缀；第 15 节加 `runAsNode` 依赖 |
 | `AGENTS.md` | "必须遵守的约束"加一条：下载功能依赖 `runAsNode` fuse，不要关闭；组件清单的签名私钥不进仓库 |
 | `docs/ga-analytics.md` | 第 12 节的事件 |

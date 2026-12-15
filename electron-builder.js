@@ -1,4 +1,4 @@
-// 产品名为中性占位（不使用 YouTube 的名称，见 docs 13.3 / 16.1）
+// 产品名为 YouTube Desktop（见 docs 13.3 / 16.1）
 // package.json 为 "type": "module"，这里按 ESM 导出
 //
 // 打包资源：
@@ -11,12 +11,12 @@
 // 产物文件名不带空格（productName 有空格）；mac 的 arm64、x64 分别打包，文件名要带 ${arch} 才不会互相覆盖。
 // 平台名手写：electron-builder 的 ${os} 宏是 mac / win / linux，这里要 macos / windows / linux
 const artifactName = (platform) =>
-  "TubeDesktop-" + platform + "-v${version}-${arch}.${ext}";
+  "YouTubeDesktop-" + platform + "-v${version}-${arch}.${ext}";
 
 /** @type {import('electron-builder').Configuration} */
 export default {
-  appId: "dev.tubedesktop.app",
-  productName: "Tube Desktop",
+  appId: "dev.youtubedesktop.app",
+  productName: "YouTube Desktop",
   copyright: "Copyright © 2026",
   directories: {
     output: "dist",
@@ -71,7 +71,7 @@ export default {
     // 控制面板"程序和功能"里显示的名字，默认带版本号（版本号已有单独一列）
     uninstallDisplayName: "${productName}",
   },
-  // 可执行文件名默认取 package.json 的 name（tube-desktop）；.desktop 的 Categories 由 mac.category 映射为 Video;AudioVideo
+  // 可执行文件名默认取 package.json 的 name（youtube-desktop）；.desktop 的 Categories 由 mac.category 映射为 Video;AudioVideo
   linux: {
     // 从 icns 拆出 16~1024 各尺寸装到 hicolor/<N>x<N>；单张 PNG 不会缩放，2048 的 logo.png 只装到 hicolor 不认的 2048x2048 目录
     icon: "build/icon.icns",
@@ -80,9 +80,9 @@ export default {
       { target: "deb", arch: ["x64", "arm64"] },
     ],
     artifactName: artifactName("linux"),
-    synopsis: "Tube Desktop",
+    synopsis: "YouTube Desktop",
     // deb 必填。package.json 没有 author.email，先填产品名；发布前换成 "名字 <邮箱>"
-    maintainer: "Tube Desktop",
+    maintainer: "YouTube Desktop",
     // .desktop 文件名取 package.json 的 desktopName，和 Electron 的 app_id / WM_CLASS 一致，
     // 否则 Wayland 下运行中的窗口关联不到启动器图标
     syncDesktopName: true,

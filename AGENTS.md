@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Tube Desktop 是 YouTube 网页的第三方 Electron 桌面客户端。页面内容全部来自 `https://www.youtube.com`，客户端不打包页面代码，只负责窗口编排、通过 preload 注入客户端 UI，以及会话与系统集成。
+YouTube Desktop 是 YouTube 网页的第三方 Electron 桌面客户端。页面内容全部来自 `https://www.youtube.com`，客户端不打包页面代码，只负责窗口编排、通过 preload 注入客户端 UI，以及会话与系统集成。
 
 动手前先读 [docs/architecture.md](docs/architecture.md)，它描述当前实现的结构和每类改动的入口。需求、选型理由和实测结论在 [docs/youtube-desktop.md](docs/youtube-desktop.md)（代码注释里的"方案 x.y""docs x.y"指这份文档的章节）。更新机制见 [docs/updater-patch.md](docs/updater-patch.md)（增量）和 [docs/updater-app.md](docs/updater-app.md)（全量），使用统计见 [docs/ga-analytics.md](docs/ga-analytics.md)。
 
@@ -66,7 +66,7 @@ tests/unit/   src/shared 的单元测试
 - 注入的类名、ID、CSS 变量统一用 `ytdc-` 前缀，避免和 YouTube 的 `ytd-` 冲突。
 - 保留 Electron 默认 UA，不要伪装成 Chrome（伪装后约 45 秒断流）。
 
-**品牌**：产品名是 `Tube Desktop`，用户可见的名称、图标不使用 YouTube 的名称和 logo。
+**品牌**：产品名是 `YouTube Desktop`，用户可见的地方要说明与 YouTube、Google 没有关联。
 
 ## 常见改动的入口
 
@@ -93,7 +93,7 @@ tests/unit/   src/shared 的单元测试
 
 自动化驱动应用的做法：先 `pnpm build:vite`，再用 Playwright 的 `_electron.launch({ args: ['.'], env: { ...process.env, YTDC_INACTIVE: '1', YTDC_USER_DATA: <临时目录> } })` 启动，在临时目录预写 `config.json` 指定设置（如代理、窗口模式）。仓库里的 `.tmp-theater-inspect.mjs` 是一个完整示例。脚本和截图放到 `/tmp` 之类的临时目录，用完删掉。
 
-应用日志在 `userData/logs/main.log`（macOS 默认是 `~/Library/Application Support/Tube Desktop/logs/main.log`，用了 `YTDC_USER_DATA` 时在该目录下）。
+应用日志在 `userData/logs/main.log`（macOS 默认是 `~/Library/Application Support/YouTube Desktop/logs/main.log`，用了 `YTDC_USER_DATA` 时在该目录下）。
 
 目前只在 macOS 上实测过。Windows、Linux 相关的改动要在结果里说明未实测。
 

@@ -167,7 +167,7 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
     minWidth,
     minHeight,
     show: false,
-    title: 'Tube Desktop',
+    title: 'YouTube Desktop',
     titleBarStyle: 'hidden', // mac 保留交通灯；Windows 去掉标题栏，保留缩放边框
     ...(IS_MAC ? { trafficLightPosition: scaleTrafficLight(MAIN_TRAFFIC_LIGHT) } : {}),
     backgroundColor: themeBackground(resolveMainTheme()),

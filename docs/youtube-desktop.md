@@ -14,7 +14,7 @@
 | 页面来源 | `https://www.youtube.com`（远程网页，不打包页面代码） |
 | Electron | 45.x（2026-12-04 npm 最新为 45.6.1，第 3 节的验证基于该版本） |
 | 默认窗口模式 | 单窗口（首次打开；之后记住用户的选择） |
-| 应用名 / 图标 | `Tube Desktop`，自绘占位图标；不使用 YouTube 的名称和 logo（13.3） |
+| 应用名 / 图标 | `YouTube Desktop`，自绘占位图标（13.3） |
 | 文档状态 | 第一版，2026-12-04；同日按实现结果补充（第 17 节） |
 
 参考项目中可以直接借鉴的部分：
@@ -62,7 +62,7 @@
 ### 2.4 非目标
 
 - 不重写 YouTube 页面，不替换播放器，不调用 YouTube Data API。
-- 不去广告，不下载视频，不处理付费 / DRM 内容（见第 15 节）。
+- 不去广告，不处理付费 / DRM 内容（见第 15 节）。
 - 不支持 Linux（技术上可行，一期不测试、不发布）。
 
 ## 3. 已验证的关键事实
@@ -875,7 +875,7 @@ export type MessageKey = keyof typeof zh // 以 zh.json 的 key 为准
 - 语言保存在 `Settings.language`；修改后**不需要重启客户端**：主进程更新两个分区的 `Accept-Language` 和 PREF 的 `hl`，重建应用菜单 / 托盘，重新加载主窗口和播放页（设置弹窗自动重新打开）。设置底部的"重启客户端"按钮（`app:restart`）只在禁用 GPU 加速与本次启动实际应用的值不同时显示，改回原值后隐藏。
 - YouTube 界面：启动时给主分区和播放页分区的 session 设置 `Accept-Language`，并把 PREF 的 `hl` 改成对应语言（播放页分区由 Cookie 同步复制）；主窗口和播放页的 YouTube 界面都会切换。
 - 客户端 UI：preload 在页面加载时通过同步 IPC `app:language` 读取当前语言（刷新页面即生效），页面通过 `src/render/shared/i18n.ts` 的 `t(key, params?)` 取文案（key 为英文 camelCase，词表在 `src/shared/i18n/zh.json` / `zh-TW.json` / `en.json`；缺失 key 回退 `zh.json`）。已经覆盖设置弹窗、masthead 按钮、右下角悬浮按钮、播放页 header / 悬浮条、Windows 三键、托盘、macOS 应用菜单、登录被拒弹框和更新提示。
-- 网络错误提示页 `resources/offline.html` 只有结构，文案由 `src/render/main/offline.ts` 按客户端语言填写（带 `<strong>` / `<code>` 的句子用 `tNodes` 把 `{name}` 占位符换成节点），并按语言设置 `<html lang>`；页面标题固定为 `Tube Desktop`，提示页显示时改为翻译后的标题。
+- 网络错误提示页 `resources/offline.html` 只有结构，文案由 `src/render/main/offline.ts` 按客户端语言填写（带 `<strong>` / `<code>` 的句子用 `tNodes` 把 `{name}` 占位符换成节点），并按语言设置 `<html lang>`；页面标题固定为 `YouTube Desktop`，提示页显示时改为翻译后的标题。
 - `settings:set` 校验失败时返回的 `error` 是词表 key，由设置弹窗用 `t()` 翻译后显示。
 
 ### 7.14 Shorts
@@ -1647,7 +1647,7 @@ electron-vite 三个构建目标：
 - Windows：NSIS 安装包（x64），代码签名。未签名的安装包会被 SmartScreen 拦截提示。
 - Linux：AppImage + deb（x64、arm64），`pnpm build:pkg:linux`。deb 的 maintainer 暂填产品名，发布前换成"名字 <邮箱>"；homepage 由 git remote（GitHub）推出。
 - `appId`、产品名、图标在立项时确定，注意 16.1 中的品牌风险。
-- **已定（2026-12-04）**：产品名 `Tube Desktop`，`appId` 暂用 `dev.tubedesktop.app`，图标为自绘占位图标（靛蓝渐变圆角方块 + 白色圆形 + 播放三角，`scripts/make-icons.mjs` 生成 `build/icon.png` 1024px、`build/tray.png` 32px）。不使用 YouTube 的名称和 logo，避免 16.1 的品牌风险；正式图标、`appId` 发布前替换。`package.json` 的 `name` 仍为 `youtube-desktop`（只是 npm 包名，不对用户展示）；`userData` 目录随 `productName` 为 `~/Library/Application Support/Tube Desktop`。
+- **已定（2026-12-04，2026-12-15 更名为 `YouTube Desktop`）**：`appId` 暂用 `dev.youtubedesktop.app`，图标为自绘占位图标（靛蓝渐变圆角方块 + 白色圆形 + 播放三角，`scripts/make-icons.mjs` 生成 `build/icon.png` 1024px、`build/tray.png` 32px）。客户端在 README、安装包说明和设置里说明与 YouTube、Google 没有关联；正式图标、`appId` 发布前替换。`package.json` 的 `name` 为 `youtube-desktop`（只是 npm 包名，不对用户展示）；`userData` 目录随 `productName` 为 `~/Library/Application Support/YouTube Desktop`。
 - 签名、公证不写进仓库：`electron-builder.js` 里 `notarize: false`，证书和 Apple ID 在 CI 用环境变量提供。**目前（2026-12-08）macOS 不签名**：`mac.identity: null`，否则 electron-builder 会自动用本机钥匙串里的证书签名，签名失败会中断打包；以后签名时删掉这一项，证书由 `CSC_LINK` / `CSC_NAME` 提供；`publish: null`，更新源确定前 electron-updater 不检查更新（设置"关于"里显示"未配置更新源"）。
 
 ### 13.4 更新
@@ -1755,7 +1755,7 @@ Playwright 通过 `_electron.launch()` 启动应用，`electronApp.windows()` �
 | 付费电影、部分会员内容需要 Widevine | Electron 官方版本不含 Widevine，这类内容无法播放 | 一期不支持并在文档中说明；如需支持，评估 castlabs 的 Electron 发行版 |
 | 内存占用 | 主窗口和播放页是两个完整的 YouTube 页面 | 关闭播放页时加载 `about:blank`；M0 测量常驻内存 |
 | Windows 下 `WebContentsView` 的拖拽区域问题 | 单窗口模式下 header 点不了或拖不动 | 9.7 的对策；M3 复测 |
-| 品牌与服务条款 | 使用 YouTube 名称、logo 作为应用名和图标可能违反品牌规范；修改页面行为需符合服务条款 | 发布前确认应用名、图标和分发方式；不去广告、不下载视频 |
+| 品牌与服务条款 | 应用名含 YouTube，图标若沿用 YouTube 的 logo 可能违反品牌规范；修改页面行为需符合服务条款 | README、安装包说明和设置里说明与 YouTube、Google 没有关联；发布前确认名称、图标和分发方式；不去广告 |
 | 网络 | 部分地区直连不可用 | 代理默认跟随系统，设置中可以自定义；客户端不内置代理服务 |
 
 ### 16.2 M0 验证清单
@@ -1791,7 +1791,7 @@ M0 原型和 M1~M3 的主要功能已经实现，本节记录实现时补充的�
 
 | 项 | 决定 | 理由 |
 | --- | --- | --- |
-| 应用名、图标 | `Tube Desktop`，自绘占位图标（13.3） | 不使用 YouTube 的名称和 logo，避开 16.1 的品牌风险 |
+| 应用名、图标 | `YouTube Desktop`，自绘占位图标（13.3） | README 等说明与 YouTube、Google 没有关联（16.1） |
 | 主窗口 header 按钮顺序 | logo 右侧依次为后退、前进、刷新、设置 | 已定 |
 | Google 登录页 | 在独立的普通窗口打开（系统标题栏、不加载 preload，与主窗口共用主分区 `persist:youtube`）。回到 youtube.com（非 `/signin` 中转页）后关闭，主窗口重新加载；未登录时访问订阅等页面被服务器重定向到登录页，也在 `will-redirect` 里转到登录窗口 | 主窗口和播放页都是无边框窗口，登录页没有 YouTube header，在里面打开就没有返回入口，也没有拖拽区域 |
 | 应用菜单（macOS） | 应用（关于、设置… `Cmd+,`、隐藏、退出）、编辑（撤销、剪切、拷贝、粘贴、全选）、导航（`Cmd+[`、`Cmd+]`、`Cmd+R`）、显示（缩放、全屏，开发模式下有开发者工具）、窗口（最小化、缩放、关闭、主界面 `Cmd+0`） | macOS 惯例；没有编辑菜单时输入框里的 `Cmd+C` / `Cmd+V` 不可用 |
@@ -1852,7 +1852,7 @@ IPC 在第 10 节的基础上增加了这些通道（`src/shared/ipc.ts`）：`p
 
 - 主窗口加载 YouTube 页面时，`did-fail-load`（主框架、非 `ERR_ABORTED`）或导航开始后 20s 仍未收到响应，就停止加载，打开本地页面 `resources/offline.html`。
 - 提示页按当前代理模式给出说明：跟随系统时提示系统代理未开启或不可用，建议在"客户端设置 → 网络"里改为自定义并填写本机代理地址（如 `http://127.0.0.1:7890`）；自定义时提示确认代理程序在运行；不使用代理时建议改为跟随系统或自定义。
-- "打开网络设置"直接在提示页里打开设置 modal 的"网络"分组（主窗口 preload 在这个本地页面上也会挂载设置 modal；IPC 调用方校验额外允许这个 `file://` 页面，仅限主窗口角色）。"重试"重新加载失败的地址。顶部 56px 是拖拽区域，Windows 下有三键。
+- "打开网络设置"直接在提示页里打开设置 modal 的"网络"分组，并预设选中"自定义"代理（只切换界面上的选项，填入地址点"应用"后才写入设置；主窗口 preload 在这个本地页面上也会挂载设置 modal；IPC 调用方校验额外允许这个 `file://` 页面，仅限主窗口角色）。"重试"重新加载失败的地址。顶部 56px 是拖拽区域，Windows 下有三键。
 - 代理设置改变后主窗口重新加载失败的地址；加载成功后清空导航历史，后退不会回到提示页。
 - 实测：关掉 `YTDC_PROXY` 启动，20s 后出现提示页；在提示页里改为自定义代理并应用后，YouTube 正常加载，后退按钮为禁用状态。
 

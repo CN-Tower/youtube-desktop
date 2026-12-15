@@ -136,7 +136,8 @@ export function startMainPage() {
 
   if (onLocalPage) {
     initOfflinePage((tab, from) => {
-      modal.open(tab)
+      // 网络错误提示页的"打开网络设置"预设选中"自定义"代理，用户填好地址点"应用"后才保存
+      modal.open(tab, { proxyMode: 'custom' })
       returnTo = from
     })
   } else {

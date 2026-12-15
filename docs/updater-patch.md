@@ -305,7 +305,7 @@ sequenceDiagram
 
 ## 本地文件
 
-都在 `userData/Resource` 下。`userData` 在 macOS 是 `~/Library/Application Support/Tube Desktop`，Windows 是 `%APPDATA%\Tube Desktop`，Linux 是 `~/.config/Tube Desktop`。
+都在 `userData/Resource` 下。`userData` 在 macOS 是 `~/Library/Application Support/YouTube Desktop`，Windows 是 `%APPDATA%\YouTube Desktop`，Linux 是 `~/.config/YouTube Desktop`。
 
 | 文件 | 写入方 | 内容 |
 | --- | --- | --- |
@@ -362,7 +362,7 @@ YTDC_USER_DATA=/tmp/ytdc-dev YTDC_PATCH_URL=http://127.0.0.1:8765/update.json pn
 2. 启动一次生成 `.install`，退出：
 
    ```bash
-   "/tmp/ytdc-build/mac-arm64/Tube Desktop.app/Contents/MacOS/Tube Desktop" --user-data-dir=/tmp/ytdc-ud
+   "/tmp/ytdc-build/mac-arm64/YouTube Desktop.app/Contents/MacOS/YouTube Desktop" --user-data-dir=/tmp/ytdc-ud
    ```
 
 3. 从 `update-mac-v0.1.1.zip` 里解出 `update.asar`，放到 `/tmp/ytdc-ud/Resource/app-0.1.1.asar`，`version` 文件写 `0.1.1`。

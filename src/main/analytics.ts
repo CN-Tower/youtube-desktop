@@ -9,7 +9,7 @@ import { analyticsSession } from './session'
  * 统计代码（GTM 容器）只在一个隐藏的页面里运行，不进入 YouTube 页面：
  * - 页面不挂到任何窗口上，使用独立分区 persist:analytics，拿不到 YouTube 的登录 Cookie；
  * - 不加载 preload、不登记 IPC 角色，不能调用客户端接口；禁止导航、弹窗、下载和全部网页权限；
- * - 页面地址是虚构的 https://app.tube-desktop.invalid/（`.invalid` 不会被解析），由分区的 https 处理器直接返回，
+ * - 页面地址是虚构的 https://app.youtube-desktop.invalid/（`.invalid` 不会被解析），由分区的 https 处理器直接返回，
  *   其它请求原样转发。用真实的 https 来源，GA 的 _ga Cookie 才能保存，同一台机器每次启动是同一个用户。
  *
  * 只上报启动和功能使用（事件名和参数见 AnalyticsEvent），不上报视频、网址、标题、搜索词和账号信息。
@@ -17,7 +17,7 @@ import { analyticsSession } from './session'
  */
 
 const GTM_ID = 'GTM-N7GTFXFJ'
-const HOST = 'app.tube-desktop.invalid'
+const HOST = 'app.youtube-desktop.invalid'
 const PAGE_URL = `https://${HOST}/`
 /** 统计页面还没就绪（加载中、网络不通）时最多缓存的事件数 */
 const MAX_QUEUE = 50
@@ -29,7 +29,7 @@ const PAGE_HTML = `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
-<title>Tube Desktop</title>
+<title>YouTube Desktop</title>
 <style>body { margin: 0; min-height: 100000px; }</style>
 <script async src="https://www.googletagmanager.com/gtm.js?id=${GTM_ID}"></script>
 <script>

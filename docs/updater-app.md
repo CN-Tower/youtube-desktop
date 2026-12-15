@@ -52,19 +52,19 @@ flowchart LR
 在 `electron-builder.js` 里把 `publish: null` 换成更新源，例如自己的静态文件服务器：
 
 ```js
-publish: { provider: 'generic', url: 'https://example.com/tube-desktop/' },
+publish: { provider: 'generic', url: 'https://example.com/youtube-desktop/' },
 ```
 
 不要直接删掉 `publish` 这一项。不写时 electron-builder 会按环境变量里的 `GH_TOKEN` 等，或者 git 仓库的地址，推断成 GitHub 等发布方式。
 
 配置后，打包时会多出两类文件：
 
-- 安装包里的 `app-update.yml`（macOS 在 `Tube Desktop.app/Contents/Resources/`，Windows、Linux 在 `resources/`）。客户端从这里读更新源地址：
+- 安装包里的 `app-update.yml`（macOS 在 `YouTube Desktop.app/Contents/Resources/`，Windows、Linux 在 `resources/`）。客户端从这里读更新源地址：
 
   ```yaml
   provider: generic
-  url: https://example.com/tube-desktop/
-  updaterCacheDirName: tube-desktop-updater
+  url: https://example.com/youtube-desktop/
+  updaterCacheDirName: youtube-desktop-updater
   ```
 
 - `dist/` 下的版本信息文件，和安装包一起上传：`latest-mac.yml`、`latest.yml`（Windows）、`latest-linux.yml`（Linux x64）、`latest-linux-arm64.yml`（Linux arm64）。
@@ -94,8 +94,8 @@ publish: { provider: 'generic', url: 'https://example.com/tube-desktop/' },
 
 | 平台 | 上传的文件 |
 | --- | --- |
-| macOS | `latest-mac.yml`、`TubeDesktop-macos-v<版本>-arm64.zip`、`-x64.zip` 和对应的 `.zip.blockmap`。dmg 只给新用户手动下载，自动更新用的是 zip |
-| Windows | `latest.yml`、`TubeDesktop-windows-v<版本>-x64.exe`、`-arm64.exe` 和对应的 `.exe.blockmap` |
+| macOS | `latest-mac.yml`、`YouTubeDesktop-macos-v<版本>-arm64.zip`、`-x64.zip` 和对应的 `.zip.blockmap`。dmg 只给新用户手动下载，自动更新用的是 zip |
+| Windows | `latest.yml`、`YouTubeDesktop-windows-v<版本>-x64.exe`、`-arm64.exe` 和对应的 `.exe.blockmap` |
 | Linux | `latest-linux.yml`（x64）、`latest-linux-arm64.yml`（arm64），以及两个架构的 AppImage、deb |
 
 yml 里的文件地址是相对路径，安装包要和 yml 放在同一个目录下。
@@ -107,13 +107,13 @@ electron-builder 生成的 `latest-mac.yml`：
 ```yaml
 version: 0.1.1
 files:
-  - url: TubeDesktop-macos-v0.1.1-arm64.zip
+  - url: YouTubeDesktop-macos-v0.1.1-arm64.zip
     sha512: …
     size: 117969187
-  - url: TubeDesktop-macos-v0.1.1-x64.zip
+  - url: YouTubeDesktop-macos-v0.1.1-x64.zip
     sha512: …
     size: 122267157
-path: TubeDesktop-macos-v0.1.1-arm64.zip
+path: YouTubeDesktop-macos-v0.1.1-arm64.zip
 sha512: …
 releaseDate: '2026-12-06T00:00:00.000Z'
 ```
@@ -204,9 +204,9 @@ flowchart TD
 
 | 平台 | 目录 |
 | --- | --- |
-| macOS | `~/Library/Caches/tube-desktop-updater` |
-| Windows | `%LOCALAPPDATA%\tube-desktop-updater` |
-| Linux | `~/.cache/tube-desktop-updater` |
+| macOS | `~/Library/Caches/youtube-desktop-updater` |
+| Windows | `%LOCALAPPDATA%\youtube-desktop-updater` |
+| Linux | `~/.cache/youtube-desktop-updater` |
 
 下载中的、下载好的安装包在 `pending/` 下。
 
@@ -224,7 +224,7 @@ flowchart TD
     Q -->|正常退出| X["退出时安装"]
     R --> P{"平台"}
     X --> P
-    P -->|macOS| M1["Squirrel.Mac 校验签名后替换 Tube Desktop.app"]
+    P -->|macOS| M1["Squirrel.Mac 校验签名后替换 YouTube Desktop.app"]
     P -->|Windows| W1["运行新的 NSIS 安装程序（--updated）<br/>退出时安装加 /S 静默"]
     P -->|Linux AppImage| L1["用新文件替换当前的 AppImage"]
     P -->|Linux deb| L2["弹出管理员密码框（pkexec 等）<br/>dpkg -i 安装"]
@@ -252,7 +252,7 @@ sequenceDiagram
         end
         U->>N: Squirrel quitAndInstall
         N->>A: 先关闭所有窗口，再退出
-        N->>N: 替换 Tube Desktop.app，重新打开
+        N->>N: 替换 YouTube Desktop.app，重新打开
     else Windows / Linux
         U->>N: 启动安装程序（Windows：--updated --force-run）
         U->>A: app.quit()

@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 状态 | 已实现，2026-12-14。macOS 上直接验证（改用经典滚动条）；Windows 用 `YTDC_UI_PLATFORM=win32` 预览验证；Windows 真机、Linux 未实测 |
-| 读者 | Tube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
+| 读者 | YouTube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
 | 关联文档 | [docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"）、[scrollbar-below-header_changes.md](scrollbar-below-header_changes.md)（改动清单和实测结果） |
 | 本文编号 | 代码注释引用本文时写"scrollbar x.y" |
 

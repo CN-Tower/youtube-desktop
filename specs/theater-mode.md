@@ -1,9 +1,9 @@
-# Tube Desktop 播放页剧场模式技术方案
+# YouTube Desktop 播放页剧场模式技术方案
 
 | 项目 | 内容 |
 | --- | --- |
 | 状态 | 已实现，2026-12-14。YouTube 侧的结构和行为来自在应用里的实测（macOS，Electron 45.6.1，未登录）。右下角小播放器最初只做剧场模式，按需求补充后默认模式也显示 |
-| 读者 | Tube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
+| 读者 | YouTube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
 | 关联文档 | [docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"）、[theater-mode_changes.md](theater-mode_changes.md)（改动清单和实测结果） |
 | 本文编号 | 代码注释引用本文时写"theater x.y" |
 

@@ -1,9 +1,9 @@
-# Tube Desktop 屏蔽广告技术方案
+# YouTube Desktop 屏蔽广告技术方案
 
 | 项目 | 内容 |
 | --- | --- |
 | 状态 | 草案，2026-12-10。调研结论来自源码和 issue 原文，方案本身**尚未在应用里实测**，P0（第 12 节）完成后按结果修订 |
-| 读者 | Tube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
+| 读者 | YouTube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
 | 关联文档 | [docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"）、[docs/architecture.md](../docs/architecture.md)、[docs/updater-patch.md](../docs/updater-patch.md) |
 | 本文编号 | 代码注释引用本文时写"ad-block x.y" |
 

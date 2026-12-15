@@ -1,10 +1,10 @@
-# Tube Desktop
+# YouTube Desktop
 
 仿 B 站客户端的 YouTube 第三方桌面客户端。打开就是 YouTube 官方网页，搜索、订阅、评论都和网页一样，另外多了桌面应用该有的体验。
 
 项目主页：https://github.com/CN-Tower/youtube-desktop
 
-## 为什么用 Tube Desktop
+## 为什么用 YouTube Desktop
 
 - **浏览和播放分开**：主界面专心逛，点开视频在独立的播放页里看。主界面不会自动播放悬停预览，不会突然出声。
 - **边看边逛**：看到一半回到主界面，视频缩成右下角的悬浮窗继续播放，随时点回来接着看。
@@ -73,7 +73,7 @@
 
 ## 说明
 
-- Tube Desktop 不去广告，不提供视频下载。
+- YouTube Desktop 不去广告。
 - 客户端会上报匿名的使用统计，比如启动次数，不包含你看的视频、网址、搜索词和账号信息。
 - 本项目与 YouTube、Google LLC 没有关联。YouTube 是 Google LLC 的商标。
 - 开源许可：MIT。

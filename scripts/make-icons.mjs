@@ -1,4 +1,4 @@
-// 生成占位图标（自绘，不使用 YouTube 的 logo）：靛蓝渐变圆角方块 + 白色圆形 + 渐变色播放三角。
+// 生成占位图标（自绘）：靛蓝渐变圆角方块 + 白色圆形 + 渐变色播放三角。
 // 用法：node scripts/make-icons.mjs  → build/icon.png（1024）、build/tray.png（32）
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'

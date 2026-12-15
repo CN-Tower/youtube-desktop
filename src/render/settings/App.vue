@@ -87,6 +87,23 @@ function applySettings(s: Settings) {
   proxyUrl.value = s.proxy.url
 }
 
+/**
+ * 网络错误提示页的"打开网络设置"要求预设选中"自定义"：只改界面上的选项，不写入设置，
+ * 用户填好地址点"应用"后才保存（和直接点"自定义"单选框的行为一致）
+ */
+function takeRequestedProxyMode() {
+  const mode = api.requestedProxyMode.value
+  if (!mode) return
+  api.requestedProxyMode.value = null
+  proxyMode.value = mode
+  proxyError.value = ''
+  proxySaved.value = false
+}
+
+watch(api.requestedProxyMode, (mode) => {
+  if (mode) takeRequestedProxyMode()
+})
+
 onMounted(async () => {
   offs.push(jsb.on('settings:changed', applySettings))
   offs.push(jsb.on('window-mode:switching', (v) => (switching.value = v)))
@@ -108,6 +125,8 @@ async function refresh() {
     jsb.invoke('app:patch-status'),
   ])
   applySettings(s)
+  // 刷新拿到设置后再预设，避免被 applySettings 覆盖
+  takeRequestedProxyMode()
   info.value = i
   account.value = a
   patch.value = p
@@ -975,7 +994,7 @@ function openLink(url: string) {
               <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z" /></svg>
             </span>
             <div>
-              <h3>{{ info?.name ?? 'Tube Desktop' }}</h3>
+              <h3>{{ info?.name ?? 'YouTube Desktop' }}</h3>
               <p>{{ t('version') }} {{ info?.version ?? '-' }}</p>
             </div>
           </div>

@@ -499,7 +499,7 @@ export class BrowserHost {
   }
 
   private applyWindowTitle() {
-    if (this.win && !this.win.isDestroyed()) this.win.setTitle(this.title || 'Tube Desktop')
+    if (this.win && !this.win.isDestroyed()) this.win.setTitle(this.title || 'YouTube Desktop')
   }
 
   private reset() {

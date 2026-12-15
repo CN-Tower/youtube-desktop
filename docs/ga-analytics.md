@@ -39,7 +39,7 @@
 
 ### 页面地址
 
-页面地址是虚构的 `https://app.tube-desktop.invalid/`，`.invalid` 是保留域名，不会被解析。统计分区用 `protocol.handle('https')` 拦截请求：这个域名直接返回页面 HTML，内容就是 GTM 的接入代码；其它请求用 `ses.fetch(req, { bypassCustomProtocolHandlers: true })` 原样转发。
+页面地址是虚构的 `https://app.youtube-desktop.invalid/`，`.invalid` 是保留域名，不会被解析。统计分区用 `protocol.handle('https')` 拦截请求：这个域名直接返回页面 HTML，内容就是 GTM 的接入代码；其它请求用 `ses.fetch(req, { bypassCustomProtocolHandlers: true })` 原样转发。
 
 用真实的 https 来源，是为了让 GA 的 `_ga` Cookie 能写入并保存在分区里，这样同一台机器每次启动都是同一个 GA 用户。`file://` 和自定义协议的页面写不了 Cookie。
 

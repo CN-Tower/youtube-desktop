@@ -1,9 +1,9 @@
-# Tube Desktop 首页视频列表按窗口宽度调整列数技术方案
+# YouTube Desktop 首页视频列表按窗口宽度调整列数技术方案
 
 | 项目 | 内容 |
 | --- | --- |
 | 状态 | 已实现，2026-12-14。机制和数据来自在应用里的原型实测（macOS，Electron 45.6.1，未登录，缩放 100%）；实现后复测时补上了首页加载骨架的列数（5.6） |
-| 读者 | Tube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
+| 读者 | YouTube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
 | 关联文档 | [docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"）、[docs/architecture.md](../docs/architecture.md) |
 | 本文编号 | 代码注释引用本文时写"home-grid x.y" |
 
