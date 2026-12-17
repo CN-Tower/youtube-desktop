@@ -90,6 +90,15 @@ YouTube Desktop 直接載入 YouTube 官方網頁，不替換播放器，不更�
 - **播放頁內跳轉**：推薦影片、播放清單、自動播放在目前的播放頁切換；點選頻道、主題標籤等非影片頁面會在主畫面開啟，播放不中斷。
 - **封鎖廣告**：預設不播放影片廣告，並隱藏首頁、搜尋、推薦中的廣告卡片；可以在 設定 → 一般 關閉。
 
+### 下載影片
+
+- **一鍵下載**：播放頁頂端列的下載按鈕可以選擇畫質（最高畫質、2160p ~ 360p、僅音訊 M4A / MP3），預設 1080p，儲存到系統的「下載」資料夾，可以在 設定 → 下載 裡變更。1440p 以上是 VP9 / AV1 編碼，部分系統播放器無法開啟，在用戶端裡可以正常播放。
+- **第一次使用**：需要先下載元件 yt-dlp 和 FFmpeg（約 100~230 MB，視平台而定：macOS arm64 約 113 MB，Windows x64 約 230 MB）。它們直接從上游下載（yt-dlp 來自 GitHub，FFmpeg 在 macOS、Linux 來自 [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de)、在 Windows 來自 GitHub），依上游發布的 SHA-256 校驗；之後 yt-dlp 在背景自動更新到上游最新版。它們是獨立的開源程式（yt-dlp 執行檔依 GPLv3+ 授權，FFmpeg 為 GPL），在執行時下載、透過命令列呼叫，不包含在安裝檔裡，也不經過本專案的伺服器。
+- **下載清單與管理頁**：主畫面頂端列的下載按鈕顯示下載進度，可以暫停、繼續、取消、重試；按 <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd>（Windows / Linux 為 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd>）開啟下載管理頁，可以搜尋、篩選、排序，刪除的檔案會移到垃圾桶 / 資源回收筒。斷網時網路錯誤頁上有「觀看已下載的影片」，可以離線觀看。
+- **在用戶端裡播放**：已下載的影片在播放頁裡播放，置頂、小視窗、浮動視窗照常可用，並記住播放進度。
+- **下載時使用登入資訊**：預設關閉。開啟後可以下載有年齡限制、會員專屬的影片，但可能導致 Google 帳戶被暫時或永久限制。
+- 請只下載你有權保存的內容。不支援正在直播的影片、付費和 DRM 內容，也不支援播放清單批次下載。下載功能目前只在 macOS 上實測過。
+
 ### 個人化與系統整合
 
 <img src="docs/screenshots/settings.png" alt="YouTube Desktop 用戶端設定" />
@@ -161,11 +170,13 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 | 主畫面 | 上一頁 / 下一頁 | <kbd>⌘</kbd>+<kbd>[</kbd> / <kbd>⌘</kbd>+<kbd>]</kbd> | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> |
 | 主畫面 | 重新整理 | <kbd>⌘</kbd>+<kbd>R</kbd> | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> |
 | 主畫面 | 開啟設定 | <kbd>⌘</kbd>+<kbd>,</kbd> | 頂端列的設定按鈕 |
+| 主畫面 | 開啟下載管理頁 | <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> |
 | 播放頁 | 回到主畫面 | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
 | 播放頁 | 小視窗播放 / 還原 | <kbd>S</kbd> | <kbd>S</kbd> |
 | 播放頁 | 離開小視窗 | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
 | 播放頁 | 劇院模式 / 還原 | <kbd>X</kbd> / <kbd>T</kbd> | <kbd>X</kbd> / <kbd>T</kbd> |
 | 主畫面 / 播放頁 / 內建瀏覽器 | 最大化 / 還原視窗（小視窗、全螢幕時無效） | <kbd>G</kbd> | <kbd>G</kbd> |
+| 播放頁（已下載的影片） | 播放 / 暫停、倒轉 / 快轉 10 秒、倒轉 / 快轉 5 秒、音量、靜音、全螢幕、跳到 0%~90%、播放速度 | <kbd>空白鍵</kbd> / <kbd>K</kbd>、<kbd>J</kbd> / <kbd>L</kbd>、<kbd>←</kbd> / <kbd>→</kbd>、<kbd>↑</kbd> / <kbd>↓</kbd>、<kbd>M</kbd>、<kbd>F</kbd>、<kbd>0</kbd>~<kbd>9</kbd>、<kbd><</kbd> / <kbd>></kbd> | 同左 |
 | 所有視窗 | 放大 / 縮小 / 恢復 100% | <kbd>⌘</kbd>+<kbd>=</kbd> / <kbd>⌘</kbd>+<kbd>-</kbd> / <kbd>⌘</kbd>+<kbd>0</kbd> | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
 - 在搜尋框、留言框中輸入時，單一字母的快速鍵不會作用。播放器全螢幕時，<kbd>Esc</kbd> 交給 YouTube 離開全螢幕。
@@ -201,6 +212,13 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 </details>
 
 <details>
+<summary><b>下載失敗，提示「YouTube 要求驗證」</b></summary>
+
+YouTube 有時會要求下載請求「確認你不是機器人」，和網路出口有關，透過代理時更常見。用戶端會自動重試兩次，仍然失敗時可以稍後再試，或換一個代理節點。也可以在「設定 → 下載」裡開啟「下載時使用登入資訊」，但這可能導致 Google 帳戶被限制。提示「元件可能需要更新」時，到「設定 → 下載 → 元件」裡點「檢查更新」。
+
+</details>
+
+<details>
 <summary><b>畫面變黑、閃爍或播放卡頓</b></summary>
 
 開啟「設定 → 一般」，勾選「停用 GPU 加速」，依照提示重新啟動用戶端。如果問題仍然存在，歡迎附上記錄檔[回報問題](https://github.com/CN-Tower/youtube-desktop/issues)。
@@ -210,7 +228,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 <details>
 <summary><b>資料存在哪裡？要怎麼完全刪除？</b></summary>
 
-設定、視窗位置、Cookie 和快取都儲存在本機的資料夾中，記錄檔位於其中的 `logs/main.log`：
+設定、視窗位置、Cookie 和快取都儲存在本機的資料夾中，記錄檔位於其中的 `logs/main.log`；下載紀錄在 `downloads.json`，下載元件在 `components/`。下載的影片本身在你選擇的儲存位置（預設是系統的「下載」資料夾），刪除資料夾不會刪除它們：
 
 | 平台 | 資料夾 |
 | --- | --- |
@@ -303,6 +321,7 @@ YouTube 改版造成按鈕錯位、影片沒有被攔截時，通常要修改 `s
 - [x] macOS、Windows、Linux 安裝檔
 - [x] 繁體中文介面
 - [x] 增量更新：在背景下載新版本，重新啟動後生效
+- [x] 影片下載、下載管理頁、離線觀看
 - [ ] Windows、Linux 實機測試
 - [ ] macOS 簽署與公證、Windows 程式碼簽章
 - [ ] 安裝檔自動更新（全量更新）
@@ -323,13 +342,13 @@ YouTube 改版造成按鈕錯位、影片沒有被攔截時，通常要修改 `s
 
 ## 致謝
 
-YouTube Desktop 建立在這些優秀的開源專案之上：[Electron](https://www.electronjs.org/)、[electron-vite](https://electron-vite.org/)、[Vue](https://vuejs.org/)、[electron-builder](https://www.electron.build/)、[electron-updater](https://www.electron.build/auto-update)、[electron-store](https://github.com/sindresorhus/electron-store)、[electron-log](https://github.com/megahertz/electron-log)、[Material Icons](https://fonts.google.com/icons)。
+YouTube Desktop 建立在這些優秀的開源專案之上：[Electron](https://www.electronjs.org/)、[electron-vite](https://electron-vite.org/)、[Vue](https://vuejs.org/)、[electron-builder](https://www.electron.build/)、[electron-updater](https://www.electron.build/auto-update)、[electron-store](https://github.com/sindresorhus/electron-store)、[electron-log](https://github.com/megahertz/electron-log)、[Material Icons](https://fonts.google.com/icons)。下載功能使用 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 和 [FFmpeg](https://ffmpeg.org/)，它們在第一次使用時另外下載，依各自的授權條款（yt-dlp 執行檔為 GPLv3+，FFmpeg 為 GPL）散布。
 
 ## 免責聲明
 
 YouTube Desktop 是第三方開源專案，與 YouTube、Google LLC 沒有任何關聯，也未獲得其認可或贊助。YouTube 是 Google LLC 的商標，YouTube 及相關內容的著作權歸 Google LLC 及各內容創作者所有。
 
-本專案的授權條款只適用於本專案的原始碼，不適用於透過本用戶端存取的任何內容。使用時請遵守 [YouTube 服務條款](https://www.youtube.com/t/terms)。因使用本專案產生的任何問題（包括但不限於帳號受限），維護者概不負責。如有不妥之處，請透過 [Issue](https://github.com/CN-Tower/youtube-desktop/issues) 聯絡。
+本專案的授權條款只適用於本專案的原始碼，不適用於透過本用戶端存取的任何內容，也不適用於下載功能使用的 yt-dlp、FFmpeg。使用時請遵守 [YouTube 服務條款](https://www.youtube.com/t/terms)，只下載你有權保存的內容。因使用本專案產生的任何問題（包括但不限於帳號受限），維護者概不負責。如有不妥之處，請透過 [Issue](https://github.com/CN-Tower/youtube-desktop/issues) 聯絡。
 
 ## 授權條款
 

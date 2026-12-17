@@ -1,0 +1,169 @@
+/* ===== 本地播放页（specs/download-videos.md 11.3）===== */
+/* header（48px）、悬浮条、小窗 / 悬浮窗的铺满样式来自 player.css，这里只排本地页面的内容 */
+html.ytdc-local-player,
+html.ytdc-local-player body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #ffffff;
+  color: #0f0f0f;
+  font-family: 'Roboto', 'Arial', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+}
+html.ytdc-local-player[dark],
+html.ytdc-local-player[dark] body {
+  background: #0f0f0f;
+  color: #f1f1f1;
+}
+#ytdc-local {
+  position: fixed;
+  top: 48px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+}
+html.ytdc-html-fullscreen #ytdc-local {
+  top: 0;
+}
+.ytdc-local-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ytdc-local-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  outline: none;
+}
+/* 纯音频：封面图居中，控制条在下方 */
+.ytdc-local-audio .ytdc-local-video {
+  object-fit: contain;
+}
+.ytdc-local-msg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+  text-align: center;
+  padding: 24px;
+}
+.ytdc-local-msg p {
+  margin: 0;
+  font-size: 15px;
+}
+.ytdc-local-msg-actions {
+  display: flex;
+  gap: 12px;
+}
+.ytdc-local-msg .ytdc-local-btn {
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+.ytdc-local-replay {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.ytdc-local-replay:hover {
+  background: rgba(0, 0, 0, 0.85);
+}
+[hidden] {
+  display: none !important;
+}
+
+/* 信息栏，64px */
+.ytdc-local-info {
+  flex: none;
+  height: 64px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+html[dark] .ytdc-local-info {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+.ytdc-local-text {
+  flex: 1;
+  min-width: 0;
+}
+.ytdc-local-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 500;
+}
+.ytdc-local-meta {
+  margin-top: 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #606060;
+  font-size: 12.5px;
+}
+html[dark] .ytdc-local-meta {
+  color: #aaaaaa;
+}
+.ytdc-local-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.ytdc-local-btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 16px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+html[dark] .ytdc-local-btn {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.ytdc-local-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+html[dark] .ytdc-local-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* 小窗、悬浮窗：隐藏信息栏，舞台由 player.css 的 .ytdc-fill-player 铺满 */
+html.ytdc-mini .ytdc-local-info,
+html.ytdc-float .ytdc-local-info {
+  display: none !important;
+}
+html.ytdc-mini .ytdc-local-stage,
+html.ytdc-float .ytdc-local-stage {
+  background: #000;
+}

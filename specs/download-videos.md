@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | 草案，2026-12-10，待评审。2026-12-15 补充下载管理页（第 10 节）和本地播放（第 11 节） |
+| 状态 | 草案，2026-12-10，待评审。2026-12-15 补充下载管理页（第 10 节）和本地播放（第 11 节）。2026-12-17 实现 M1~M3，实现说明、和本文不同的地方、M0 结论见 [download-videos_changes.md](download-videos_changes.md)。同日组件分发改为客户端直接从上游（GitHub Release、ffmpeg.martin-riedl.de）下载、不验签名：6.3 的签名清单和 `on: false` 开关、6.6 的 `manifest.json` 不再采用，现行做法见 [docs/components.md](../docs/components.md) |
 | 读者 | 参与开发、评审和维护本项目的工程师 |
 | 前置阅读 | [docs/architecture.md](../docs/architecture.md)（文中"架构 x.y"）、[docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"） |
 | 调研时间点 | 2026-12-10。版本号、体积、默认行为都按这一天的上游状态记录，第 20 节列出来源 |
@@ -260,7 +260,7 @@ stateDiagram-v2
     state "失败" as Failed
     state "已取消" as Canceled
 
-    [*] --> Queued: download:start
+    [*] --> Queued: 开始下载
     Queued --> Running: 有空闲并发
     Running --> Done: 退出码 0 且拿到文件路径
     Running --> Failed: 退出码非 0
@@ -1240,6 +1240,9 @@ download: { dir: '', quality: '1080', concurrency: 2, useAccount: false, notify:
 9. Windows：`windowsHide` 下 yt-dlp、ffmpeg、Electron 子进程都不闪窗口；`taskkill /T` 能结束整棵进程树（有 Windows 机器时做）。
 10. 主窗口从 YouTube 首页进入本地管理页再后退时，YouTube 页面是否从往返缓存恢复（看后退的耗时和首页滚动位置）。不能恢复时把 10.1 的取舍交给评审再确认一次。
 11. 单窗口模式下，播放视图（`WebContentsView`）里 `<video>` 自带的全屏按钮能让窗口进入全屏，退出后布局恢复；多窗口模式同样检查。
+
+**M0 结论**（2026-12-17，macOS arm64）逐项记在 [download-videos_changes.md](download-videos_changes.md) 第 3 节。影响后续决定的三条：macOS 首次安装组件约 115 MB（超过 6.2 的约 100 MB）；从管理页后退时 YouTube 页面重新加载，不走往返缓存（10.1 需要评审再确认）；从数据中心代理出口请求时约一半被要求机器人验证，实现里加了自动重试。
+
 ---
 
 ## 19. 风险

@@ -1,0 +1,425 @@
+/*
+ * 下载管理页（specs/download-videos.md 10.3）。按钮、进度条、任务行等公共样式在 src/render/download/download.css，
+ * 这里只放页面布局、卡片网格、菜单和确认框。页面挂在 closed Shadow DOM 里，宿主的 data-theme 跟随 html[dark]。
+ */
+:host {
+  display: block;
+  background: transparent;
+  --page-bg: #ffffff;
+  --card-hover: #f2f2f2;
+  --badge-bg: rgba(0, 0, 0, 0.78);
+}
+:host([data-theme='dark']) {
+  --page-bg: #0f0f0f;
+  --card-hover: #1f1f1f;
+}
+
+.page {
+  max-width: 1248px;
+  margin: 0 auto;
+  padding: 16px 24px 40px;
+  color: var(--text);
+}
+
+/* ===== 顶部：返回首页、标题、搜索、统计、筛选和排序 ===== */
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 8px;
+}
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.top-row.sub {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.back {
+  padding: 0 12px 0 8px;
+}
+.title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.search {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(360px, 40vw);
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--muted);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.search input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+.stats {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+.segmented button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.segmented button.on {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.segmented button:focus-visible,
+.select:focus-visible,
+.card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.select {
+  height: 32px;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23909090' fill='none' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat right 10px center;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* ===== 分区 ===== */
+.section {
+  margin-top: 20px;
+}
+.section h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -16px;
+}
+.task-list .task:hover {
+  background: var(--card-hover);
+}
+.empty-state {
+  margin: 64px 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+.empty-state.small {
+  margin: 32px 0;
+}
+
+/* ===== 已下载：卡片网格（列数随窗口宽度变化）===== */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 24px 16px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+.card.flash {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 8px var(--accent-soft);
+}
+.card.missing {
+  cursor: default;
+}
+.thumb.large {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+}
+.card:hover:not(.missing) .thumb.large img {
+  transform: scale(1.03);
+}
+.thumb.large img {
+  transition: transform 0.2s ease;
+}
+.badge {
+  position: absolute;
+  bottom: 8px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--badge-bg);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.badge-quality {
+  left: 8px;
+}
+.badge-duration {
+  right: 8px;
+}
+.badge-watched {
+  top: 8px;
+  bottom: auto;
+  left: 8px;
+}
+.watch-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.35);
+}
+.watch-line > i {
+  display: block;
+  height: 100%;
+  background: #f00;
+}
+.missing-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  color: var(--text);
+  font-weight: 600;
+  text-align: center;
+}
+.card.missing .badge {
+  opacity: 0.6;
+}
+.card-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.card-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  word-break: break-word;
+}
+.card.missing .card-title {
+  color: var(--muted);
+}
+.card-meta,
+.card-date {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.card-actions {
+  margin-top: 6px;
+}
+.card-message {
+  margin: 4px 0 0;
+  color: var(--warn);
+  font-size: 12px;
+}
+.card-more {
+  margin: -4px -6px 0 0;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.card:hover .card-more,
+.card:focus-within .card-more,
+.card-more[aria-expanded='true'] {
+  opacity: 1;
+}
+
+/* ===== 底部：保存位置 ===== */
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.footer-dir {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ===== "更多"菜单 ===== */
+.menu {
+  position: fixed;
+  z-index: 10;
+  width: 220px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  animation: pop 0.12s ease-out;
+}
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.menu button svg {
+  color: var(--muted);
+}
+.menu button:hover,
+.menu button:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+.menu button.danger,
+.menu button.danger svg {
+  color: var(--danger);
+}
+.menu hr {
+  margin: 6px 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* ===== 删除确认 ===== */
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.4);
+  animation: fade 0.12s ease-out;
+}
+.dialog {
+  width: min(420px, calc(100vw - 48px));
+  padding: 22px 22px 18px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  animation: pop 0.16s ease-out;
+}
+.dialog-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  word-break: break-word;
+}
+.dialog-error {
+  margin: 10px 0 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .dialog,
+  .mask,
+  .thumb.large img {
+    animation: none;
+    transition: none;
+  }
+}

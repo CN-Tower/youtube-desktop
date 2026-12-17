@@ -105,3 +105,71 @@ test('normalizeSettings resets the broken half of bossKey only', () => {
   expect(badSwitch.fixed).toEqual(['bossKey'])
   expect(normalizeSettings({ bossKey: 'x' }).fixed).toEqual(['bossKey'])
 })
+
+// ---- 视频下载（specs/download-videos.md 第 13 节）----
+
+test('download settings default to system downloads dir, 1080p, 2 at a time, no account, notify on', () => {
+  expect(DEFAULT_SETTINGS.download).toEqual({ dir: '', quality: '1080', concurrency: 2, useAccount: false, notify: true })
+  // 旧配置里没有下载设置：读出来是默认值，不算修复
+  const { settings, fixed } = normalizeSettings({ version: 2, language: 'zh' })
+  expect(settings.download).toEqual(DEFAULT_SETTINGS.download)
+  expect(fixed).toEqual([])
+})
+
+test('download patch changes quality, concurrency, useAccount and notify', () => {
+  const r = applySettingsPatch(DEFAULT_SETTINGS, { download: { quality: 'audio-m4a', concurrency: 3, useAccount: true, notify: false } })
+  expect(r.ok && r.settings.download).toEqual({ dir: '', quality: 'audio-m4a', concurrency: 3, useAccount: true, notify: false })
+  // 只改一项，其它保持
+  const one = applySettingsPatch(DEFAULT_SETTINGS, { download: { concurrency: 1 } })
+  expect(one.ok && one.settings.download).toEqual({ ...DEFAULT_SETTINGS.download, concurrency: 1 })
+  // 不改原对象
+  expect(DEFAULT_SETTINGS.download.concurrency).toBe(2)
+})
+
+test('download patch rejects illegal quality and concurrency', () => {
+  const error = (patch: unknown) => {
+    const r = applySettingsPatch(DEFAULT_SETTINGS, { download: patch })
+    return r.ok ? null : r.error
+  }
+  expect(error({ quality: '4320' })).toBe('settingsErrorDownload')
+  expect(error({ quality: 1080 })).toBe('settingsErrorDownload')
+  expect(error({ concurrency: 0 })).toBe('settingsErrorDownload')
+  expect(error({ concurrency: 4 })).toBe('settingsErrorDownload')
+  expect(error({ concurrency: '2' })).toBe('settingsErrorDownload')
+  expect(error({ useAccount: 'yes' })).toBe('settingsErrorDownload')
+  expect(error({ notify: 1 })).toBe('settingsErrorDownload')
+  expect(error(null)).toBe('settingsErrorDownload')
+  expect(error('x')).toBe('settingsErrorDownload')
+})
+
+test('download patch cannot set the save dir (only download:choose-dir can)', () => {
+  const r = applySettingsPatch(DEFAULT_SETTINGS, { download: { dir: '/etc' } })
+  expect(r.ok).toBe(false)
+  if (!r.ok) expect(r.error).toBe('settingsErrorDownload')
+  // 和合法字段一起传也整体拒绝
+  expect(applySettingsPatch(DEFAULT_SETTINGS, { download: { quality: '720', dir: '' } }).ok).toBe(false)
+})
+
+test('normalizeSettings keeps a valid absolute dir and resets an invalid one', () => {
+  expect(normalizeSettings({ download: { dir: '/Users/me/Movies' } }).settings.download.dir).toBe('/Users/me/Movies')
+  expect(normalizeSettings({ download: { dir: 'D:\\Videos' } }).settings.download.dir).toBe('D:\\Videos')
+  expect(normalizeSettings({ download: { dir: 'D:/Videos' } }).settings.download.dir).toBe('D:/Videos')
+  expect(normalizeSettings({ download: { dir: '\\\\nas\\share\\videos' } }).settings.download.dir).toBe('\\\\nas\\share\\videos')
+  expect(normalizeSettings({ download: { dir: '' } }).settings.download.dir).toBe('')
+  for (const dir of ['relative/dir', '~/Downloads', 'C:', 42, '/a\nb']) {
+    const { settings, fixed } = normalizeSettings({ download: { dir } })
+    expect(settings.download.dir, String(dir)).toBe('')
+    expect(fixed, String(dir)).toEqual(['download'])
+  }
+})
+
+test('normalizeSettings resets only the broken download fields', () => {
+  const { settings, fixed } = normalizeSettings({ download: { quality: '4320', concurrency: 3, notify: false } })
+  expect(settings.download).toEqual({ dir: '', quality: '1080', concurrency: 3, useAccount: false, notify: false })
+  expect(fixed).toEqual(['download'])
+  // 只有部分字段：其余取默认值
+  const partial = normalizeSettings({ download: { useAccount: true } })
+  expect(partial.settings.download).toEqual({ ...DEFAULT_SETTINGS.download, useAccount: true })
+  expect(partial.fixed).toEqual([])
+  expect(normalizeSettings({ download: 'x' }).fixed).toEqual(['download'])
+})

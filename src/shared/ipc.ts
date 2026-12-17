@@ -5,13 +5,25 @@
  */
 import type { AccountState, AccountTask } from './account'
 import type { CaptureResult } from './accelerator'
+import type { ComponentsState } from './components'
+import type {
+  DownloadControlAction,
+  DownloadQuality,
+  DownloadsPageEntry,
+  DownloadStartResult,
+  DownloadStorage,
+  DownloadTask,
+  LocalAction,
+  LocalOpenResult,
+  ProbeResult,
+} from './download'
 import type { MessageKey } from './i18n'
 import type { Settings, SettingsPatch, WindowMode } from './settings'
 
 export type Role = 'main' | 'player' | 'browser'
 export type Platform = 'darwin' | 'win32' | 'linux'
 /** 设置 modal 的分组 */
-export type SettingsTab = 'general' | 'account' | 'developer' | 'window' | 'network' | 'shortcuts' | 'about'
+export type SettingsTab = 'general' | 'account' | 'developer' | 'window' | 'network' | 'download' | 'shortcuts' | 'about'
 
 /** 设置"开发"分组里可以打开的目录 */
 export type AppFolder = 'userData' | 'logs'
@@ -177,6 +189,14 @@ export interface SendChannels {
   'browser:open-page': void
   'app:theme': 'dark' | 'light'
   'app:log': { level: LogLevel; message: string }
+  /** 打开下载管理页（download 10.2）：播放页发出时先回到主界面；focus 为要定位的任务 ID */
+  'download:open-page': { focus?: string; entry?: DownloadsPageEntry }
+  /** 管理页的"返回首页"：上一条历史是 YouTube 页面时后退，否则打开首页 */
+  'download:close-page': void
+  /** 本地播放页保存播放进度（download 11.3），ended 为播放结束 */
+  'local:position': { id: string; sec: number; ended?: boolean }
+  /** 本地播放页的按钮：在线观看、在文件夹中显示、用系统播放器打开、从列表中移除 */
+  'local:action': { id: string; action: LocalAction }
 }
 
 /** 页面 → 主进程，有返回值（ipcRenderer.invoke） */
@@ -204,6 +224,33 @@ export interface InvokeChannels {
   /** 兜底：手动导入 Cookie 请求头 */
   'account:import-cookies': { args: { header: string }; result: AccountTask }
   'account:sign-out': { args: void; result: void }
+  // ---- 视频下载（specs/download-videos.md 第 12 节）----
+  'download:components': { args: void; result: ComponentsState }
+  /** 首次安装组件，进度通过 download:components-state 推送 */
+  'download:install-components': { args: void; result: { ok: boolean } }
+  /** 设置里的"检查更新"（force 为重新安装当前版本） */
+  'download:check-components': { args: { force?: boolean } | void; result: ComponentsState }
+  'download:probe': { args: { url: string }; result: ProbeResult }
+  /** force：磁盘空间可能不足时用户选了"仍然下载" */
+  'download:start': { args: { url: string; quality: DownloadQuality; force?: boolean }; result: DownloadStartResult }
+  'download:list': { args: void; result: DownloadTask[] }
+  'download:control': { args: { id: string; action: DownloadControlAction }; result: void }
+  /** 在文件夹中显示 */
+  'download:reveal': { args: { id: string }; result: void }
+  /** 用系统播放器打开 */
+  'download:open-file': { args: { id: string }; result: { ok: boolean } }
+  /** 主进程弹原生目录选择框修改保存位置 */
+  'download:choose-dir': { args: void; result: { ok: true; dir: string } | { ok: false } }
+  'download:open-dir': { args: void; result: void }
+  /** 在播放页播放已下载的视频（download 11.1） */
+  'download:play': { args: { id: string }; result: { ok: true } | { ok: false; error: 'not-found' | 'missing' } }
+  /** 本地缩略图（宽 480px 的 JPEG data URL），没有时为空 */
+  'download:thumb': { args: { id: string }; result: string | null }
+  /** 删除文件：移到废纸篓 / 回收站，记录和缩略图一起移除 */
+  'download:delete-file': { args: { id: string }; result: { ok: true } | { ok: false; error: 'not-found' | 'trash-failed' } }
+  'download:storage': { args: void; result: DownloadStorage }
+  /** 本地播放页取媒体信息和令牌（只允许本地播放页调用，download 11.2） */
+  'local:open': { args: { id: string }; result: LocalOpenResult }
 }
 
 /** 主进程 → 页面 */
@@ -236,6 +283,12 @@ export interface PushChannels {
   'account:state': AccountState
   /** 录制老板键组合键时的按键结果 */
   'boss-key:capture': BossKeyCapture
+  /** 下载任务列表：状态变化立即推送，进度变化每秒最多 4 次（download 12） */
+  'download:tasks': DownloadTask[]
+  /** 组件状态，含安装进度 */
+  'download:components-state': ComponentsState
+  /** 主窗口已经在管理页上时定位到某个任务 */
+  'download:focus': { id: string }
 }
 
 export type SendChannel = keyof SendChannels
@@ -287,6 +340,11 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   'browser:open-page': MAIN,
   'app:theme': BOTH,
   'app:log': ALL,
+  'download:open-page': BOTH,
+  'download:close-page': MAIN,
+  // local:* 还要求调用方是本地播放页（主进程按 frame 地址再判断，download 10.5）
+  'local:position': PLAYER,
+  'local:action': PLAYER,
 }
 
 export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
@@ -307,6 +365,24 @@ export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
   'account:browser-login-cancel': MAIN,
   'account:import-cookies': MAIN,
   'account:sign-out': MAIN,
+  // 播放页的画质弹层要用到的通道第一次对 player 开放 invoke（download 12）
+  'download:components': BOTH,
+  'download:install-components': BOTH,
+  'download:check-components': MAIN,
+  'download:probe': BOTH,
+  'download:start': BOTH,
+  'download:list': BOTH,
+  'download:control': MAIN,
+  'download:reveal': MAIN,
+  'download:open-file': MAIN,
+  'download:choose-dir': MAIN,
+  'download:open-dir': MAIN,
+  'download:play': BOTH,
+  'download:thumb': MAIN,
+  'download:delete-file': MAIN,
+  // 画质弹层的"保存到"和默认画质也用它
+  'download:storage': BOTH,
+  'local:open': PLAYER,
 }
 
 /** preload 通过 additionalArguments 拿到的启动参数前缀 */

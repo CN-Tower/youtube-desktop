@@ -8,6 +8,7 @@ import { INACTIVE, IS_MAC, IS_WIN, UI_MAC, presentWindow } from '../env'
 import { allowLocalPage, pushNavState, pushWindowState, registerContents, push } from '../ipc-router'
 import { log } from '../log'
 import { attachNavGuard } from '../nav-guard'
+import { DOWNLOADS_FILE, isDownloadsPage } from '../download/pages'
 import { resolveMainTheme, themeBackground } from '../theme'
 import { scaleMinSize, scaleTrafficLight } from '../zoom'
 import { initTrafficLight, MAIN_TRAFFIC_LIGHT, setTrafficLightVisible } from './traffic-light'
@@ -21,7 +22,7 @@ import { openLoginWindow } from './login-window'
  */
 const OFFLINE_FILE = join(import.meta.dirname, '../../resources/offline.html')
 const OFFLINE_URL = pathToFileURL(OFFLINE_FILE).href
-allowLocalPage(OFFLINE_URL)
+allowLocalPage(OFFLINE_URL, ['main'])
 /** 主框架导航开始后这么久还没有收到响应（未提交），按连接失败处理 */
 const COMMIT_TIMEOUT = 20_000
 
@@ -49,6 +50,8 @@ export interface MainWindowHooks {
   mainCovered(): boolean
   /** 主页面 dom-ready：主界面主题切换后可能需要重新打开设置 modal（7.12） */
   onDomReady(): void
+  /** Ctrl+Shift+J（Windows / Linux）：打开下载管理页（download 10.2）；macOS 在应用菜单"窗口 → 下载" */
+  openDownloads(): void
 }
 
 let mainWindow: BrowserWindow | null = null
@@ -142,6 +145,40 @@ export function loadInMain(url: string) {
   if (startPending) targetUrl = url
   else void win.webContents.loadURL(url)
   showMainWindow()
+}
+
+/**
+ * 打开下载管理页（specs/download-videos.md 10.2）：主窗口已经在管理页上时不重新加载，推送 download:focus 定位条目；
+ * 否则加载本地页面 resources/downloads.html。管理页的历史条目保留（dropLocalEntries 只删启动页、网络错误页），
+ * 后退回到 YouTube 页面。单窗口模式下播放页铺满时由调用方先让播放页回到主界面。
+ */
+export function openDownloadsPage(focus?: string) {
+  const win = getMainWindow()
+  if (!win) return
+  const wc = win.webContents
+  if (isDownloadsPage(wc.getURL())) {
+    if (focus) push(wc, 'download:focus', { id: focus })
+  } else {
+    // 启动页还在加载时打开管理页：不再接着打开 YouTube
+    startPending = false
+    void wc.loadFile(DOWNLOADS_FILE, focus ? { query: { focus } } : undefined).catch(() => {})
+  }
+  showMainWindow()
+}
+
+/** 管理页的"返回首页"：上一条历史是 YouTube 页面时后退，否则打开 targetUrl（首页，或网络错误前要打开的地址） */
+export function closeDownloadsPage() {
+  const wc = mainContents()
+  if (!wc || !isDownloadsPage(wc.getURL())) return
+  const nav = wc.navigationHistory
+  const prev = nav.getActiveIndex() - 1
+  if (prev >= 0 && isYouTubeUrl(nav.getEntryAtIndex(prev).url)) nav.goBack()
+  else void wc.loadURL(targetUrl)
+}
+
+/** 主窗口当前是不是管理页 */
+export function mainOnDownloadsPage() {
+  return isDownloadsPage(mainContents()?.getURL() ?? '')
 }
 
 /**
@@ -312,6 +349,17 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
       if (!input.isAutoRepeat) hooks.switchWindow()
     }
   })
+
+  // Ctrl+Shift+J 打开下载管理页，和 Chrome 打开下载页的快捷键一致（download 10.2）；macOS 在应用菜单里
+  if (!IS_MAC) {
+    wc.on('before-input-event', (e, input) => {
+      if (e.defaultPrevented || input.type !== 'keyDown' || input.isAutoRepeat) return
+      if (input.control && input.shift && !input.alt && !input.meta && input.key.toLowerCase() === 'j') {
+        e.preventDefault()
+        hooks.openDownloads()
+      }
+    })
+  }
 
   // Windows 快捷键：Alt+← / Alt+→ / Ctrl+R / F5（macOS 放在应用菜单里，docs 7.5）
   if (IS_WIN) {

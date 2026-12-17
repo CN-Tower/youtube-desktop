@@ -4,6 +4,7 @@ import youtubeLogo from '../assets/img/youtube.png?inline'
 import { h, onReady, whenRoot } from '../shared/dom'
 import { language, t, tNodes } from '../shared/i18n'
 import type { SettingsTab } from '../settings/api'
+import { jsb } from '../shared/jsb'
 
 export function isOfflinePage() {
   return location.protocol === 'file:' && location.pathname.endsWith('/offline.html')
@@ -82,6 +83,14 @@ export function initOfflinePage(openSettings: (tab: SettingsTab, from: HTMLEleme
     retryBtn.addEventListener('click', () => {
       location.href = retryUrl
     })
+    // 有已下载的视频时显示"观看已下载的视频"，进入管理页离线观看（download 10.2）
+    const watchBtn = $('ytdc-watch-downloads')!
+    watchBtn.textContent = t('downloadWatchDownloaded')
+    watchBtn.addEventListener('click', () => jsb.send('download:open-page', { entry: 'offline' }))
+    void jsb
+      .invoke('download:list')
+      .then((list) => (watchBtn.hidden = !list.some((x) => x.state === 'done' && x.fileExists !== false)))
+      .catch(() => {})
     $('ytdc-card')?.removeAttribute('hidden')
   })
 }

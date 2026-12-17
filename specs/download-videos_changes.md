@@ -1,0 +1,141 @@
+# 视频下载：实现说明
+
+| 项目 | 内容 |
+| --- | --- |
+| 状态 | 已实现 M1~M3，2026-12-17。macOS（arm64，Electron 45.6.1 开发版）上用真实应用实测，单窗口、多窗口各跑一次；未登录；Windows / Linux 未测。同日改为组件直接从上游下载、不验签名（第 2 节第 1 条） |
+| 对应方案 | [download-videos.md](download-videos.md)（下文"方案 x.y"） |
+| 代码编号 | 注释里的"download x.y"指方案章节 |
+| 未完成 | Windows / Linux 真机验证、macOS 打包版验证（第 5 节）。方案 M4 里的正式清单、签名密钥和 FFmpeg 包上传不再需要 |
+
+按方案实现：yt-dlp 子进程下载、FFmpeg 合并，两者作为组件在首次使用时直接从上游（GitHub Release、ffmpeg.martin-riedl.de）下载，按上游的 SHA-256 校验，yt-dlp 自动跟随上游最新版；JS 运行时用客户端自己的 Electron（`ELECTRON_RUN_AS_NODE`，macOS 用 Helper）；播放页 header 的画质弹层、主界面的下载列表、主窗口里的本地管理页、播放页里的本地播放页（`ytdc-media://` 协议，令牌授权，自己处理 Range）。和方案不同的地方列在第 2 节。
+
+---
+
+## 1. 改动清单
+
+**主进程**
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/main/download/index.ts`（新增） | `DownloadService`：开始（地址重建、去重、保存目录检查、磁盘空间提示、文件名序号）、队列和并发、机器人验证自动重试、暂停 / 继续 / 取消 / 重试 / 移除、完成后的通知和统计、防休眠、退出确认；本地播放的 `local:open` / `local:position` / `local:action`；`registerDownloadIpc()` 注册全部下载通道 |
+| `src/main/download/runner.ts`（新增） | `ProcessRun`：参数数组 spawn（不经过 shell）、按行切分 stdout / stderr、保留 stderr 最后 50 行、超时；`killTree`：macOS / Linux 进程组 SIGTERM，3s 后 SIGKILL，Windows `taskkill /T /F` |
+| `src/main/download/probe.ts`（新增） | `yt-dlp -J`，60s 超时，按视频 ID 缓存 10 分钟，失败不缓存；机器人验证时 4s 后重试一次 |
+| `src/main/download/components.ts`（新增） | `ComponentManager`：从上游解析下载计划（`net.request` 取 yt-dlp 的 `releases/latest`、martin-riedl 的 `redirect/latest` 重定向地址得到版本，读上游校验文件得到 SHA-256，HEAD 得到体积），youtube 分区的请求跟随代理；下载时边算 SHA-256 和上游比对；yt-dlp 用 `extractZip` 整包解压，FFmpeg 用 `extractEntries` 取出 ffmpeg、ffprobe；自检（`yt-dlp --version`、`ffmpeg -version`、`ffprobe -version`）后改名为版本目录、写 `.entry`；原子写 `current.json`（记上一个版本）；启动时清理旧版本和 `.tmp`；装过组件后 30s / 每 6h / 失败后检查 yt-dlp 新版本，FFmpeg 不自动更新 |
+| `src/main/download/runtime.ts`（新增） | JS 运行时路径（macOS 的 `<App> Helper`）；子进程环境变量（删 `NODE_*`、代理变量、`ELECTRON_*`，设 `ELECTRON_RUN_AS_NODE`、`PYTHONUTF8`） |
+| `src/main/download/cookies.ts`（新增） | 只导出 youtube.com 域的 Cookie 到 `tmpdir/ytdc-ck-<pid>-*/cookies.txt`（0700 / 0600），任务结束删除；启动时只清理已退出进程留下的目录 |
+| `src/main/download/library.ts`（新增） | `downloads.json` 读写（逐条校验、1s 合并写入、临时文件改名、退出前同步写）、文件是否还在（16 并发 stat）、缩略图缩放缓存成 data URL |
+| `src/main/download/media-protocol.ts`（新增） | `ytdc-media` 特权协议定义；只在播放页分区注册处理函数；令牌绑定 webContents、新的跨文档导航和销毁时作废；Range 200 / 206 / 416；扩展名白名单 |
+| `src/main/download/pages.ts`（新增） | 管理页、本地播放页的地址和 `allowLocalPage` 登记；本地播放页地址的生成和解析 |
+| `src/main/update/archive.ts` | 中央目录解析拆成函数；新增 `extractZip`：整包解压、恢复权限位、符号链接（目标不能越界）、拒绝目录穿越、先解到 `.tmp` 再改名；新增 `extractEntries`：从 zip 文件流式取出指定条目到指定路径，不把整个 zip 读进内存（Windows 的 FFmpeg 整包约 206 MB），逐个校验大小和 CRC32 |
+| `src/main/ipc-router.ts` | `allowLocalPage(url, roles)` 按页面登记角色；`Caller.localPage` |
+| `src/main/index.ts` | app ready 前 `protocol.registerSchemesAsPrivileged`；创建 `DownloadService`、`registerDownloadIpc`；`openDownloads()`（单窗口播放页先缩成悬浮窗）；`before-quit` 和 `app:restart` 的下载确认；主窗口获得焦点时刷新文件状态；未打包时的 `__ytdcDownloads` 等自动化入口 |
+| `src/main/windows/main-window.ts` | `openDownloadsPage` / `closeDownloadsPage` / `mainOnDownloadsPage`；Windows / Linux 主页面 Ctrl+Shift+J |
+| `src/main/windows/player-host.ts` | `openLocal`、`localRecord`；`sameVideo` 按记录 ID 比较本地播放页；打开本地播放页时不同步 Cookie；`readResume` 支持本地播放页 |
+| `src/main/menu.ts` | macOS"窗口 → 下载"（⌘⇧J） |
+| `src/main/settings.ts` | `setDownloadDir()`（只给原生目录选择框用） |
+| `src/main/analytics.ts` | 新事件名 |
+| `src/main/windows/browser-host.ts` | 壳页按 `['browser']` 登记 |
+
+**共用**
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/shared/download.ts`（新增） | 类型；`downloadTarget`；`buildArgs` / `buildProbeArgs` / `redactArgs`；`parseLine`、进度累计 `trackLine` / `aggregateProgress`；`classifyError`；`proxyFromPac`；`toNetscapeCookies`；`summarizeFormats` / `probeSummary`；`parseRange`；`filterLibrary` / `sortLibrary`；`qualityLabel`；`resumePosition` / `isWatched`；本地播放页地址；下载记录的校验和清理 |
+| `src/shared/components.ts`（新增） | 上游来源表（各平台的 yt-dlp 包和可执行文件名、FFmpeg 来源）、重定向地址的解析和校验（同一站点、同一仓库或平台、版本号能当目录名）、sha256sum 格式校验文件的解析、`ffmpeg -version` 的版本、`current.json`、`ComponentsState` |
+| `src/shared/download-text.ts`（新增） | 错误码、画质、阶段、状态对应的词表 key（主进程通知和页面共用） |
+| `src/shared/ipc.ts` | 方案第 12 节的通道；设置分组 `download` |
+| `src/shared/settings.ts` | `download` 设置项；`SettingsPatch` 里的 `download` 不含 `dir`；`normalizeSettings` 校验绝对路径 |
+| `src/shared/i18n/{zh,zh-TW,en}.json` | `download` / `downloads` 前缀的文案，`menuDownloads`、`tabDownload` |
+
+**页面**
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/render/download/`（新增） | `PlayerPopover.vue`（画质弹层）、`Bubble.vue`（下载列表）、`TaskRow.vue`、`Thumb.vue`、`Icon.vue`；`popover.ts`（顶层 popover 定位、light dismiss）、`shadow.ts`（closed Shadow DOM 挂载）、`store.ts`（任务和组件状态）、`format.ts`、`progress-ring.ts`；`player-button.ts`、`main-button.ts`；样式 `download.css`、`popover.css` |
+| `src/render/downloads/`（新增） | 管理页：`App.vue`、`LibraryCard.vue`、`downloads.css`、`index.ts`（`startDownloadsPage`、`downloadsPageEditing`） |
+| `src/render/player/shell.ts`（新增） | 从 `player/index.ts` 拆出的通用部分：状态、header、悬浮条、小窗 / 悬浮窗布局、两个退出握手、startPaused、covered / hidden、A / B / S / Esc / G；`MediaAdapter` |
+| `src/render/player/local.ts`（新增） | 本地播放页：`<video>`、续播、保存进度、快捷键、文件不在 / 解码失败提示、音频封面、`mediaSession` |
+| `src/render/player/index.ts` | 改为 YouTube 媒体适配器 + shell；本地播放页先分流；header 加下载按钮 |
+| `src/render/player/header.ts` | `initPlayerHeader({ extra })` |
+| `src/render/main/index.ts`、`masthead.ts` | 管理页当作本地页面；masthead 下载按钮；管理页的主题按设置算；B / G 在管理页搜索框里不响应 |
+| `src/render/main/offline.ts`、`resources/offline.html` | 网络错误页"观看已下载的视频" |
+| `src/render/settings/App.vue`、`settings.css` | "下载"分组 |
+| `src/render/shared/icons.ts`、`css/download-button.css`、`css/local-player.css` | 图标；进度环；本地播放页布局 |
+| `resources/downloads.html`、`resources/local-player.html`（新增） | 两个本地页面，CSP 不允许脚本 |
+
+**脚本、测试、文档**
+
+| 文件 | 改动 |
+| --- | --- |
+| `tests/unit/download.spec.ts`、`components.spec.ts`、`archive.spec.ts`（新增），`settings.spec.ts` | 方案第 17 节的单元测试，进度和错误分类用 yt-dlp 2026.12.12 的真实输出 |
+| `.claude/skills/verify-download/`（新增） | 三个验证场景（第 4 节），组件按真实上游安装 |
+| `docs/components.md`（新增）、`docs/architecture.md`、`docs/ga-analytics.md`、`docs/youtube-desktop.md`、`AGENTS.md`、`electron-builder.js`、`CHANGELOG.md`、三份 README、`app/README.md` | 方案第 21 节列出的同步 |
+
+## 2. 和方案不同的地方
+
+1. **组件直接从上游下载、不验签名**（2026-12-17 决定，取代方案 6.3 的签名清单）。yt-dlp 从 GitHub Release（yt-dlp/yt-dlp）的最新正式版下载；FFmpeg 在 macOS、Linux 从 ffmpeg.martin-riedl.de 的最新正式版下载，在 Windows 从 GitHub Release（yt-dlp/FFmpeg-Builds）下载。不经过 cntower.org.cn，不维护自己的清单、签名密钥和 FFmpeg 重新打包。完整性只靠 https 和上游同一处发布的 SHA-256 校验文件：能发现下载不完整、被中间环节改坏，防不住上游本身被入侵。和方案 6.3、6.4 相比少了这些：清单 `on: false` 远程关闭下载、暂缓或回滚有问题的上游版本（yt-dlp 跟随上游最新版，上游发了坏版本只能等上游修复或发客户端更新）、自己打包只含 ffmpeg / ffprobe 的 FFmpeg（Windows 只能下载约 206 MB 的整包，取出其中三个文件）。FFmpeg 不自动更新，只在首次安装和"重新安装"时下载。设计见 [docs/components.md](../docs/components.md)。
+2. **机器人验证自动重试**。实测同一代理出口约一半的 yt-dlp 请求被要求"Sign in to confirm you're not a bot"，隔几秒再试多半能过。探测失败后 4s 重试一次，下载失败后 5s、15s 各重试一次，还不行才报 `bot-check`。方案没有重试。
+3. **再次下载同一视频时文件名加序号**。方案的 `%(title).150B [%(id)s].%(ext)s` 在文件已存在时，yt-dlp 会直接跳过下载（"has already been downloaded"），"再次下载"换画质会拿到旧文件。任务创建时挑一个保存目录里没被占用、其它记录也没在用的序号，从第二次起文件名是 `… [ID] (2).mp4`，记在 `DownloadRecord.tag`。取消时按 `[ID] (n).` 找这个任务的中间文件。
+4. **记录多了 `dir`**。保存目录在任务创建时确定，暂停后改了设置也在原目录续传。`dir`、`filePath`、`tag` 都不推给页面。
+5. **`download:storage` 也开放给播放页**，并带上 `defaultQuality`。画质弹层要显示"保存到"和默认画质，播放页调不了 `settings:get`。
+6. **`download:start` 多了 `force`**，空间可能不足时返回 `{ ok: false, error: 'low-space', freeBytes, needBytes }`，弹层显示提示和"仍然下载"。`download:check-components` 多了 `{ force }`，对应设置里的"重新安装"（有任务在下载时不重新安装）。
+7. **启动时排队中的任务也改成已暂停**。方案只写了进行中的任务；排队中的不改的话，崩溃后它们会留在队列里，没有人调度。
+8. **开启"使用登录信息"时不传 `player_client`**。方案写的"改用 `tv_downgraded,web`"是 yt-dlp 带 Cookie 时自己的选择，客户端不覆盖。
+9. **本地播放页的内容不放进 Shadow DOM**。页面是我们自己的本地文件，CSP 不允许脚本；主进程读取续播进度（`readResume`）和等待布局（`waitPlayerLayout`）要在主世界查到 `<video>` 和 html 上的类名。管理页、弹层、下载列表仍在 closed Shadow DOM 里。
+10. **管理页的主题按设置算**，不用窗口创建时传入的主题：主题切换后管理页原地重新加载，创建窗口时的参数已经过时。
+11. **组件版本目录里记一个 `.entry`**：每个版本目录记下自己的可执行文件路径。来源表里的文件名可能随客户端更新而变（上游改了包结构），已经装好的旧版本要按装的时候的路径找。
+12. **postprocess 进度在 stderr**（实测），stdout 和 stderr 的带前缀行都解析。
+13. 组件来源表、地址解析和组件状态放在单独的 `src/shared/components.ts`，文案 key 映射放在 `src/shared/download-text.ts`，`src/shared/download.ts` 已经很长。
+
+## 3. M0 结论（2026-12-17，macOS arm64）
+
+| 项 | 结论 |
+| --- | --- |
+| 1. Helper 以 Node 模式运行时 Dock 不出图标 | 开发版的 `Electron Helper` 能当 JS 运行时（`v24.23.0`），下载过程中没有出现额外的 Dock 图标。打包版的 `YouTube Desktop Helper` 未验证 |
+| 2. yt-dlp onedir + `--js-runtimes node:<Electron Helper>` | yt-dlp 2026.12.12（方案写的是 2026.12.06，之后又发了新版本）能完成 `aqz-KE-bpKQ` 的探测（约 3.6s）和下载；360p（格式 18，单文件）和 480p / 720p（音视频两条流加合并）都实测过 |
+| 3. `yt-dlp_macos.zip` 用 `extractZip` 解压 | 55,660,414 字节，162 个条目，没有符号链接，`entry` 为 `yt-dlp_macos`（zip 根目录，旁边是 `_internal/`）。解压后能运行，自检通过 |
+| 4. Gatekeeper | 应用自己下载、解压的 yt-dlp 和 ffmpeg 只有 `com.apple.provenance`，没有 `com.apple.quarantine`，开发版运行时没有被拦。打包、签名后的版本未验证 |
+| 5. FFmpeg 体积 | 直接下载上游文件后，首次安装合计：macOS arm64 约 113 MB、macOS x64 约 124 MB、Linux x64 约 109 MB、Linux arm64 约 99 MB、Windows x64 约 230 MB、Windows arm64 约 169 MB（[docs/components.md](../docs/components.md) 第 4 节）。Windows 上游只有含 ffplay、文档的整包。多数平台超过方案 6.2 的约 100 MB，精简版 FFmpeg 留在二期考虑 |
+| 6. `resolveProxy` 和 `socks5h` | `YTDC_PROXY=http://…` 时下载走代理成功（直连在测试网络里访问不了 YouTube）。`socks5h://` 没有实测 |
+| 7. 进度模板和 `-O` 的真实输出 | 字段选取语法可用；缺少的字段直接省略，不是 null；`download:` 进度在 stdout，`postprocess:` 进度在 stderr；音视频分开下载时 `format_id` 依次是视频、音频；续传时已下完的那条流不再输出进度。样例存进了 `tests/unit/download.spec.ts` |
+| 8. Node 权限模型是否限制网络 | 未单独验证 |
+| 9. Windows 子进程不闪窗口、`taskkill /T` | 没有 Windows 机器，未验证 |
+| 10. 从管理页后退时的往返缓存 | 不走往返缓存：后退时 YouTube 页面重新加载（导航类型 `back_forward`，页面里设置的全局变量没有保留）。首页滚动位置会丢失，按方案 10.1 需要评审再确认一次是否改用方案 B |
+| 11. 视图里 `<video>` 的全屏按钮 | 未用真实点击验证；F 键走 `requestFullscreen()`，和 YouTube 播放页同一条路径 |
+
+另外两条实测：
+
+- **机器人验证很频繁**：从数据中心代理出口请求时，约一半的探测和下载被要求验证（第 2 节第 2 条）。网页播放同一视频不受影响。
+- **断点续传可用**：暂停（结束进程）后 `.f298.mp4.part` 保留，继续后从断点接着下载。
+
+## 4. 验证结果
+
+### 4.1 静态检查
+
+- `pnpm typecheck`：通过（tsc + vue-tsc）。
+- `pnpm test`：196 个用例全部通过（新增 `download.spec.ts` 61 个、`components.spec.ts` 10 个、`archive.spec.ts` 12 个，`settings.spec.ts` 新增 6 个）。
+
+### 4.2 真实应用
+
+`pnpm build:vite` 后用 `verify-download` skill（组件按真实上游安装；代理出口，未登录，视频 `aqz-KE-bpKQ`）：
+
+| 场景 | 配置 | 结果 |
+| --- | --- | --- |
+| `scenario-download.mjs` | 单窗口、多窗口各一次，新数据目录 | 23 项全部通过。改为直接从上游下载后单窗口重跑一次：从 GitHub 和 ffmpeg.martin-riedl.de 安装 yt-dlp 2026.12.12、FFmpeg 9.1，约 113 MB，经代理约 20s；启动 30s 后的检查更新确认 yt-dlp 已是最新 |
+| `scenario-control.mjs` | 单窗口 | 17 项全部通过；第一次跑时 720p 三次都遇到机器人验证，整轮失败，隔几分钟重跑通过 |
+| `scenario-local.mjs` | 单窗口（中途切到多窗口再切回） | 9 项全部通过 |
+| `drive-player-page` 的 `scenario-theater.mjs` | 单窗口、多窗口 | 全部通过（`player/index.ts` 拆成 shell 之后的回归） |
+| `drive-player-page` 的 `scenario-maximize.mjs`、`scenario-boss-key.mjs` | 单窗口 | 全部通过 |
+
+截图看过：组件未安装 / 安装中 / 画质列表三种弹层、下载列表、管理页、本地播放页（视频和音频）、本地播放的小窗和悬浮窗。
+
+没有自动化覆盖、只按代码检查的：退出时有下载进行中的确认框（会弹原生对话框）、系统通知、yt-dlp 自动更新到新版本、上游校验文件对不上、磁盘满、保存目录被删除、登录信息、管理页的删除确认和"更多"菜单的点击（在 closed Shadow DOM 里，只看了截图）。
+
+## 5. 后续
+
+| 项 | 说明 |
+| --- | --- |
+| Windows / Linux | 2026-12-17 已从真实 zip 的中央目录核对 yt-dlp 的可执行文件名（`yt-dlp.exe`、`yt-dlp_arm64.exe`、`yt-dlp_linux`、`yt-dlp_linux_aarch64`），Windows 的 FFmpeg 整包（206 MB）在 macOS 上用 `extractEntries` 解压过；martin-riedl 的 Linux 构建动态链接 glibc，太旧的发行版可能运行不了。仍然没有在真机上跑过：安装、子进程窗口、`taskkill`、回收站、AppImage 路径 |
+| macOS 打包版 | Helper 不出 Dock 图标、Gatekeeper 是否拦截下载的二进制 |
+| 管理页的承载方式 | M0 第 10 项：后退时 YouTube 重新加载，评审确认是否接受（方案 10.1） |
+| 精简版 FFmpeg | 首次安装约 99~230 MB（视平台），见方案 6.2 |

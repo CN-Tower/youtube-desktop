@@ -1,6 +1,6 @@
 ---
 name: drive-player-page
-description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换），主界面 / 播放页页面滚动条下移到 header 以下的验证场景，G 键最大化 / 还原窗口的验证场景（主界面、播放页、悬浮窗、内置浏览器 header 和网页，小窗、全屏、输入框、长按不切换），以及老板键的验证场景（Ctrl+Shift+V 隐藏 / 显示窗口、隐藏时暂停播放、显示后继续，含主界面 Shorts、被浏览器页盖住时的叠加；设置里的开关、自定义组合键、在设置 modal 里录制组合键）。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
+description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换），主界面 / 播放页页面滚动条下移到 header 以下的验证场景，G 键最大化 / 还原窗口的验证场景（主界面、播放页、悬浮窗、内置浏览器 header 和网页，小窗、全屏、输入框、长按不切换），以及老板键的验证场景（Ctrl+Shift+V 隐藏 / 显示窗口、隐藏时暂停播放、显示后继续，含主界面 Shorts、被浏览器页盖住时的叠加；设置里的开关、自定义组合键、在设置 modal 里录制组合键），以及手柄方案依赖的输入机制（Gamepad API 是否可用、合成事件与主进程 sendInputEvent 的用户激活、可信按键 / 点击 / 滚轮在播放页上的效果）。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
 ---
 
 # 驱动播放页验证
@@ -171,6 +171,23 @@ python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py /tmp/scrollba
 - **macOS 现在也是经典滚动条**：`scrollbar.css` 覆盖了 YouTube 的 `scrollbar-color`，覆盖式滚动条被换成常驻的 16px 经典滚动条。页面会窄 16px、固定右侧元素左移，不需要滚动的页面会留一条空轨道；这是方案 3.3 明确接受的代价。
 - **缩放会改变截图倍率**：`--zoom 125` 时截图和 CSS px 不再简单 2 倍；先用几何检查，像素核对另算 `--scale`。
 - **播放页场景的右边缘用 `clientWidth`**：经典滚动条下 `position: fixed; right: 24px` 相对 `clientWidth`，不是 `innerWidth`；`scenario-theater.mjs` 已改成 `cw`（CSS `40vw` 仍按 `innerWidth`）。
+
+## 手柄输入机制场景
+
+`scenario-gamepad-input.mjs` 对应 `specs/gamepad.md` 3.1，不需要真实手柄。它检查手柄方案依赖的几条事实：`navigator.getGamepads()` 在主页面、播放页可用（不需要会话权限）；页面里派发的 `keydown`、`element.click()` 不产生用户激活，这时 `requestFullscreen()` 被拒；主进程 `sendInputEvent` 的按键和点击产生用户激活；k、j、l、← / →、↑ / ↓（焦点在 `body` 和 `#movie_player` 两种情况）、点击播放按钮、`mouseWheel` 在播放页上的效果；首页卡片里有哪些可点元素。YouTube 改了快捷键、Electron 升级之后，或手柄功能的可信输入出问题时跑一次：
+
+```bash
+YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode single \
+  --scenario .claude/skills/drive-player-page/scenario-gamepad-input.mjs | grep -v '^PASS'
+```
+
+### 手柄场景的坑
+
+- **测用户激活不能用 `page.evaluate`**：Playwright 的 `evaluate` 走 CDP，执行时带用户手势，调用一次页面就获得临时激活（约 5s），之后测什么都是 `isActive: true`。场景先等 6.5s 让启动阶段的激活过期，之后全部在主进程用 `webContents.executeJavaScript(code)` 读，它的 `userGesture` 默认是 false。
+- **`sendInputEvent` 的坐标是 DIP**：页面量到的是 CSS px，要乘以 `wc.getZoomFactor()`。
+- **`mouseWheel` 前先 `mouseMove`**：紧接在一次点击之后直接发 `mouseWheel`，有一次页面没有滚动；先 `mouseMove` 到同一位置再发就稳定了。`deltaY` 为负表示向下滚。
+- **↑ / ↓ 要焦点在播放器上才调音量**：焦点在 `body` 时 YouTube 把它们当作页面滚动（40px）。← / → 在 `body` 上也能快退快进。
+- **场景不会真的进全屏**：没有激活时 `requestFullscreen()` 被拒，万一成功了会立刻 `exitFullscreen()`，但 macOS 上仍会切一下桌面空间。
 
 
 ## 已知的坑

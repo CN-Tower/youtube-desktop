@@ -63,6 +63,7 @@
 
 - 不重写 YouTube 页面，不替换播放器，不调用 YouTube Data API。
 - 不处理付费 / DRM 内容（见第 15 节）。
+- ~~不提供视频下载~~：2026-12-17 起支持下载视频（yt-dlp 子进程，组件在首次使用时下载），付费 / DRM 内容仍不处理，见 [specs/download-videos.md](../specs/download-videos.md)。
 - ~~不去广告~~：2026-12-15 起默认屏蔽广告，设置里可以关闭（17.11、[specs/ad-block.md](../specs/ad-block.md)）。
 - 不支持 Linux（技术上可行，一期不测试、不发布）。
 

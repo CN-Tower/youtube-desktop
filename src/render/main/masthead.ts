@@ -6,7 +6,7 @@ import { jsb, logToMain } from '../shared/jsb'
 import { SEL } from '../shared/selectors'
 import type { Theme } from '../shared/theme'
 
-type NavAction = 'back' | 'forward' | 'reload' | 'settings' | 'theme'
+type NavAction = 'back' | 'forward' | 'reload' | 'settings' | 'theme' | 'downloads'
 
 const NAV_BUTTONS: { id: NavAction; title: MessageKey; path: string }[] = [
   { id: 'back', title: 'back', path: ICONS.back },
@@ -14,6 +14,8 @@ const NAV_BUTTONS: { id: NavAction; title: MessageKey; path: string }[] = [
   { id: 'reload', title: 'reload', path: ICONS.reload },
   { id: 'settings', title: 'clientSettings', path: ICONS.settingsOutline },
   { id: 'theme', title: 'switchToDarkTheme', path: ICONS.moon },
+  // 下载列表（specs/download-videos.md 9.2）：有任务记录时才显示，点击由 download/main-button.ts 处理
+  { id: 'downloads', title: 'downloads', path: ICONS.download },
 ]
 
 export interface NavBar {
@@ -22,10 +24,11 @@ export interface NavBar {
   /** 主题按钮的图标和提示随当前主题更新 */
   setTheme(theme: Theme): void
   settingsButton(): HTMLButtonElement
+  downloadsButton(): HTMLButtonElement
 }
 
 /**
- * 后退、前进、刷新、设置、主题五个按钮（docs 7.5），增量包下载好之后设置按钮带小红点，并弹出更新提示。
+ * 后退、前进、刷新、设置、主题五个按钮（docs 7.5），以及有下载记录时显示的下载按钮（specs/download-videos.md 9.2），增量包下载好之后设置按钮带小红点，并弹出更新提示。
  *
  * preload 顶层创建，`<html>` 一出现就放进浮动 header（#ytdc-header，位置与正式 header 里的按钮组相同），
  * 页面加载中、本地页面（启动页、网络错误提示页）、没有 masthead 的页面上按钮也一直可用。
@@ -36,12 +39,13 @@ export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boole
   const nav = h('div', { id: 'ytdc-nav', role: 'toolbar', 'aria-label': t('clientNavigation') })
   for (const def of NAV_BUTTONS) {
     const btn = iconButton({ cls: 'ytdc-nav-btn', title: t(def.title), path: def.path, action: def.id })
+    if (def.id === 'downloads') btn.hidden = true
     btn.addEventListener('click', (e) => {
       e.stopPropagation() // 不让 YouTube 的 masthead 处理这次点击
       e.preventDefault()
       if (def.id === 'settings') opts.onSettings()
       else if (def.id === 'theme') opts.onTheme()
-      else jsb.send(`nav:${def.id}`)
+      else if (def.id !== 'downloads') jsb.send(`nav:${def.id}`)
     })
     buttons.set(def.id, btn)
     nav.append(btn)
@@ -133,6 +137,7 @@ export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boole
       btn.setAttribute('aria-label', title)
     },
     settingsButton: () => buttons.get('settings')!,
+    downloadsButton: () => buttons.get('downloads')!,
   }
 }
 

@@ -1,0 +1,452 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  filterLibrary,
+  isRecordId,
+  sortLibrary,
+  watchUrl,
+  type DownloadStorage,
+  type DownloadTask,
+  type LibraryKind,
+  type LibrarySort,
+} from '../../shared/download'
+import { DOWNLOAD_ERROR_TEXT } from '../../shared/download-text'
+import type { MessageKey } from '../../shared/i18n'
+import { formatBytes } from '../download/format'
+import Icon from '../download/Icon.vue'
+import { useTasks } from '../download/store'
+import TaskRow from '../download/TaskRow.vue'
+import { ICONS } from '../shared/icons'
+import { t } from '../shared/i18n'
+import { jsb } from '../shared/jsb'
+import LibraryCard from './LibraryCard.vue'
+
+/**
+ * 下载管理页（specs/download-videos.md 10.3、10.4）：列出客户端下载过的视频，可以搜索、筛选、播放、删除，
+ * 也显示进行中的任务。数据来自 download:list，之后跟随 download:tasks 推送；页面拿不到文件路径，所有操作只传任务 ID。
+ */
+const tasks = useTasks()
+
+const query = ref('')
+const kind = ref<LibraryKind>('all')
+const sort = ref<LibrarySort>('recent')
+const storage = ref<DownloadStorage | null>(null)
+const searchEl = ref<HTMLInputElement | null>(null)
+
+const KINDS: { id: LibraryKind; label: MessageKey }[] = [
+  { id: 'all', label: 'downloadsFilterAll' },
+  { id: 'video', label: 'downloadsFilterVideo' },
+  { id: 'audio', label: 'downloadsFilterAudio' },
+]
+const SORTS: { id: LibrarySort; label: MessageKey }[] = [
+  { id: 'recent', label: 'downloadsSortRecent' },
+  { id: 'played', label: 'downloadsSortPlayed' },
+  { id: 'title', label: 'downloadsSortTitle' },
+  { id: 'size', label: 'downloadsSortSize' },
+  { id: 'duration', label: 'downloadsSortDuration' },
+]
+
+/** 下载中：排队、进行中、已暂停、失败的任务，已取消的不显示（download 10.3） */
+const activeAll = computed(() => tasks.value.filter((x) => x.state === 'queued' || x.state === 'running' || x.state === 'paused' || x.state === 'failed'))
+const doneAll = computed(() => tasks.value.filter((x) => x.state === 'done'))
+const active = computed(() => filterLibrary(activeAll.value, { query: query.value, kind: kind.value }))
+const done = computed(() => sortLibrary(filterLibrary(doneAll.value, { query: query.value, kind: kind.value }), sort.value))
+const hasAny = computed(() => activeAll.value.length > 0 || doneAll.value.length > 0)
+const filtering = computed(() => !!query.value.trim() || kind.value !== 'all')
+
+/** 顶部统计：已下载的条数、文件总大小（只算文件还在的）、磁盘剩余空间 */
+const stats = computed(() => {
+  const s = storage.value
+  if (!s) return ''
+  const parts = [t('downloadsStatsCount', { count: s.count })]
+  if (s.usedBytes > 0) parts.push(t('downloadsStatsSize', { size: formatBytes(s.usedBytes) }))
+  if (s.freeBytes !== undefined) parts.push(t('downloadsStatsFree', { free: formatBytes(s.freeBytes) }))
+  return parts.join(' · ')
+})
+
+// ---- 保存位置、磁盘空间（download:storage）----
+
+let storageTimer = 0
+function refreshStorage(delay = 400) {
+  window.clearTimeout(storageTimer)
+  storageTimer = window.setTimeout(() => {
+    void jsb
+      .invoke('download:storage')
+      .then((s) => (storage.value = s))
+      .catch(() => {})
+  }, delay)
+}
+// 任务完成、删除文件后文件总大小和剩余空间会变；进度推送很频繁，只在状态和文件变化时刷新
+watch(
+  () => tasks.value.map((x) => `${x.id}:${x.state}:${x.fileExists}:${x.fileSize ?? ''}`).join('|'),
+  () => refreshStorage(),
+)
+
+function openDir() {
+  void jsb.invoke('download:open-dir')
+}
+async function changeDir() {
+  const r = await jsb.invoke('download:choose-dir').catch(() => ({ ok: false as const }))
+  if (r.ok) refreshStorage(0)
+}
+
+// ---- 定位（download 10.3"定位"）----
+
+const flashId = ref<string | null>(null)
+let flashTimer = 0
+let pendingFocus: string | null = null
+
+/** 滚动到对应条目并高亮 2s；条目还没出现（列表还在加载）时等列表变化后再找 */
+async function focusTask(id: string) {
+  await nextTick()
+  const root = rootEl.value
+  const el = root?.querySelector<HTMLElement>(`[data-id="${id}"]`)
+  if (!el) {
+    pendingFocus = id
+    return
+  }
+  pendingFocus = null
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  if (el.classList.contains('card')) el.focus({ preventScroll: true })
+  flashId.value = id
+  window.clearTimeout(flashTimer)
+  flashTimer = window.setTimeout(() => (flashId.value = null), 2000)
+}
+watch(tasks, (list) => {
+  if (!pendingFocus) return
+  // 列表已经读到、里面没有这一项（记录已被移除）时放弃定位
+  if (list.length && !list.some((x) => x.id === pendingFocus)) pendingFocus = null
+  else void focusTask(pendingFocus)
+})
+
+function requestFocus(id: string) {
+  // 要定位的条目被搜索、筛选隐藏了：清掉筛选再找
+  const task = tasks.value.find((x) => x.id === id)
+  if (task && !filterLibrary([task], { query: query.value, kind: kind.value }).length) {
+    query.value = ''
+    kind.value = 'all'
+  }
+  void focusTask(id)
+}
+
+// ---- 卡片的"更多"菜单 ----
+
+interface MenuState {
+  task: DownloadTask
+  top: number
+  left: number
+}
+const menu = ref<MenuState | null>(null)
+const menuEl = ref<HTMLElement | null>(null)
+const MENU_WIDTH = 220
+
+function openMenu(task: DownloadTask, anchor: HTMLElement) {
+  if (menu.value?.task.id === task.id) {
+    menu.value = null
+    return
+  }
+  const r = anchor.getBoundingClientRect()
+  // 菜单默认在按钮右下方展开，贴近窗口右边缘时向左展开；下方放不下时向上展开（高度按最多 7 项估算）
+  const height = task.fileExists === false ? 96 : 260
+  const left = Math.max(8, Math.min(r.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8))
+  const top = r.bottom + 4 + height > window.innerHeight ? Math.max(64, r.top - 4 - height) : r.bottom + 4
+  menu.value = { task, top, left }
+  void nextTick(() => menuEl.value?.querySelector<HTMLElement>('button')?.focus())
+}
+function closeMenu() {
+  menu.value = null
+}
+function menuAction(fn: (task: DownloadTask) => void) {
+  const task = menu.value?.task
+  closeMenu()
+  if (task) fn(task)
+}
+
+// ---- 操作 ----
+
+function play(task: DownloadTask) {
+  void jsb.invoke('download:play', { id: task.id })
+}
+function watchOnline(task: DownloadTask) {
+  // 交给主进程按视频地址分流，在播放页打开原视频
+  jsb.send('video:open', { url: watchUrl(task.videoId) })
+}
+function openFile(task: DownloadTask) {
+  void jsb.invoke('download:open-file', { id: task.id })
+}
+function reveal(task: DownloadTask) {
+  void jsb.invoke('download:reveal', { id: task.id })
+}
+function removeFromList(task: DownloadTask) {
+  void jsb.invoke('download:control', { id: task.id, action: 'remove' })
+}
+
+/** 文件不在了的卡片："重新下载"同一画质；空间可能不足时提示，再点一次"仍然下载" */
+const cardBusy = ref<Record<string, boolean>>({})
+const cardMessage = ref<Record<string, string>>({})
+const cardLowSpace = ref<Record<string, boolean>>({})
+async function redownload(task: DownloadTask, force: boolean) {
+  cardBusy.value = { ...cardBusy.value, [task.id]: true }
+  cardMessage.value = { ...cardMessage.value, [task.id]: '' }
+  try {
+    const r = await jsb.invoke('download:start', { url: watchUrl(task.videoId), quality: task.quality, force })
+    if (r.ok) {
+      cardLowSpace.value = { ...cardLowSpace.value, [task.id]: false }
+      void focusTask(r.id)
+    } else if (r.error === 'low-space') {
+      cardLowSpace.value = { ...cardLowSpace.value, [task.id]: true }
+      cardMessage.value = {
+        ...cardMessage.value,
+        [task.id]: t('downloadLowSpace', { free: formatBytes(r.freeBytes), need: formatBytes(r.needBytes) }),
+      }
+    } else {
+      cardMessage.value = { ...cardMessage.value, [task.id]: t(DOWNLOAD_ERROR_TEXT[r.error]) }
+    }
+  } catch {
+    cardMessage.value = { ...cardMessage.value, [task.id]: t('downloadErrorUnknown') }
+  } finally {
+    cardBusy.value = { ...cardBusy.value, [task.id]: false }
+  }
+}
+
+// ---- 删除文件（download 10.3"删除文件"）----
+
+const confirmTask = ref<DownloadTask | null>(null)
+const deleting = ref(false)
+const deleteError = ref('')
+const confirmEl = ref<HTMLElement | null>(null)
+let confirmReturn: HTMLElement | null = null
+
+function askDelete(task: DownloadTask) {
+  confirmReturn = (rootEl.value?.getRootNode() as ShadowRoot | null)?.activeElement as HTMLElement | null
+  confirmTask.value = task
+  deleteError.value = ''
+  void nextTick(() => confirmEl.value?.querySelector<HTMLElement>('.btn.danger')?.focus())
+}
+function cancelDelete() {
+  confirmTask.value = null
+  confirmReturn?.focus?.()
+  confirmReturn = null
+}
+async function confirmDelete() {
+  const task = confirmTask.value
+  if (!task || deleting.value) return
+  deleting.value = true
+  try {
+    const r = await jsb.invoke('download:delete-file', { id: task.id })
+    if (r.ok) {
+      confirmTask.value = null
+      confirmReturn = null
+    } else deleteError.value = t(r.error === 'trash-failed' ? 'downloadsTrashFailed' : 'downloadErrorUnknown')
+  } catch {
+    deleteError.value = t('downloadErrorUnknown')
+  } finally {
+    deleting.value = false
+  }
+}
+const confirmText = computed(() => {
+  const task = confirmTask.value
+  if (!task) return ''
+  // 废纸篓（macOS）/ 回收站（Windows、Linux）
+  return t(jsb.platform.isMacUi ? 'downloadsDeleteConfirmMac' : 'downloadsDeleteConfirmOther', { title: task.title || task.videoId })
+})
+
+// ---- 键盘与点击 ----
+
+const rootEl = ref<HTMLElement | null>(null)
+
+function shadowActive(): Element | null {
+  return (rootEl.value?.getRootNode() as ShadowRoot | null)?.activeElement ?? null
+}
+function inTextInput() {
+  const el = shadowActive()
+  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement
+}
+
+function onWindowKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    if (confirmTask.value) {
+      e.preventDefault()
+      cancelDelete()
+    } else if (menu.value) {
+      e.preventDefault()
+      closeMenu()
+    } else if (shadowActive() === searchEl.value && query.value) {
+      e.preventDefault()
+      query.value = ''
+    }
+    return
+  }
+  // "/" 聚焦搜索框（download 10.3），输入框里照常输入
+  if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !inTextInput() && !confirmTask.value) {
+    e.preventDefault()
+    searchEl.value?.focus()
+    searchEl.value?.select()
+  }
+}
+
+/** 点菜单外面关闭菜单。事件从 closed Shadow DOM 冒出来后 target 是宿主，用 composedPath 判断 */
+function onWindowPointerDown(e: PointerEvent) {
+  if (!menu.value) return
+  if (menuEl.value && e.composedPath().includes(menuEl.value)) return
+  closeMenu()
+}
+
+let offFocus: (() => void) | null = null
+onMounted(() => {
+  window.addEventListener('keydown', onWindowKey)
+  window.addEventListener('pointerdown', onWindowPointerDown, true)
+  window.addEventListener('resize', closeMenu)
+  window.addEventListener('scroll', closeMenu, true)
+  offFocus = jsb.on('download:focus', (p) => {
+    if (isRecordId(p?.id)) requestFocus(p.id)
+  })
+  refreshStorage(0)
+  const focus = new URLSearchParams(location.search).get('focus')
+  if (isRecordId(focus)) requestFocus(focus)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onWindowKey)
+  window.removeEventListener('pointerdown', onWindowPointerDown, true)
+  window.removeEventListener('resize', closeMenu)
+  window.removeEventListener('scroll', closeMenu, true)
+  offFocus?.()
+  window.clearTimeout(storageTimer)
+  window.clearTimeout(flashTimer)
+})
+
+function closePage() {
+  jsb.send('download:close-page')
+}
+</script>
+
+<template>
+  <div ref="rootEl" class="page">
+    <header class="top">
+      <div class="top-row">
+        <button type="button" class="btn back" @click="closePage()">
+          <Icon :d="ICONS.back" :size="18" />
+          {{ t('downloadsBackHome') }}
+        </button>
+        <h1 class="title">{{ t('downloads') }}</h1>
+        <label class="search">
+          <Icon :d="ICONS.search" :size="18" />
+          <input
+            ref="searchEl"
+            v-model="query"
+            type="search"
+            spellcheck="false"
+            autocomplete="off"
+            :placeholder="t('downloadsSearch')"
+            :aria-label="t('downloadsSearch')"
+          />
+        </label>
+      </div>
+      <div class="top-row sub">
+        <span class="stats">{{ stats }}</span>
+        <div class="controls">
+          <div class="segmented" role="radiogroup" :aria-label="t('downloadsFilterLabel')">
+            <button
+              v-for="k in KINDS"
+              :key="k.id"
+              type="button"
+              role="radio"
+              :aria-checked="kind === k.id"
+              :class="{ on: kind === k.id }"
+              @click="kind = k.id"
+            >
+              {{ t(k.label) }}
+            </button>
+          </div>
+          <select v-model="sort" class="select" :aria-label="t('downloadsSortLabel')">
+            <option v-for="s in SORTS" :key="s.id" :value="s.id">{{ t(s.label) }}</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <p v-if="!hasAny" class="empty-state">{{ t('downloadsEmpty') }}</p>
+
+    <template v-else>
+      <section v-if="active.length" class="section">
+        <h2>{{ t('downloadsActive', { count: active.length }) }}</h2>
+        <div class="task-list">
+          <TaskRow v-for="task in active" :key="task.id" :task="task" :remote-thumb="false" :flash="flashId === task.id" />
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>{{ t('downloadsDone') }}</h2>
+        <p v-if="!done.length" class="empty-state small">
+          {{ filtering ? t('downloadsNoMatch') : t('downloadsEmpty') }}
+        </p>
+        <div v-else class="grid">
+          <LibraryCard
+            v-for="task in done"
+            :key="task.id"
+            :task="task"
+            :flash="flashId === task.id"
+            :busy="!!cardBusy[task.id]"
+            :message="cardMessage[task.id] ?? ''"
+            :low-space="!!cardLowSpace[task.id]"
+            @play="play(task)"
+            @menu="(anchor) => openMenu(task, anchor)"
+            @delete="askDelete(task)"
+            @redownload="(force) => redownload(task, force)"
+          />
+        </div>
+      </section>
+    </template>
+
+    <footer v-if="storage" class="footer">
+      <span class="footer-dir" :title="storage.dirLabel">{{ t('downloadsSaveTo', { dir: storage.dirLabel }) }}</span>
+      <button type="button" class="btn" @click="openDir()">{{ t('downloadsOpenDir') }}</button>
+      <button type="button" class="btn" @click="changeDir()">{{ t('downloadsChangeDir') }}</button>
+    </footer>
+
+    <!-- 卡片的"更多"菜单；文件不在了时只剩"在线观看原视频"和"从列表中移除" -->
+    <div v-if="menu" ref="menuEl" class="menu" role="menu" :style="{ top: `${menu.top}px`, left: `${menu.left}px` }">
+      <template v-if="menu.task.fileExists !== false">
+        <button type="button" role="menuitem" @click="menuAction(play)">
+          <Icon :d="ICONS.play" :size="18" />{{ t('downloadPlay') }}
+        </button>
+        <button type="button" role="menuitem" @click="menuAction(watchOnline)">
+          <Icon :d="ICONS.openInNew" :size="18" />{{ t('downloadsWatchOnline') }}
+        </button>
+        <button type="button" role="menuitem" @click="menuAction(openFile)">
+          <Icon :d="ICONS.window" :size="18" />{{ t('downloadsOpenWithSystem') }}
+        </button>
+        <button type="button" role="menuitem" @click="menuAction(reveal)">
+          <Icon :d="ICONS.folder" :size="18" />{{ t('downloadReveal') }}
+        </button>
+        <hr />
+        <button type="button" role="menuitem" class="danger" @click="menuAction(askDelete)">
+          <Icon :d="ICONS.trash" :size="18" />{{ t('downloadsDeleteFile') }}
+        </button>
+        <button type="button" role="menuitem" @click="menuAction(removeFromList)">
+          <Icon :d="ICONS.close" :size="18" />{{ t('downloadRemove') }}
+        </button>
+      </template>
+      <template v-else>
+        <button type="button" role="menuitem" @click="menuAction(watchOnline)">
+          <Icon :d="ICONS.openInNew" :size="18" />{{ t('downloadsWatchOnline') }}
+        </button>
+        <button type="button" role="menuitem" @click="menuAction(removeFromList)">
+          <Icon :d="ICONS.close" :size="18" />{{ t('downloadRemove') }}
+        </button>
+      </template>
+    </div>
+
+    <!-- 删除确认（download 10.3）：页面内确认，文件移到废纸篓 / 回收站，可以恢复 -->
+    <div v-if="confirmTask" class="mask" @mousedown.self="cancelDelete()">
+      <div ref="confirmEl" class="dialog" role="alertdialog" aria-modal="true" :aria-label="t('downloadsDeleteFile')">
+        <p class="dialog-text">{{ confirmText }}</p>
+        <p v-if="deleteError" class="dialog-error" role="alert">{{ deleteError }}</p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" @click="cancelDelete()">{{ t('cancel') }}</button>
+          <button type="button" class="btn danger" :disabled="deleting" @click="confirmDelete()">{{ t('downloadsDelete') }}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

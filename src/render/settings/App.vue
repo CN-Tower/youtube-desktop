@@ -2,6 +2,9 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { AccountState, AccountTaskSource } from '../../shared/account'
 import { isLanguage, LANGUAGES, type MessageKey } from '../../shared/i18n'
+import type { ComponentsState } from '../../shared/components'
+import { DOWNLOAD_QUALITIES, type DownloadQuality, type DownloadStorage } from '../../shared/download'
+import { formatBytes, qualityName } from '../download/format'
 import { DEFAULT_BOSS_KEY, displayAccelerator, primaryModifierHint } from '../../shared/accelerator'
 import type { AppFolder, AppInfo, BossKeyCapture, PatchStatus, UpdateStatus } from '../../shared/ipc'
 import {
@@ -25,6 +28,7 @@ const tabs: { id: Tab; label: MessageKey }[] = [
   { id: 'general', label: 'tabGeneral' },
   { id: 'window', label: 'tabAppearance' },
   { id: 'network', label: 'tabNetwork' },
+  { id: 'download', label: 'tabDownload' },
   { id: 'account', label: 'tabAccount' },
   { id: 'shortcuts', label: 'tabShortcuts' },
   { id: 'developer', label: 'tabDeveloper' },
@@ -124,6 +128,8 @@ onMounted(async () => {
   offs.push(jsb.on('settings:open', () => refresh()))
   offs.push(jsb.on('account:state', (s) => (account.value = s)))
   offs.push(jsb.on('boss-key:capture', (c) => void onBossKeyCapture(c)))
+  offs.push(jsb.on('download:components-state', (c) => (components.value = c)))
+  offs.push(jsb.on('download:tasks', () => refreshStorageSoon()))
   window.addEventListener('resize', updateConfirmSideSoon)
   offs.push(() => window.removeEventListener('resize', updateConfirmSideSoon))
   await refresh()
@@ -528,6 +534,77 @@ function restartApp() {
 function openLink(url: string) {
   void jsb.invoke('app:open-external', { url })
 }
+
+// ---- 下载（specs/download-videos.md 9.3）----
+const storage = ref<DownloadStorage | null>(null)
+const components = ref<ComponentsState | null>(null)
+const componentsBusy = ref(false)
+const downloadError = ref('')
+let storageTimer = 0
+
+async function refreshDownload() {
+  const [st, c] = await Promise.all([jsb.invoke('download:storage').catch(() => null), jsb.invoke('download:components').catch(() => null)])
+  storage.value = st
+  components.value = c
+}
+/** 任务列表变化（完成、删除）时更新"已下载的视频"一行，合并 1s 内的多次推送 */
+function refreshStorageSoon() {
+  if (tab.value !== 'download') return
+  window.clearTimeout(storageTimer)
+  storageTimer = window.setTimeout(() => {
+    void jsb
+      .invoke('download:storage')
+      .then((v) => (storage.value = v))
+      .catch(() => {})
+  }, 1000)
+}
+watch(tab, (v) => {
+  if (v === 'download') void refreshDownload()
+})
+if (tab.value === 'download') void refreshDownload()
+
+async function setDownload(patch: { quality?: DownloadQuality; concurrency?: 1 | 2 | 3; useAccount?: boolean; notify?: boolean }) {
+  downloadError.value = ''
+  const r = await jsb.invoke('settings:set', { download: patch })
+  if (r.ok) applySettings(r.settings)
+  else downloadError.value = t(r.error)
+}
+async function chooseDownloadDir() {
+  const r = await jsb.invoke('download:choose-dir')
+  if (r.ok) await refreshDownload()
+}
+function openDownloadsPage() {
+  jsb.send('download:open-page', { entry: 'settings' })
+  api.close()
+}
+async function checkComponents(force: boolean) {
+  componentsBusy.value = true
+  downloadError.value = ''
+  try {
+    components.value = await jsb.invoke('download:check-components', { force })
+    if (components.value.error) downloadError.value = t('downloadComponentsFailed')
+  } finally {
+    componentsBusy.value = false
+  }
+}
+const componentsText = computed(() => {
+  const c = components.value
+  if (!c) return ''
+  if (c.status === 'ready') {
+    const v = c.versions
+    return t('downloadComponentsVersions', { ytdlp: v['yt-dlp'] ?? '-', ffmpeg: v.ffmpeg ?? '-' })
+  }
+  if (c.status === 'installing') return t('downloadComponentsInstalling', { pct: Math.floor((c.progress ?? 0) * 100) })
+  if (c.status === 'unsupported') return t('downloadUnsupported')
+  return t('downloadComponentsNotInstalled')
+})
+const componentsChecked = computed(() => {
+  const at = components.value?.lastCheck
+  if (!at) return ''
+  const d = new Date(at)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return t('downloadComponentsChecked', { time: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}` })
+})
 </script>
 
 <template>
@@ -597,6 +674,9 @@ function openLink(url: string) {
               <svg v-else-if="tabDef.id === 'network'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <circle cx="12" cy="12" r="9" />
                 <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z" />
+              </svg>
+              <svg v-else-if="tabDef.id === 'download'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" />
               </svg>
               <svg v-else-if="tabDef.id === 'shortcuts'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <rect x="3" y="6" width="18" height="12" rx="2" />
@@ -1083,6 +1163,126 @@ function openLink(url: string) {
             <p class="note">{{ t('proxyNote') }}</p>
             <p v-if="proxyError" class="error">{{ proxyError }}</p>
             <p v-else-if="proxySaved" class="status">{{ t('applied') }}</p>
+          </section>
+        </section>
+
+        <!-- 下载（specs/download-videos.md 9.3） -->
+        <section v-else-if="tab === 'download'" class="panel" role="tabpanel">
+          <section class="section">
+            <h3>{{ t('downloadSection') }}</h3>
+            <div class="row">
+              <div class="row-text">
+                <span class="row-title">{{ t('downloadSaveLocation') }}</span>
+                <span class="row-desc path">{{ storage?.dirLabel ?? '' }}</span>
+              </div>
+              <span class="row-actions">
+                <button type="button" class="btn secondary" @click="jsb.invoke('download:open-dir')">{{ t('openFolder') }}</button>
+                <button type="button" class="btn secondary" @click="chooseDownloadDir()">{{ t('downloadChange') }}</button>
+              </span>
+            </div>
+            <div class="row">
+              <div class="row-text">
+                <span class="row-title">{{ t('downloadDefaultQuality') }}</span>
+                <span class="row-desc">{{ t('downloadDefaultQualityDesc') }}</span>
+              </div>
+              <select
+                class="select"
+                :value="settings?.download.quality ?? '1080'"
+                :aria-label="t('downloadDefaultQuality')"
+                @change="setDownload({ quality: ($event.target as HTMLSelectElement).value as DownloadQuality })"
+              >
+                <option v-for="q in DOWNLOAD_QUALITIES" :key="q" :value="q">{{ qualityName(q) }}</option>
+              </select>
+            </div>
+            <div class="row">
+              <div class="row-text">
+                <span class="row-title">{{ t('downloadConcurrency') }}</span>
+                <span class="row-desc">{{ t('downloadConcurrencyDesc') }}</span>
+              </div>
+              <select
+                class="select"
+                :value="String(settings?.download.concurrency ?? 2)"
+                :aria-label="t('downloadConcurrency')"
+                @change="setDownload({ concurrency: Number(($event.target as HTMLSelectElement).value) as 1 | 2 | 3 })"
+              >
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+              </select>
+            </div>
+            <label class="row switch-row">
+              <span class="row-text">
+                <span class="row-title">{{ t('downloadNotify') }}</span>
+                <span class="row-desc">{{ t('downloadNotifyDesc') }}</span>
+              </span>
+              <span class="switch">
+                <input
+                  type="checkbox"
+                  :checked="settings?.download.notify ?? true"
+                  @change="setDownload({ notify: ($event.target as HTMLInputElement).checked })"
+                />
+                <span class="switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+            <label class="row switch-row">
+              <span class="row-text">
+                <span class="row-title">{{ t('downloadUseAccount') }}</span>
+                <span class="row-desc">{{ t('downloadUseAccountDesc') }}</span>
+              </span>
+              <span class="switch">
+                <input
+                  type="checkbox"
+                  :checked="settings?.download.useAccount ?? false"
+                  @change="setDownload({ useAccount: ($event.target as HTMLInputElement).checked })"
+                />
+                <span class="switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+            <!-- 用账号 Cookie 下载可能导致账号被临时或永久封禁（yt-dlp wiki），开关下方常驻显示（download 7.6） -->
+            <p class="note">{{ t('downloadUseAccountRisk') }}</p>
+          </section>
+
+          <section class="section">
+            <h3>{{ t('downloadLibrary') }}</h3>
+            <div class="row">
+              <div class="row-text">
+                <span class="row-title">{{ t('downloadDownloadedVideos') }}</span>
+                <span class="row-desc">{{ t('downloadLibraryStats', { count: storage?.count ?? 0, size: formatBytes(storage?.usedBytes ?? 0) || '0 B' }) }}</span>
+              </div>
+              <button type="button" class="btn secondary" @click="openDownloadsPage()">{{ t('downloadManage') }}</button>
+            </div>
+          </section>
+
+          <section class="section">
+            <h3>{{ t('downloadComponents') }}</h3>
+            <div class="row">
+              <div class="row-text">
+                <span class="row-title">yt-dlp · FFmpeg</span>
+                <span class="row-desc">{{ componentsText }}<template v-if="componentsChecked"> · {{ componentsChecked }}</template></span>
+              </div>
+              <span class="row-actions">
+                <button
+                  type="button"
+                  class="btn secondary"
+                  :disabled="componentsBusy || components?.status === 'installing' || components?.updating"
+                  @click="checkComponents(false)"
+                >
+                  {{ components?.status === 'ready' ? t('checkForUpdates') : t('downloadInstallComponents') }}
+                </button>
+                <button
+                  v-if="components?.status === 'ready'"
+                  type="button"
+                  class="btn secondary"
+                  :disabled="componentsBusy || components?.updating"
+                  @click="checkComponents(true)"
+                >
+                  {{ t('downloadReinstall') }}
+                </button>
+              </span>
+            </div>
+            <!-- 第三方组件的许可（download 14）：独立程序，运行时下载，通过命令行调用 -->
+            <p class="fineprint">{{ t('downloadComponentsLicense') }}</p>
+            <p v-if="downloadError" class="error">{{ downloadError }}</p>
           </section>
         </section>
 

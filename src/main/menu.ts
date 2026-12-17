@@ -7,6 +7,13 @@ import { settings } from './settings'
 import { getMainWindow, reloadMain, showMainWindow } from './windows/main-window'
 import { stepZoom } from './zoom'
 
+let openDownloads: () => void = () => {}
+
+/** "窗口 → 下载"（⌘⇧J，download 10.2）的处理函数，由 index.ts 在创建下载服务后设置 */
+export function setOpenDownloadsHandler(fn: () => void) {
+  openDownloads = fn
+}
+
 /**
  * 应用菜单。macOS 的后退 / 前进 / 刷新快捷键放在这里（Cmd+[、Cmd+]、Cmd+R，docs 7.5）；
  * 同时提供 macOS 输入框需要的编辑菜单。Windows 不显示菜单栏，快捷键在 before-input-event 里处理。
@@ -103,6 +110,8 @@ export function buildMenu() {
         { role: 'close', label: t('menuCloseWindow') },
         { type: 'separator' },
         { label: t('menuMainWindow'), click: () => showMainWindow() },
+        // 与 Chrome 打开下载页的快捷键一致
+        { label: t('menuDownloads'), accelerator: 'Cmd+Shift+J', click: () => openDownloads() },
         { role: 'front', label: t('menuBringAllToFront') },
       ],
     },

@@ -40,6 +40,11 @@ class SettingsService {
     this.commit({ ...this.current, windowMode: mode })
   }
 
+  /** 只给 download:choose-dir 使用：保存位置只能来自主进程的原生对话框（download 13） */
+  setDownloadDir(dir: string) {
+    this.commit({ ...this.current, download: { ...this.current.download, dir } })
+  }
+
   onChange(fn: Listener) {
     this.listeners.add(fn)
     return () => this.listeners.delete(fn)

@@ -1,0 +1,62 @@
+/* ===== header 的下载按钮（specs/download-videos.md 9.1、9.2）：进度环和进行中的数量 ===== */
+.ytdc-nav-btn[hidden],
+.ytdc-ph-btn[hidden] {
+  display: none !important;
+}
+.ytdc-dl-btn {
+  position: relative;
+}
+.ytdc-dl-ring {
+  position: absolute;
+  inset: 2px;
+  width: calc(100% - 4px) !important;
+  height: calc(100% - 4px) !important;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.ytdc-dl-btn.ytdc-dl-busy .ytdc-dl-ring {
+  opacity: 1;
+}
+.ytdc-dl-ring-track {
+  stroke: rgba(0, 0, 0, 0.12);
+}
+html[dark] .ytdc-dl-ring-track {
+  stroke: rgba(255, 255, 255, 0.16);
+}
+.ytdc-dl-ring-bar {
+  stroke: #f03;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.3s ease;
+}
+.ytdc-dl-btn.ytdc-dl-indeterminate .ytdc-dl-ring {
+  animation: ytdc-spin 1.1s linear infinite;
+}
+/* 进行中的数量（多于 1 个时）：右下角小圆标 */
+.ytdc-dl-badge {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: #f03;
+  color: #fff;
+  font: 600 10px/15px 'Roboto', 'Arial', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+.ytdc-dl-badge[hidden] {
+  display: none;
+}
+/* 按钮里的图标比进度环小一圈，不压在环上 */
+.ytdc-dl-btn.ytdc-dl-busy > svg:first-child {
+  transform: scale(0.82);
+}
+@keyframes ytdc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

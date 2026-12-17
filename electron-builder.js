@@ -8,6 +8,11 @@
 // - dmg 背景：build/ 下没有 background.tiff / background.png 时用 electron-builder 自带的 540×380 模板（中间一个箭头），
 //   下面 dmg 的 window、contents 按这个模板对齐；换成自绘背景后按背景尺寸调整
 
+// Electron fuses：有意不配置 electronFuses，runAsNode 保持默认的开启状态。
+// 视频下载把客户端自己的可执行文件（macOS 是 "<App> Helper"）带 ELECTRON_RUN_AS_NODE=1 交给 yt-dlp 当 JS 运行时，
+// 用来执行 YouTube 播放器脚本求签名（specs/download-videos.md 7.2，src/main/download/runtime.ts）。
+// 关闭 runAsNode fuse 后下载会失效；真要加固，要先多加一个 QuickJS-ng 下载来源，改用它当 JS 运行时。
+
 // 产物文件名不带空格（productName 有空格）；mac 的 arm64、x64 分别打包，文件名要带 ${arch} 才不会互相覆盖。
 // 平台名手写：electron-builder 的 ${os} 宏是 mac / win / linux，这里要 macos / windows / linux
 const artifactName = (platform) =>

@@ -8,6 +8,7 @@ import { currentTheme, watchTheme } from '../shared/theme'
 import { buildWindowControls } from '../shared/window-controls'
 import controlsCss from '../shared/css/controls.css?inline'
 import fixedButtonsCss from '../shared/css/fixed-buttons.css?inline'
+import downloadButtonCss from '../shared/css/download-button.css?inline'
 import homeGridCss from '../shared/css/home-grid.css?inline'
 import mainCss from '../shared/css/main.css?inline'
 import scrollbarCss from '../shared/css/scrollbar.css?inline'
@@ -21,18 +22,21 @@ import { initMediaBlock } from './media-block'
 import { createSettingsModal } from '../settings/mount'
 import { initVideoIntercept } from './video-intercept'
 import { initOfflinePage, isOfflinePage } from './offline'
+import { attachMainDownloadButton } from '../download/main-button'
+import { downloadsPageEditing, isDownloadsPage, startDownloadsPage } from '../downloads'
 import { initShortsOpen } from './shorts-open'
 import { initPatchAppliedTip, initVersionLabel } from './version'
 import { SEL } from '../shared/selectors'
 
 /**
  * 主窗口页面（docs 7.2）。由 src/preload/main.ts 在 jsb 安装后调用。
- * 在 YouTube 页面和本地页面（启动页、网络错误提示页）上生效；登录页（accounts.google.com 等）不注入任何东西。
+ * 在 YouTube 页面和本地页面（启动页、网络错误提示页、下载管理页）上生效；登录页（accounts.google.com 等）不注入任何东西。
  */
 export function startMainPage() {
   const platform = jsb.platform
   const onYouTube = isYouTubeHost(location.hostname)
-  const onLocalPage = !onYouTube && isOfflinePage()
+  const onDownloadsPage = !onYouTube && isDownloadsPage()
+  const onLocalPage = !onYouTube && (isOfflinePage() || onDownloadsPage)
   if (!onYouTube && !onLocalPage) return
 
   // 1. 主世界 hook：要在 YouTube 脚本执行前完成，放在顶层
@@ -51,6 +55,7 @@ export function startMainPage() {
   jsb.insertCSS(mainCss)
   jsb.insertCSS(homeGridCss)
   jsb.insertCSS(fixedButtonsCss)
+  jsb.insertCSS(downloadButtonCss)
   jsb.insertCSS(zoomTipCss)
   jsb.insertCSS(platform.css)
   if (platform.hasWindowControls) jsb.insertCSS(controlsCss)
@@ -96,6 +101,11 @@ export function startMainPage() {
       void jsb.invoke('settings:set', { mainTheme: next })
     },
   })
+  // 下载按钮和下载列表（specs/download-videos.md 9.2）；管理页上显示为按下状态，点击回到页面顶部
+  attachMainDownloadButton(nav.downloadsButton(), {
+    onDownloadsPage,
+    scrollTop: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
+  })
   // 右下角"打开播放页"、"回到顶部"悬浮按钮（docs 7.10）
   initFixedButtons()
   // Shorts 右上角"在播放页中打开"（docs 7.14）
@@ -114,8 +124,8 @@ export function startMainPage() {
       const isB = e.key === 'b' || e.key === 'B'
       const isG = e.key === 'g' || e.key === 'G'
       if (!isB && !isG) return
-      // 搜索框、评论框等输入位置不响应单字母快捷键
-      if (isEditable(e.target)) return
+      // 搜索框、评论框等输入位置不响应单字母快捷键。管理页的内容在 closed Shadow DOM 里，事件目标是宿主，要单独问
+      if (isEditable(e.target) || (onDownloadsPage && downloadsPageEditing())) return
       e.stopImmediatePropagation()
       e.preventDefault()
       // 长按只处理一次，否则最大化会来回切换；Shorts 等页面全屏时 G 不处理（主进程按窗口全屏再判断一次）
@@ -129,6 +139,8 @@ export function startMainPage() {
   whenRoot(() => {
     // 本地页面（启动页、网络错误提示页）使用主界面主题，首帧、窗口底色一致（docs 11.3）
     if (onLocalPage) document.documentElement.toggleAttribute('dark', platform.theme === 'dark')
+    // 管理页会在主题切换后原地重新加载，窗口创建时传入的主题已经过时：按设置和系统主题算（download 10.3"主题跟随主界面主题"）
+    if (onDownloadsPage) followMainTheme()
     // 三键要挂在 body 里：挂在 <html> 下（body 之外）时 Chromium 不会把它的 no-drag 从 masthead
     // 拖拽区域里减掉，按钮会被当成标题栏，没有 hover、点击变成拖动窗口（Windows 三键点不了）
     if (platform.hasWindowControls) whenBody(() => document.body.append(buildWindowControls('fixed')))
@@ -151,7 +163,10 @@ export function startMainPage() {
     })
   }
 
-  if (onLocalPage) {
+  if (onDownloadsPage) {
+    // 下载管理页（specs/download-videos.md 10.3）
+    startDownloadsPage()
+  } else if (onLocalPage) {
     initOfflinePage((tab, from) => {
       // 网络错误提示页的"打开网络设置"预设选中"自定义"代理，用户填好地址点"应用"后才保存
       modal.open(tab, { proxyMode: 'custom' })
@@ -175,3 +190,21 @@ export function startMainPage() {
   }
 }
 
+/** 本地页面上按"主界面主题"设置决定 html[dark]：固定浅色 / 深色，或跟随系统（prefers-color-scheme 和 nativeTheme 一致） */
+function followMainTheme() {
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  let mode: 'system' | 'light' | 'dark' = 'system'
+  const apply = () => document.documentElement.toggleAttribute('dark', mode === 'dark' || (mode === 'system' && media.matches))
+  media.addEventListener('change', apply)
+  jsb.on('settings:changed', (s) => {
+    mode = s.mainTheme
+    apply()
+  })
+  void jsb
+    .invoke('settings:get')
+    .then((s) => {
+      mode = s.mainTheme
+      apply()
+    })
+    .catch(() => {})
+}

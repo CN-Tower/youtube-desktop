@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <!-- 管理页不加载任何远程资源，只放行 data: 图片（本地缩略图），断网时显示正常（download 10.4） -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:" />
+    <title>YouTube Desktop</title>
+    <style>
+      /* 颜色跟随 html[dark]：主窗口 preload 按记住的主题在首帧之前设置，和网络错误页（offline.html）一致 */
+      :root {
+        color-scheme: light;
+        --bg: #ffffff;
+        --fg: #0f0f0f;
+      }
+      html[dark] {
+        color-scheme: dark;
+        --bg: #0f0f0f;
+        --fg: #f1f1f1;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        font-size: 14px;
+      }
+      /* 顶部 56px 的客户端 header（拖拽区域、导航按钮、Windows 三键）由主窗口 preload 挂上，页面内容从它下面开始 */
+      body {
+        box-sizing: border-box;
+        padding-top: 56px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 页面内容由 src/render/downloads 挂在这里的 closed Shadow DOM 里（download 10.3） -->
+    <main id="ytdc-downloads"></main>
+  </body>
+</html>

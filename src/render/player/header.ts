@@ -9,8 +9,9 @@ const TITLE_GAP = 80
 
 /**
  * 播放页 48px header（docs 8.3）：左侧回到主界面、后退 / 前进 / 刷新（单窗口模式在"关闭当前页"右边），中间标题，右侧固定、小窗，Windows 再加三键。
+ * extra 是固定按钮左边的按钮：YouTube 播放页为下载，本地播放页为在线观看（specs/download-videos.md 9.1、11.3）。
  */
-export function initPlayerHeader() {
+export function initPlayerHeader(opts: { extra?: HTMLElement[] } = {}) {
   const home = h('button', { class: 'ytdc-ph-home', type: 'button', title: t('backToMainShortcut'), 'aria-label': t('backToMain') }, icon(ICONS.home, 20), t('backToMain'))
   const closePage = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-close-page', title: t('closeCurrentPage'), path: ICONS.close, size: 20 })
   const back = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-nav', title: t('back'), path: ICONS.back, size: 20 })
@@ -21,7 +22,7 @@ export function initPlayerHeader() {
   const settings = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-settings', title: t('clientSettings'), path: ICONS.settings, size: 20 })
   const title = h('div', { class: 'ytdc-ph-title' })
   const left = h('div', { class: 'ytdc-ph-left' }, home, closePage, back, forward, reload)
-  const right = h('div', { class: 'ytdc-ph-right' }, pin, mini, settings)
+  const right = h('div', { class: 'ytdc-ph-right' }, ...(opts.extra ?? []), pin, mini, settings)
   if (jsb.platform.hasWindowControls) right.append(h('div', { class: 'ytdc-ph-sep' }), buildWindowControls('inline'))
   const header = h('div', { id: 'ytdc-player-header' }, left, title, right)
 

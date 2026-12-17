@@ -26,7 +26,7 @@ import { webPreferences } from './web-preferences'
 
 const SHELL_FILE = join(import.meta.dirname, '../../resources/browser.html')
 const SHELL_URL = pathToFileURL(SHELL_FILE).href
-allowLocalPage(SHELL_URL)
+allowLocalPage(SHELL_URL, ['browser'])
 
 /** 内置浏览器 header 高度（CSS px），内容视图从它下面开始（docs 17.8） */
 const HEADER_HEIGHT = 48

@@ -1081,3 +1081,13 @@ a:focus-visible {
   border-color: var(--danger);
   color: var(--danger);
 }
+
+/* ===== 下载（specs/download-videos.md 9.3）===== */
+/* 保存路径可能很长：一行显示，超出省略，鼠标悬停看不到全文时可以在"打开"里查看 */
+.row-desc.path {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}

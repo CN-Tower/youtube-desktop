@@ -26,6 +26,7 @@ import {
 import { webPreferences } from './web-preferences'
 import { openLoginWindow } from './login-window'
 import { track } from '../analytics'
+import { localPlayerOf, localPlayerUrl } from '../download/pages'
 import { LoadingView } from './loading-view'
 
 export interface OpenOptions {
@@ -65,7 +66,11 @@ const FLOAT = { width: 368, height: 207, margin: 24, minTop: 64, background: '#0
 const FLOAT_BUTTON = { width: 44, gap: 12, scrollbar: 16 }
 const BAR_HEIGHT = 48
 
+/** 同一个视频（本地播放页按记录 ID 比较，download 11.4）：同一条正在播放时只显示播放页，不重新加载 */
 function sameVideo(a: string, b: string) {
+  const la = localPlayerOf(a)
+  const lb = localPlayerOf(b)
+  if (la || lb) return !!la && !!lb && la.id === lb.id && lb.t === undefined
   const ca = classify(a)
   const cb = classify(b)
   if (ca.kind !== 'video' || cb.kind !== 'video') return false
@@ -140,6 +145,22 @@ export abstract class PlayerHost {
   protected abstract normalState(): WindowStateKeeper
   protected abstract normalMinSize(): [number, number]
   abstract open(url: string, opts: OpenOptions): Promise<void>
+
+  /**
+   * 在播放页播放已下载的视频（download 11.4）：拼出本地播放页地址，走 open 的同一套流程（加载图、显示、小窗恢复），
+   * 统计 open_player 的 reason 为 local。t 为起播时间（窗口模式切换、主题切换后重新打开）
+   */
+  openLocal(id: string, opts: Partial<OpenOptions> & { t?: number } = {}) {
+    return this.open(localPlayerUrl(id, opts.t), { ...opts, reason: opts.reason ?? 'local' })
+  }
+
+  /** 当前播放页是本地播放页时返回记录 ID */
+  localRecord(): string | null {
+    const wc = this.contents()
+    if (!this.state.opened || !wc || wc.isDestroyed()) return null
+    return localPlayerOf(wc.getURL())?.id ?? null
+  }
+
   abstract goMain(): void
   /** 切到别的页面前让出前台：取消置顶等（回到主界面、B / Ctrl+Tab 切到内置浏览器都会调用） */
   abstract yieldFront(): void
@@ -588,6 +609,9 @@ export abstract class PlayerHost {
     const wc = this.contents()
     if (!this.state.opened || !wc || wc.isDestroyed()) return null
     const url = wc.getURL()
+    // 本地播放页也返回 { url, t, paused }（download 11.4）：地址用本地播放页地址，进度取页面里的 <video>
+    const local = localPlayerOf(url)
+    if (local) return this.readLocalResume(wc, local.id)
     if (classify(url).kind !== 'video') return null
     const script = `(() => {
       const v = document.querySelector('#movie_player video') || document.querySelector('#shorts-player video') || document.querySelector('video')
@@ -602,6 +626,23 @@ export abstract class PlayerHost {
     } catch (e) {
       log.warn('[player] read resume failed, only url restored:', (e as Error).message)
       return { url: classify(url).url, t: 0, paused: false }
+    }
+  }
+
+  private async readLocalResume(wc: WebContents, id: string): Promise<ResumeInfo> {
+    const script = `(() => {
+      const v = document.querySelector('video, audio')
+      return { t: Math.floor(v ? v.currentTime : 0), paused: v ? v.paused : false }
+    })()`
+    try {
+      const r = (await Promise.race([
+        wc.executeJavaScript(script, true),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1000)),
+      ])) as { t: number; paused: boolean }
+      return { url: localPlayerUrl(id), t: Number(r.t) || 0, paused: !!r.paused }
+    } catch (e) {
+      log.warn('[player] read local resume failed:', (e as Error).message)
+      return { url: localPlayerUrl(id), t: 0, paused: false }
     }
   }
 }
@@ -696,8 +737,8 @@ export class MultiWindowHost extends PlayerHost {
     const wc = win.webContents
     this.state.startPaused = !!opts.startPaused
     const already = this.state.opened && sameVideo(wc.getURL(), url)
-    // 播放页独立分区：加载前同步主分区 Cookie，PREF 用播放页主题（8.10）
-    if (!already) await syncPlayerSession()
+    // 播放页独立分区：加载前同步主分区 Cookie，PREF 用播放页主题（8.10）。本地播放页不需要 Cookie，跳过（download 11.4）
+    if (!already && !localPlayerOf(url)) await syncPlayerSession()
     if (!already) {
       this.beginLoading()
       void wc.loadURL(url)
@@ -883,8 +924,8 @@ export class SingleWindowHost extends PlayerHost {
     const wc = view.webContents
     this.state.startPaused = !!opts.startPaused
     const already = this.state.opened && sameVideo(wc.getURL(), url)
-    // 播放页独立分区：加载前同步主分区 Cookie，PREF 用播放页主题（8.10）
-    if (!already) await syncPlayerSession()
+    // 播放页独立分区：加载前同步主分区 Cookie，PREF 用播放页主题（8.10）。本地播放页不需要 Cookie，跳过（download 11.4）
+    if (!already && !localPlayerOf(url)) await syncPlayerSession()
     if (!already) {
       this.beginLoading()
       void wc.loadURL(url)

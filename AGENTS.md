@@ -50,6 +50,8 @@ tests/unit/   src/shared 的单元测试
 - `app/` 下除了 `app/README.md` 都是构建输出，不要手改，也不要提交。`app/README.md` 是随安装包分发的用户说明，直接在仓库里维护。
 - `src/index.ts` 和 Electron 版本的改动无法通过增量更新推给已安装用户（全量更新还没配 `publish`）。改这两处之前先读 [docs/updater-patch.md](docs/updater-patch.md)。
 - Electron 版本锁定为 `45.6.1`，不要顺手升级。
+- 视频下载依赖 Electron 的 `runAsNode` fuse：yt-dlp 的 JS 运行时就是客户端自己的可执行文件加 `ELECTRON_RUN_AS_NODE=1`（`src/main/download/runtime.ts`）。`electron-builder.js` 有意没有配置 fuses，不要关闭 `runAsNode`，关了下载会失效。
+- `protocol.registerSchemesAsPrivileged` 整个应用只能调用一次，在 `src/main/index.ts` 顶层（app ready 之前）。新增自定义协议要加到这同一个调用里，不要另起一次调用。
 
 **安全**（远程页面不可信）
 
@@ -58,6 +60,9 @@ tests/unit/   src/shared 的单元测试
 - IPC 通道、载荷类型、允许的调用方角色都在 `src/shared/ipc.ts` 声明，handler 在 `src/main/index.ts` 的 `registerIpc()` 里注册。载荷里带 URL 的，主进程必须用 `classify()` 再判断一次，不能直接用页面给的地址。
 - URL 路由只用 `src/shared/urls.ts` 的 `classify()`。打开外部地址只走 `nav-guard.ts` 的 `openExternal`（只允许 `https:`、`http:`、`mailto:`）。
 - 会话权限只放行全屏、剪贴板写入、DRM，不要新增。
+- 下载组件（yt-dlp、FFmpeg）由客户端直接从上游下载：GitHub 的 `yt-dlp/yt-dlp`、`yt-dlp/FFmpeg-Builds`（Windows 的 FFmpeg）和 `ffmpeg.martin-riedl.de`（macOS、Linux 的 FFmpeg）。不经过我们自己的服务器，不验签名，只按上游同一处发布的 SHA-256 校验文件比对；重定向地址要通过 `src/shared/components.ts` 的解析函数校验。来源表集中在 `src/shared/components.ts`，不要在别处写死下载地址。设计和取舍见 [docs/components.md](docs/components.md)。
+- `ytdc-media` 协议的处理函数只注册在播放页分区（`src/main/download/media-protocol.ts`），不要注册到主分区：主页面、内置浏览器、登录窗口里请求 `ytdc-media://` 必须直接失败。访问权限只靠绑定 webContents 的令牌。
+- 下载功能的页面拿不到文件路径：播放、打开、在文件夹中显示、删除都只传记录 ID，路径在主进程里查；保存位置只能通过 `download:choose-dir` 的原生对话框修改，`settings:set` 拒绝 `download.dir`。
 - 日志不能记录 Cookie、账号信息和完整请求头，地址只记录路径或 origin。
 
 **页面注入**
@@ -78,6 +83,8 @@ tests/unit/   src/shared 的单元测试
 | 适配 YouTube 改版 | 先看日志里的 `[nav] fallback … hit` 和 `[page:*]` 告警定位失效点；选择器改 `src/render/shared/selectors.ts`，布局改 `src/render/shared/css/*.css`，站内跳转识别改 `src/render/shared/main-world-hook.ts`，URL 规则改 `src/shared/urls.ts` 并补 `tests/unit/urls.spec.ts` |
 | 新增承载页面 | 见 architecture.md 13.4：`Role` 加角色、新增 preload 入口、`registerContents`、远程页面挂 `attachNavGuard` |
 | 平台差异 | 平台判断集中在 `src/main/env.ts`（`IS_MAC`、`IS_WIN`、`UI_PLATFORM`），页面侧用 `jsb.platform` 分支 |
+| 下载组件的版本和来源 | yt-dlp 由客户端自动跟随 GitHub 的最新正式版，不用发版；FFmpeg 只在首次安装和"重新安装"时下载。换下载来源、平台或 zip 里的可执行文件名，改 `src/shared/components.ts` 的来源表并补 `tests/unit/components.spec.ts`，见 [docs/components.md](docs/components.md) |
+| 适配 yt-dlp 输出 / 错误措辞 | `src/shared/download.ts` 的 `parseLine`（进度和结果行）、`classifyError`（错误码规则）、`buildArgs`（参数），用真实输出补 `tests/unit/download.spec.ts` 的样例 |
 
 ## 在真实应用里验证
 
@@ -92,6 +99,8 @@ tests/unit/   src/shared 的单元测试
 | `YTDC_UI_PLATFORM=win32` | 在 Mac 上预览 Windows 的注入 UI |
 
 自动化驱动应用的做法：先 `pnpm build:vite`，再用 Playwright 的 `_electron.launch({ args: ['.'], env: { ...process.env, YTDC_INACTIVE: '1', YTDC_USER_DATA: <临时目录> } })` 启动，在临时目录预写 `config.json` 指定设置（如代理、窗口模式）。仓库里的 `.tmp-theater-inspect.mjs` 是一个完整示例。脚本和截图放到 `/tmp` 之类的临时目录，用完删掉。
+
+下载功能的验证（组件安装、下载、暂停 / 继续 / 取消、管理页、本地播放、`ytdc-media` 访问控制）用 `verify-download` skill，组件按真实上游安装（走 `YTDC_PROXY`）。跑之前在设置里把 `download.dir` 指到临时目录，不要写进用户的下载目录。
 
 应用日志在 `userData/logs/main.log`（macOS 默认是 `~/Library/Application Support/YouTube Desktop/logs/main.log`，用了 `YTDC_USER_DATA` 时在该目录下）。
 

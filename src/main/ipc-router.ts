@@ -19,6 +19,8 @@ export interface Caller {
   role: Role
   /** 调用方所在的原生窗口。单窗口模式的播放视图登记为主窗口（docs 10 末尾）。 */
   host: BrowserWindow | null
+  /** 调用方是已登记的本地页面时为它的 file:// 地址（不含查询参数），YouTube 页面为空 */
+  localPage?: string
 }
 
 interface Entry {
@@ -28,17 +30,23 @@ interface Entry {
 
 const registry = new Map<number, Entry>()
 
-/** 本地页面（网络错误提示页）的 file:// 地址：主窗口角色在这个页面上也可以调用 IPC */
-const localPages = new Set<string>()
-export function allowLocalPage(fileUrl: string) {
-  localPages.add(fileUrl)
+/**
+ * 本地页面的 file:// 地址和允许在上面调用 IPC 的角色（download 10.5）：网络错误提示页、管理页只能以主页面身份调用，
+ * 壳页只能以浏览器身份调用，本地播放页只能以播放页身份调用
+ */
+const localPages = new Map<string, readonly Role[]>()
+export function allowLocalPage(fileUrl: string, roles: readonly Role[]) {
+  localPages.set(fileUrl, roles)
 }
-function isAllowedLocalPage(url: string) {
+/** 地址是已登记的本地页面时返回它的登记地址（去掉查询参数和 hash） */
+function localPageOf(url: string): string | undefined {
   try {
     const u = new URL(url)
-    return u.protocol === 'file:' && localPages.has(`${u.origin === 'null' ? 'file://' : u.origin}${u.pathname}`)
+    if (u.protocol !== 'file:') return undefined
+    const key = `${u.origin === 'null' ? 'file://' : u.origin}${u.pathname}`
+    return localPages.has(key) ? key : undefined
   } catch {
-    return false
+    return undefined
   }
 }
 
@@ -64,10 +72,10 @@ function check(channel: string, allowed: readonly Role[], event: IpcMainEvent | 
   if (!entry) return deny('unregistered sender')
   if (!allowed.includes(entry.role)) return deny(`role ${entry.role} not allowed`)
   if (!frame || frame.parent) return deny('not top-level frame')
-  const urlOk =
-    isYouTubePageUrl(frame.url) || ((entry.role === 'main' || entry.role === 'browser') && isAllowedLocalPage(frame.url))
+  const localPage = localPageOf(frame.url)
+  const urlOk = isYouTubePageUrl(frame.url) || (!!localPage && !!localPages.get(localPage)?.includes(entry.role))
   if (!urlOk) return deny(`sender url not allowed (${safeOrigin(frame.url)})`)
-  return { wc, role: entry.role, host: entry.host() }
+  return { wc, role: entry.role, host: entry.host(), localPage }
 }
 
 function safeOrigin(url: string) {

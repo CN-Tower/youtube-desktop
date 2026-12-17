@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { app, BrowserWindow, ipcMain, nativeTheme, shell, systemPreferences, type WebContents } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, protocol, shell, systemPreferences, type WebContents } from 'electron'
 import type { AdblockConfig } from '../shared/adblock'
 import { ADBLOCK_CHANNEL, LANGUAGE_CHANNEL, ZOOM_CHANNEL, type AppInfo, type Role, type SettingsSetResult, type SettingsTab } from '../shared/ipc'
 import type { Language } from '../shared/i18n'
@@ -13,10 +13,13 @@ import { appState } from './app-state'
 import { configureLoginItem } from './autostart'
 import { applyBossKey, initBossKey, isBossKeyActive, startBossKeyRecording, stopBossKeyRecording } from './boss-key'
 import { attachDevToolsShortcut, initDevMode, isDevModeApplied } from './devtools'
+import { DownloadService, registerDownloadIpc } from './download'
+import { MEDIA_SCHEME_PRIVILEGES } from './download/media-protocol'
+import type { DownloadsPageEntry } from '../shared/download'
 import { INACTIVE, IS_DEV, IS_MAC, UI_PLATFORM } from './env'
 import { onInvoke, onSend, push } from './ipc-router'
 import { initLog, log, logDir } from './log'
-import { buildMenu } from './menu'
+import { buildMenu, setOpenDownloadsHandler } from './menu'
 import { openExternal } from './nav-guard'
 import { syncPlayerSession } from './player-session'
 import { applyLanguageCookie, applyProxy, applySessionLanguage, effectiveProxy, playerSession, setupSession, setupUserAgent, youtubeSession } from './session'
@@ -27,7 +30,19 @@ import { deviceId, patchStatus, startPatchUpdater, takePatchApplied } from './up
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
 import { BrowserManager } from './windows/browser-host'
 import { openLoginWindow, setLoginBrowserHandler, setLoginFallback } from './windows/login-window'
-import { applyZoomToMainWindow, createMainWindow, getMainWindow, type MainWindowHooks, loadInMain, mainContents, reloadMain, showMainWindow } from './windows/main-window'
+import {
+  applyZoomToMainWindow,
+  closeDownloadsPage,
+  createMainWindow,
+  getMainWindow,
+  type MainWindowHooks,
+  loadInMain,
+  mainContents,
+  mainOnDownloadsPage,
+  openDownloadsPage,
+  reloadMain,
+  showMainWindow,
+} from './windows/main-window'
 import { PlayerManager } from './windows/player-host'
 import { initZoom, onZoomApplied, zoomPercent } from './zoom'
 
@@ -50,6 +65,9 @@ if (!app.requestSingleInstanceLock()) {
 
 setupUserAgent()
 
+// 自定义协议必须在 app ready 之前登记，而且整个应用只能调用一次：以后新增的协议加到这同一个调用里（download 11.2）
+protocol.registerSchemesAsPrivileged([MEDIA_SCHEME_PRIVILEGES])
+
 // 图形选项：禁用 GPU 加速必须在 app ready 之前调用；开发模式也只在启动时读取（docs 17.10）。
 // 读取失败时保持默认（启用 GPU 加速、关闭开发模式）
 let disableGpuApplied = false
@@ -69,7 +87,20 @@ try {
 let players: PlayerManager
 let browsers: BrowserManager | null = null
 let account: AccountService | null = null
+let downloads: DownloadService | null = null
 let mainHooks: MainWindowHooks | null = null
+
+/**
+ * 打开下载管理页（download 10.2）：单窗口模式下播放页铺满时先缩成悬浮窗，从播放页打开时多窗口把主窗口提到前面；
+ * 盖在主窗口上的内置浏览器页先收起
+ */
+function openDownloads(focus: string | undefined, entry: DownloadsPageEntry) {
+  track('open_downloads_page', { entry })
+  const player = players?.current
+  if (player && (player.mode === 'single' ? player.state.shown : entry === 'player')) player.goMain()
+  browsers?.current.hideFromMain()
+  openDownloadsPage(focus)
+}
 
 /** 启动参数、第二个实例的参数里的 YouTube 地址：视频交给播放页，其它在主窗口打开（docs 13.5） */
 function handleArgv(argv: string[]) {
@@ -409,8 +440,10 @@ function registerIpc() {
   onInvoke('app:install-update', () => installUpdate())
   onInvoke('app:patch-status', () => patchStatus())
   onInvoke('app:patch-applied', () => takePatchApplied())
-  onInvoke('app:restart', () => {
+  onInvoke('app:restart', async () => {
     log.info('[app] restart requested')
+    // app.exit 不经过 before-quit：有下载进行中时同样先确认，暂停后再重启（download 7.8）
+    if (downloads && !(await downloads.confirmExit())) return
     app.relaunch()
     app.exit(0)
   })
@@ -453,6 +486,29 @@ function registerIpc() {
   onInvoke('account:browser-login-cancel', () => acc.cancelBrowserLogin())
   onInvoke('account:import-cookies', (p) => acc.importCookies(p?.header))
   onInvoke('account:sign-out', () => acc.signOut())
+
+  // ---- 视频下载（specs/download-videos.md 第 12 节）----
+  if (downloads) registerDownloadIpc(downloads, downloadHooks)
+}
+
+/** 下载服务要用到的窗口操作（download/index.ts 的 DownloadHooks） */
+const downloadHooks: import('./download').DownloadHooks = {
+  push: (channel, payload) => {
+    push(mainContents(), channel, payload)
+    push(players?.current.contents(), channel, payload)
+  },
+  pushMain: (channel, payload) => push(mainContents(), channel, payload),
+  openLocal: (id) => void players.current.openLocal(id),
+  playingRecord: () => players?.current.localRecord() ?? null,
+  closePlayer: async () => {
+    await players.current.closePage()
+  },
+  openOnline: (url) => void players.current.open(url, { reason: 'local-online' }),
+  openDownloadsPage: (focus, entry) => openDownloads(focus, entry),
+  closeDownloadsPage: () => closeDownloadsPage(),
+  onDownloadsPage: () => mainOnDownloadsPage(),
+  playerTheme: () => effectivePlayerTheme(),
+  mainWindow: () => getMainWindow(),
 }
 
 app.on('second-instance', (_e, argv) => {
@@ -460,7 +516,12 @@ app.on('second-instance', (_e, argv) => {
   if (players) handleArgv(argv.slice(1))
 })
 
-app.on('before-quit', () => {
+app.on('before-quit', (e) => {
+  // 有下载进行中时先确认（download 7.8）：用户选"退出"后暂停任务、结束进程，再重新调用 quit
+  if (downloads && !downloads.readyToQuit(() => app.quit())) {
+    e.preventDefault()
+    return
+  }
   appState.quitting = true
   account?.dispose()
 })
@@ -515,6 +576,7 @@ app.whenReady().then(async () => {
     onFocus: () => {
       if (browsers?.current.isShownInMain()) browsers.current.focus()
       else players?.current.onMainFocus()
+      void downloads?.onMainFocus()
     },
     playerMainState: () => ({ opened: players?.current.state.opened ?? false }),
     browserMainState: () => ({ opened: browsers?.current.isOpen() ?? false }),
@@ -527,6 +589,7 @@ app.whenReady().then(async () => {
       reopenSettingsTab = null
       push(mainContents(), 'settings:open', { tab })
     },
+    openDownloads: () => openDownloads(undefined, 'shortcut'),
   }
   ipcMain.on(LANGUAGE_CHANNEL, (event) => {
     event.returnValue = settings().get().language
@@ -586,6 +649,9 @@ app.whenReady().then(async () => {
     switchWindow: () => switchWindow('browser'),
     toggleMaximize,
   })
+  downloads = new DownloadService(downloadHooks)
+  downloads.init()
+  setOpenDownloadsHandler(() => openDownloads(undefined, 'shortcut'))
   // 缩放时窗口最小尺寸、macOS 交通灯位置跟着换算（页面本身的缩放由 zoom 模块处理）
   onZoomApplied(() => {
     applyZoomToMainWindow()
@@ -630,6 +696,12 @@ app.whenReady().then(async () => {
   )
   // 只在未打包时挂上：自动化脚本用 app.evaluate 走和 settings:set 相同的路径改设置（老板键场景）
   if (IS_DEV) Object.assign(globalThis, { __ytdcSetSettings: setSettings })
+  // 下载功能的验证场景（.claude/skills/verify-download）：closed Shadow DOM 里的弹层点不到，从主进程驱动服务
+  if (IS_DEV) Object.assign(globalThis, { __ytdcDownloads: downloads, __ytdcOpenDownloads: openDownloads, __ytdcPlayers: () => players.current, __ytdcSwitchMode: async (mode: 'single' | 'multi') => {
+    const result = await players.switchMode(mode)
+    if (result.ok) browsers?.switchMode(mode)
+    return result
+  } })
   startUpdater((st) => push(mainContents(), 'update:status', st))
   startPatchUpdater((st) => push(mainContents(), 'patch:status', st))
 

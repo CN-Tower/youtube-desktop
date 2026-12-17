@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <!-- 本地播放页（specs/download-videos.md 11.3）：没有脚本来源，页面内容由播放页 preload 在隔离世界里生成；
+         媒体只能来自 ytdc-media://（令牌授权，11.2），图片只放行 data:（封面） -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src ytdc-media:" />
+    <title>YouTube Desktop</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #000;
+      }
+    </style>
+  </head>
+  <body></body>
+</html>

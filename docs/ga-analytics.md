@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `page_view` | 统计页面加载时由容器里的 GA4 配置自动上报，每次启动一次 | - |
 | `app_start` | 每次启动 | `app_version`、`platform`、`os_version`、`arch`、`language`、`window_mode`、`main_theme`、`zoom` |
-| `open_player` | 播放页打开新视频（同一视频重复打开不算） | `reason`（入口，如 `intercept`、`argv`、`player-link`、`mode-switch`）、`window_mode` |
+| `open_player` | 播放页打开新视频（同一视频重复打开不算） | `reason`（入口，如 `intercept`、`argv`、`player-link`、`mode-switch`；播放已下载的视频为 `local`，本地播放页点"在线观看"为 `local-online`）、`window_mode` |
 | `open_browser` | 内置浏览器打开页面 | `reason`（入口，如 `main-link`、`player-link`、`settings-link`、`non-app-page`）、`window_mode` |
 | `switch_window_mode` | 切换窗口模式成功 | `window_mode`（切换后的模式） |
 | `sign_in_start` | 开始登录 | `method`：`window`（登录窗口）/ `browser`（浏览器登录） |
@@ -16,8 +16,13 @@
 | `sign_in` | 浏览器登录或导入 Cookie 成功 | `method`：`browser` / `cookie` |
 | `sign_in_failed` | 浏览器登录或导入 Cookie 时验证或写入失败 | `method`、`reason`：`verify` / `write` |
 | `sign_out` | 在设置里退出登录 | - |
+| `download_start` | 新建下载任务（同一视频同一画质已在排队或进行中时不算） | `quality`：`best` / `2160` / `1440` / `1080` / `720` / `480` / `360` / `audio-m4a` / `audio-mp3` |
+| `download_done` | 下载完成 | `quality` |
+| `download_failed` | 下载失败（机器人验证自动重试后仍失败才算一次） | `quality`、`code`（错误码，见 [specs/download-videos.md](../specs/download-videos.md) 7.7，如 `bot-check`、`network`、`extractor`） |
+| `component_install` | 安装或更新下载组件（yt-dlp、FFmpeg）的结果 | `result`：`ok` / `verify`（下载的文件和上游校验文件的 SHA-256 对不上）/ `download`（下载、解压失败，或首次安装时上游访问不了）/ `selftest`（自检失败） |
+| `open_downloads_page` | 打开下载管理页 | `entry`：`bubble`（下载列表）/ `player`（播放页画质弹层）/ `offline`（网络错误页）/ `settings`（设置"下载"分组）/ `shortcut`（⌘⇧J、Ctrl+Shift+J）/ `notification`（系统通知） |
 
-参数只放客户端自己的取值。不上报视频 ID、网址、页面标题、搜索词、Cookie 和账号信息。
+参数只放客户端自己的取值。不上报视频 ID、网址、页面标题、搜索词、文件路径、Cookie 和账号信息。
 
 登录窗口里登录成功没有单独的事件：登录窗口只知道页面回到了 youtube.com，判断不了是否真的登录成功。
 

@@ -90,6 +90,15 @@ Switch modes in Settings at any time. The current video continues from the same 
 - **Navigation inside the player**: related videos, playlists and autoplay stay in the player. Channels, hashtags and other non-video pages open in the main window without interrupting playback.
 - **Ad blocking**: on by default. Video ads don't play, and ad cards on Home, Search and recommendations are hidden. You can turn it off in Settings → General.
 
+### Downloading videos
+
+- **Download from the player**: the download button in the player header lets you pick a quality (best, 2160p–360p, or audio only as M4A / MP3). The default is 1080p. Files go to your system Downloads folder; change it in Settings → Downloads. 1440p and above use VP9 / AV1, which some system players can't open; they play fine in the app.
+- **First use**: the app first downloads two components, yt-dlp and FFmpeg (about 100–230 MB depending on the platform: about 113 MB on macOS arm64, about 230 MB on Windows x64). They come straight from upstream (yt-dlp from GitHub; FFmpeg from [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de) on macOS and Linux, from GitHub on Windows), not from this project's servers, and each file is checked against the SHA-256 published upstream. After that, yt-dlp updates itself to the latest upstream release in the background. They are separate open-source programs (the yt-dlp executable is licensed under GPLv3+, FFmpeg under the GPL), downloaded at runtime and run from the command line. They are not bundled with the installer.
+- **Download list and downloads page**: the download button in the main window header shows progress and lets you pause, resume, cancel and retry. Press <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> on Windows / Linux) to open the downloads page, where you can search, filter, sort, and delete files to the Trash / Recycle Bin. When you're offline, the network error page offers "Watch downloaded videos".
+- **Play in the app**: downloaded videos play in the player page with pin, mini player and floating player, and the app remembers where you stopped.
+- **Use sign-in info for downloads**: off by default. Turning it on lets you download age-restricted or members-only videos, but it may get your Google account temporarily or permanently restricted.
+- Only download content you have the right to save. Live streams, paid and DRM content, and whole playlists are not supported. Downloading has only been tested on macOS so far.
+
 ### Personalization and system integration
 
 <img src="docs/screenshots/settings-en.png" alt="YouTube Desktop settings" />
@@ -161,11 +170,13 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 | Main window | Back / Forward | <kbd>⌘</kbd>+<kbd>[</kbd> / <kbd>⌘</kbd>+<kbd>]</kbd> | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> |
 | Main window | Reload | <kbd>⌘</kbd>+<kbd>R</kbd> | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> |
 | Main window | Open settings | <kbd>⌘</kbd>+<kbd>,</kbd> | Settings button in the header |
+| Main window | Open the downloads page | <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> |
 | Player | Back to the main window | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
 | Player | Toggle mini player | <kbd>S</kbd> | <kbd>S</kbd> |
 | Player | Exit mini player | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
 | Player | Toggle theater mode | <kbd>X</kbd> / <kbd>T</kbd> | <kbd>X</kbd> / <kbd>T</kbd> |
 | Main window / player / built-in browser | Maximize / restore the window (not in the mini player or fullscreen) | <kbd>G</kbd> | <kbd>G</kbd> |
+| Player (downloaded videos) | Play / pause, back / forward 10 s, back / forward 5 s, volume, mute, fullscreen, jump to 0%–90%, speed | <kbd>Space</kbd> / <kbd>K</kbd>, <kbd>J</kbd> / <kbd>L</kbd>, <kbd>←</kbd> / <kbd>→</kbd>, <kbd>↑</kbd> / <kbd>↓</kbd>, <kbd>M</kbd>, <kbd>F</kbd>, <kbd>0</kbd>–<kbd>9</kbd>, <kbd><</kbd> / <kbd>></kbd> | Same |
 | All windows | Zoom in / out / reset to 100% | <kbd>⌘</kbd>+<kbd>=</kbd> / <kbd>⌘</kbd>+<kbd>-</kbd> / <kbd>⌘</kbd>+<kbd>0</kbd> | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
 - Single-letter shortcuts are ignored while typing in the search box or a comment. In fullscreen, <kbd>Esc</kbd> is left to YouTube to exit fullscreen.
@@ -201,6 +212,13 @@ Yes, by default. YouTube Desktop removes ads from the player data inside the pag
 </details>
 
 <details>
+<summary><b>A download fails with "YouTube asked for verification"</b></summary>
+
+YouTube sometimes asks download requests to confirm you're not a bot. It depends on your network exit and happens more often behind proxies. The app retries twice on its own; if it still fails, try again later or switch to another proxy server. You can also turn on "Use sign-in info for downloads" in Settings → Downloads, but that may get your Google account restricted. If the message says the components may need an update, click "Check for updates" under Settings → Downloads → Components.
+
+</details>
+
+<details>
 <summary><b>Black screen, flicker or stuttering playback</b></summary>
 
 Open Settings → General, check "Disable GPU acceleration" and restart the client when prompted. If the problem persists, please [open an issue](https://github.com/CN-Tower/youtube-desktop/issues) with your log attached.
@@ -210,7 +228,7 @@ Open Settings → General, check "Disable GPU acceleration" and restart the clie
 <details>
 <summary><b>Where is my data stored, and how do I remove it completely?</b></summary>
 
-Settings, window positions, cookies and cache live in the app's data directory. The log is at `logs/main.log` inside it.
+Settings, window positions, cookies and cache live in the app's data directory. The log is at `logs/main.log` inside it, the download records are in `downloads.json`, and the download components are in `components/`. Downloaded videos themselves are in the save location you chose (your Downloads folder by default); deleting the data directory doesn't delete them.
 
 | Platform | Data directory |
 | --- | --- |
@@ -303,6 +321,7 @@ When a YouTube redesign misplaces the buttons or lets videos slip into the main 
 - [x] Installers for macOS, Windows and Linux
 - [x] Traditional Chinese interface
 - [x] Incremental updates: new versions download in the background and apply after a restart
+- [x] Video downloads, downloads page and offline viewing
 - [ ] Testing on real Windows and Linux machines
 - [ ] macOS signing and notarization, Windows code signing
 - [ ] Automatic installer updates (full updates)
@@ -323,13 +342,13 @@ When a YouTube redesign misplaces the buttons or lets videos slip into the main 
 
 ## Acknowledgements
 
-YouTube Desktop is built on these excellent open-source projects: [Electron](https://www.electronjs.org/), [electron-vite](https://electron-vite.org/), [Vue](https://vuejs.org/), [electron-builder](https://www.electron.build/), [electron-updater](https://www.electron.build/auto-update), [electron-store](https://github.com/sindresorhus/electron-store), [electron-log](https://github.com/megahertz/electron-log) and [Material Icons](https://fonts.google.com/icons).
+YouTube Desktop is built on these excellent open-source projects: [Electron](https://www.electronjs.org/), [electron-vite](https://electron-vite.org/), [Vue](https://vuejs.org/), [electron-builder](https://www.electron.build/), [electron-updater](https://www.electron.build/auto-update), [electron-store](https://github.com/sindresorhus/electron-store), [electron-log](https://github.com/megahertz/electron-log) and [Material Icons](https://fonts.google.com/icons). Downloading uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org/), which are downloaded separately on first use and distributed under their own licenses (GPLv3+ for the yt-dlp executable, GPL for FFmpeg).
 
 ## Disclaimer
 
 YouTube Desktop is an independent open-source project. It is not affiliated with, endorsed by or sponsored by YouTube or Google LLC. YouTube is a trademark of Google LLC. YouTube and its content are copyright of Google LLC and the respective creators.
 
-The license of this project covers its source code only, not any content accessed through the client. Please follow the [YouTube Terms of Service](https://www.youtube.com/t/terms) when using it. The maintainers are not responsible for any issues arising from the use of this project, including but not limited to account restrictions. If anything here is inappropriate, please reach out through [Issues](https://github.com/CN-Tower/youtube-desktop/issues).
+The license of this project covers its source code only, not any content accessed through the client, and not the yt-dlp and FFmpeg components used for downloading. Please follow the [YouTube Terms of Service](https://www.youtube.com/t/terms) when using it, and only download content you have the right to save. The maintainers are not responsible for any issues arising from the use of this project, including but not limited to account restrictions. If anything here is inappropriate, please reach out through [Issues](https://github.com/CN-Tower/youtube-desktop/issues).
 
 ## License
 

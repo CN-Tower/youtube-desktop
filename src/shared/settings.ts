@@ -1,4 +1,5 @@
 import { bossKeyProblem, DEFAULT_BOSS_KEY, normalizeAccelerator } from './accelerator'
+import { DEFAULT_QUALITY, isDownloadQuality, type DownloadQuality } from './download'
 import { DEFAULT_LANGUAGE, isLanguage, type Language, type MessageKey } from './i18n'
 
 export type WindowMode = 'multi' | 'single'
@@ -29,6 +30,22 @@ export interface BossKeySettings {
   accelerator: string
 }
 
+/** 同时下载的任务数 */
+export type DownloadConcurrency = 1 | 2 | 3
+
+/** 视频下载（specs/download-videos.md 第 13 节） */
+export interface DownloadSettings {
+  /** 保存目录，空字符串表示系统下载目录（app.getPath('downloads')）。只能通过 download:choose-dir 修改 */
+  dir: string
+  /** 默认画质，开始下载时选了别的画质会写回这里 */
+  quality: DownloadQuality
+  concurrency: DownloadConcurrency
+  /** 下载时使用客户端的登录信息（download 7.6），默认关闭 */
+  useAccount: boolean
+  /** 下载完成、失败时发系统通知 */
+  notify: boolean
+}
+
 export interface Settings {
   /** 2：macOS 的 closeMainWindow 默认迁移为隐藏到托盘 */
   version: 2
@@ -54,6 +71,7 @@ export interface Settings {
   /** 老板键，默认打开，组合键默认 Control+Shift+V */
   bossKey: BossKeySettings
   proxy: ProxySettings
+  download: DownloadSettings
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -70,15 +88,26 @@ export const DEFAULT_SETTINGS: Settings = {
   adBlock: true,
   bossKey: { enabled: true, accelerator: DEFAULT_BOSS_KEY },
   proxy: { mode: 'system', url: '' },
+  download: { dir: '', quality: DEFAULT_QUALITY, concurrency: 2, useAccount: false, notify: true },
 }
 
 /**
  * 设置 modal 可以通过 settings:set 修改的字段。windowMode 只能走 window-mode:set（docs 10）。
- * bossKey 可以只改其中一项（开关或组合键）
+ * bossKey 可以只改其中一项（开关或组合键）。download 不含 dir：保存位置只能来自主进程的原生对话框（download 13）
  */
 export type SettingsPatch = Partial<
   Pick<Settings, 'closeMainWindow' | 'mainTheme' | 'playerTheme' | 'zoom' | 'launchAtLogin' | 'disableGpu' | 'devMode' | 'language' | 'adBlock' | 'proxy'>
-> & { bossKey?: Partial<BossKeySettings> }
+> & { bossKey?: Partial<BossKeySettings>; download?: Partial<Omit<DownloadSettings, 'dir'>> }
+
+export function isDownloadConcurrency(v: unknown): v is DownloadConcurrency {
+  return v === 1 || v === 2 || v === 3
+}
+
+/** 保存目录必须是绝对路径（macOS / Linux 以 / 开头，Windows 为盘符或 UNC 路径）；空字符串为系统下载目录 */
+export function isAbsoluteDir(v: unknown): v is string {
+  if (typeof v !== 'string' || v.length > 1024 || /[\0\r\n]/.test(v)) return false
+  return v.startsWith('/') || /^[A-Za-z]:[\\/]/.test(v) || /^\\\\[^\\]+\\[^\\]+/.test(v)
+}
 
 const PROXY_RE = /^(https?|socks5?):\/\/(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+):(\d{1,5})$/
 
@@ -100,7 +129,7 @@ export type PatchResult = { ok: true; settings: Settings } | { ok: false; error:
 export function applySettingsPatch(current: Settings, patch: unknown): PatchResult {
   if (!patch || typeof patch !== 'object') return { ok: false, error: 'settingsErrorFormat' }
   const p = patch as Record<string, unknown>
-  const next: Settings = { ...current, proxy: { ...current.proxy }, bossKey: { ...current.bossKey } }
+  const next: Settings = { ...current, proxy: { ...current.proxy }, bossKey: { ...current.bossKey }, download: { ...current.download } }
 
   if ('closeMainWindow' in p) {
     if (p.closeMainWindow !== 'quit' && p.closeMainWindow !== 'tray') return { ok: false, error: 'settingsErrorCloseMainWindow' }
@@ -165,6 +194,28 @@ export function applySettingsPatch(current: Settings, patch: unknown): PatchResu
     }
     next.proxy = { mode, url }
   }
+  if ('download' in p) {
+    const d = p.download as Record<string, unknown> | null
+    if (!d || typeof d !== 'object') return { ok: false, error: 'settingsErrorDownload' }
+    // 保存位置只能走 download:choose-dir（主进程弹原生对话框），页面不能指定任意路径
+    if ('dir' in d) return { ok: false, error: 'settingsErrorDownload' }
+    if ('quality' in d) {
+      if (!isDownloadQuality(d.quality)) return { ok: false, error: 'settingsErrorDownload' }
+      next.download.quality = d.quality
+    }
+    if ('concurrency' in d) {
+      if (!isDownloadConcurrency(d.concurrency)) return { ok: false, error: 'settingsErrorDownload' }
+      next.download.concurrency = d.concurrency
+    }
+    if ('useAccount' in d) {
+      if (typeof d.useAccount !== 'boolean') return { ok: false, error: 'settingsErrorDownload' }
+      next.download.useAccount = d.useAccount
+    }
+    if ('notify' in d) {
+      if (typeof d.notify !== 'boolean') return { ok: false, error: 'settingsErrorDownload' }
+      next.download.notify = d.notify
+    }
+  }
   return { ok: true, settings: next }
 }
 
@@ -172,7 +223,12 @@ export function applySettingsPatch(current: Settings, patch: unknown): PatchResu
 export function normalizeSettings(raw: unknown): { settings: Settings; fixed: string[] } {
   const fixed: string[] = []
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  const s: Settings = { ...DEFAULT_SETTINGS, proxy: { ...DEFAULT_SETTINGS.proxy }, bossKey: { ...DEFAULT_SETTINGS.bossKey } }
+  const s: Settings = {
+    ...DEFAULT_SETTINGS,
+    proxy: { ...DEFAULT_SETTINGS.proxy },
+    bossKey: { ...DEFAULT_SETTINGS.bossKey },
+    download: { ...DEFAULT_SETTINGS.download },
+  }
   if (r.windowMode === 'multi' || r.windowMode === 'single') s.windowMode = r.windowMode
   else if (r.windowMode !== undefined) fixed.push('windowMode')
   if (r.closeMainWindow === 'quit' || r.closeMainWindow === 'tray') s.closeMainWindow = r.closeMainWindow
@@ -212,5 +268,21 @@ export function normalizeSettings(raw: unknown): { settings: Settings; fixed: st
       s.proxy = { mode, url }
     } else fixed.push('proxy')
   } else if (proxy !== undefined) fixed.push('proxy')
+  // 旧配置里没有下载设置：读出来是默认值，不需要迁移（download 13）。各项分别校验，一项坏了不影响其它项
+  const download = r.download as Record<string, unknown> | undefined
+  if (download && typeof download === 'object') {
+    let bad = false
+    if (download.dir === '' || isAbsoluteDir(download.dir)) s.download.dir = download.dir as string
+    else if (download.dir !== undefined) bad = true
+    if (isDownloadQuality(download.quality)) s.download.quality = download.quality
+    else if (download.quality !== undefined) bad = true
+    if (isDownloadConcurrency(download.concurrency)) s.download.concurrency = download.concurrency
+    else if (download.concurrency !== undefined) bad = true
+    if (typeof download.useAccount === 'boolean') s.download.useAccount = download.useAccount
+    else if (download.useAccount !== undefined) bad = true
+    if (typeof download.notify === 'boolean') s.download.notify = download.notify
+    else if (download.notify !== undefined) bad = true
+    if (bad) fixed.push('download')
+  } else if (download !== undefined) fixed.push('download')
   return { settings: s, fixed }
 }
