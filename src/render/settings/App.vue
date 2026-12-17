@@ -609,6 +609,8 @@ function openLink(url: string) {
               </svg>
             </span>
             {{ t(tabDef.label) }}
+            <!-- 增量包下载好、下次启动生效时（docs/updater-patch.md），和 header 设置按钮上的小红点一起显示 -->
+            <span v-if="tabDef.id === 'about' && patch.ready" class="tab-badge" role="img" :aria-label="t('patchReady')"></span>
           </button>
           <div class="tabs-foot"><span class="dot on"></span>{{ t('applied') }}</div>
         </nav>
@@ -1153,9 +1155,19 @@ function openLink(url: string) {
             <span class="hero-mark" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z" /></svg>
             </span>
-            <div>
+            <div class="hero-text">
               <h3>{{ info?.name ?? 'YouTube Desktop' }}</h3>
               <p>{{ t('version') }} {{ info?.version ?? '-' }}</p>
+              <p v-if="updateText" class="hero-status">{{ updateText }}</p>
+              <p v-if="patch.ready" class="hero-status">{{ t('patchReadyVersion', { version: patch.version ?? '' }) }}</p>
+            </div>
+            <!-- 更新操作放在卡片右侧，状态文字在左侧版本号下面 -->
+            <div class="hero-actions">
+              <button type="button" class="btn secondary" :disabled="update.state === 'checking'" @click="checkUpdate()">{{ t('checkForUpdates') }}</button>
+              <button v-if="update.state === 'downloaded'" type="button" class="btn primary" @click="jsb.invoke('app:install-update')">
+                {{ t('restartAndUpdate') }}
+              </button>
+              <button v-if="patch.ready" type="button" class="btn primary" @click="restartApp()">{{ t('patchRestart') }}</button>
             </div>
           </div>
           <div class="meta-grid">
@@ -1163,17 +1175,6 @@ function openLink(url: string) {
             <span>Electron</span><strong>{{ info?.electron }}</strong>
             <span>Chromium</span><strong>{{ info?.chrome }}</strong>
             <span>{{ t('deviceId') }}</span><strong class="device-id">{{ info?.deviceId }}</strong>
-          </div>
-          <div class="update-row">
-            <button type="button" class="btn secondary" :disabled="update.state === 'checking'" @click="checkUpdate()">{{ t('checkForUpdates') }}</button>
-            <button v-if="update.state === 'downloaded'" type="button" class="btn primary" @click="jsb.invoke('app:install-update')">
-              {{ t('restartAndUpdate') }}
-            </button>
-            <span class="status">{{ updateText }}</span>
-          </div>
-          <div v-if="patch.ready" class="update-row">
-            <button type="button" class="btn primary" @click="restartApp()">{{ t('patchRestart') }}</button>
-            <span class="status">{{ t('patchReadyVersion', { version: patch.version ?? '' }) }}</span>
           </div>
           <section class="section license-section">
             <h3>{{ t('licenses') }}</h3>

@@ -240,15 +240,13 @@ html[dark] .ytdc-nav-btn.ytdc-pressed { background: rgba(255, 255, 255, 0.1); }
 .ytdc-nav-btn.ytdc-loading svg { animation: ytdc-spin 0.9s linear infinite; }
 @keyframes ytdc-spin { to { transform: rotate(360deg); } }
 
-/* ===== 更新按钮：增量包下载好之后显示（docs/updater-patch.md）===== */
-/* .ytdc-nav-btn 的 display 会盖过 hidden 属性的默认样式 */
-.ytdc-nav-btn[hidden] { display: none; }
-.ytdc-update-btn {
+/* ===== 更新提示：增量包下载好之后设置按钮带小红点，下方弹出提示（docs/updater-patch.md）===== */
+.ytdc-nav-btn[data-action='settings'] {
   position: relative;
-  anchor-name: --ytdc-update-btn;
+  anchor-name: --ytdc-settings-btn;
 }
 /* 右上角小红点，白边（深色时为页面底色）把它和图标、悬停底色隔开 */
-.ytdc-update-btn::after {
+.ytdc-nav-btn.ytdc-has-update::after {
   content: '';
   position: absolute;
   top: 7px;
@@ -260,11 +258,11 @@ html[dark] .ytdc-nav-btn.ytdc-pressed { background: rgba(255, 255, 255, 0.1); }
   box-shadow: 0 0 0 1.5px #fff;
   pointer-events: none;
 }
-html[dark] .ytdc-update-btn::after { box-shadow: 0 0 0 1.5px #0f0f0f; }
+html[dark] .ytdc-nav-btn.ytdc-has-update::after { box-shadow: 0 0 0 1.5px #0f0f0f; }
 
-/* 点击更新按钮弹出的提示：popover 在顶层渲染，用 anchor positioning 放在按钮正下方，小箭头指向按钮 */
+/* 发现新版本时弹出的提示：popover 在顶层渲染，用 anchor positioning 放在设置按钮正下方，小箭头指向按钮 */
 #ytdc-update-tip {
-  position-anchor: --ytdc-update-btn;
+  position-anchor: --ytdc-settings-btn;
   position-area: bottom;
   justify-self: anchor-center;
   /* 按钮不可见时（全屏隐藏 masthead 等）一起隐藏 */

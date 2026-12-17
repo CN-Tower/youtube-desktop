@@ -56,7 +56,7 @@ YouTube Desktop loads the official YouTube website as is. It does not replace th
 | | Feature | Details |
 | :---: | --- | --- |
 | 🪟 | Native title bar | On macOS the YouTube header makes room for the traffic lights. On Windows and Linux the app draws its own minimize, maximize and close buttons. Empty header space drags the window |
-| 🧭 | Navigation buttons | Back, forward, reload, settings and theme toggle, placed right after the YouTube logo. An update button appears when a new version is ready. A permanent reload button also sits above "Back to top" in the bottom-right corner of the main window |
+| 🧭 | Navigation buttons | Back, forward, reload, settings and theme toggle, placed right after the YouTube logo. The settings button shows a red dot when a new version is ready. A permanent reload button also sits above "Back to top" in the bottom-right corner of the main window |
 | 🎯 | Main window stays quiet | Clicking a video opens it in the player. Hover previews and channel trailers don't play in the main window. Shorts are the exception: they play in the main window by default, with a button to move them into the player |
 | 🧩 | Adaptive home grid | The home feed shows 3, 4 or 5 videos per row as the window gets wider. When the guide is expanded, its width is subtracted and the grid follows the content area |
 | 🔗 | Built-in browser | External links open in a built-in browser with back, forward, reload and "Open in default browser" |
@@ -99,7 +99,7 @@ Switch modes in Settings at any time. The current video continues from the same 
 - **Zoom**: ten steps from 50% to 200%, adjustable with shortcuts.
 - **Proxy**: use system proxy settings, no proxy, or a custom HTTP / HTTPS / SOCKS5 proxy. When YouTube can't be reached, a network error page lets you open the network settings and change the proxy right there ("Custom" is preselected).
 - **System integration**: launch at login; a tray icon from startup (macOS menu bar / Windows notification area / Linux system tray); hide to tray or quit when closing the main window; a boss key (Ctrl+Shift+V by default, customizable) that hides every window and pauses playback; disable GPU acceleration if you see black screens or flicker.
-- **Updates**: new versions download in the background. When one is ready, an update button with a red dot appears in the header, and the update applies after a restart, followed by an "Updated to vx" notice. The current version is shown in the bottom-left corner of the main window.
+- **Updates**: new versions download in the background. When one is ready, the settings button in the header shows a red dot, and a tip below it says "A new version (vx) is ready. Restart to apply." The update applies after a restart, followed by an "Updated to vx" notice. The current version is shown in the bottom-left corner of the main window.
 
 ### Security and privacy
 

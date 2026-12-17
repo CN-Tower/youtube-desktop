@@ -195,6 +195,17 @@
   width: 16px;
   height: 16px;
 }
+/* "关于"文字右上角的小红点（增量包已就绪），颜色与 header 设置按钮上的一致 */
+.tab-badge {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  /* .tab 的 gap 是 9px，往回收一点贴近文字 */
+  margin-left: -6px;
+  border-radius: 50%;
+  background: #f03;
+  transform: translateY(-5px);
+}
 
 .tabs-foot {
   display: flex;
@@ -815,6 +826,23 @@
   font-size: 11.5px;
   color: var(--muted);
 }
+.hero-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.hero .hero-status {
+  margin-top: 4px;
+  color: var(--text);
+}
+/* 检查更新、立即重启：靠卡片右侧，窄窗口下按钮换行 */
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+  max-width: 50%;
+}
 .meta-grid {
   display: grid;
   grid-template-columns: 92px 1fr;
@@ -836,16 +864,6 @@
 .meta-grid > strong.device-id {
   user-select: text;
   overflow-wrap: anywhere;
-}
-.update-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-}
-.update-row .status {
-  margin: 0;
 }
 .fineprint {
   margin: 14px 0 0;

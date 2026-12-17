@@ -65,7 +65,7 @@
   "upToDate": "You're up to date",
   "restartAndUpdate": "Restart and update",
   "patchReady": "Update ready",
-  "patchReadyHint": "A new version is ready. Restart to apply.",
+  "patchReadyHint": "A new version (v{version}) is ready. Restart to apply.",
   "patchReadyVersion": "Version {version} is ready. Restart to apply.",
   "patchRestart": "Restart now",
   "patchApplied": "Updated to v{version}",

@@ -25,7 +25,7 @@ export interface NavBar {
 }
 
 /**
- * 后退、前进、刷新、设置、主题五个按钮（docs 7.5），增量包下载好之后主题按钮右边多一个更新按钮。
+ * 后退、前进、刷新、设置、主题五个按钮（docs 7.5），增量包下载好之后设置按钮带小红点，并弹出更新提示。
  *
  * preload 顶层创建，`<html>` 一出现就放进浮动 header（#ytdc-header，位置与正式 header 里的按钮组相同），
  * 页面加载中、本地页面（启动页、网络错误提示页）、没有 masthead 的页面上按钮也一直可用。
@@ -46,7 +46,7 @@ export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boole
     buttons.set(def.id, btn)
     nav.append(btn)
   }
-  nav.append(initUpdateButton())
+  const updateTip = initUpdateTip(buttons.get('settings')!)
   // 双击按钮不触发标题栏双击
   nav.addEventListener('dblclick', (e) => e.stopPropagation())
 
@@ -121,6 +121,8 @@ export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boole
       const btn = buttons.get('settings')!
       btn.classList.toggle('ytdc-pressed', pressed)
       btn.setAttribute('aria-pressed', String(pressed))
+      // 打开设置时收起更新提示，"关于"里有同样的提示和"立即重启"
+      if (pressed) updateTip.hide()
     },
     setTheme(theme) {
       const btn = buttons.get('theme')!
@@ -135,23 +137,18 @@ export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boole
 }
 
 /**
- * 更新按钮（docs/updater-patch.md）：增量包下载好、下次启动生效时显示，右上角带小红点。
- * 点击弹出提示"新版本已就绪，重启生效"和"取消""重启"两个按钮。提示用 popover（顶层渲染，点其它位置或 Esc 关闭），
- * 用 CSS anchor positioning 定位在按钮下方；按钮随 masthead 重挂载时提示跟着走。
+ * 增量更新提示（docs/updater-patch.md）：增量包下载好、下次启动生效时，设置按钮右上角显示小红点。
+ * 提示"新版本(vx)已就绪，重启生效"和"取消""重启"两个按钮放在 popover 里（顶层渲染，点其它位置或 Esc 关闭），
+ * 用 CSS anchor positioning 定位在设置按钮下方；按钮随 masthead 重挂载时提示跟着走。
  */
-// TODO 临时：固定显示更新按钮，看效果用，看完改回 false
-const FORCE_SHOW_UPDATE = false
-
-function initUpdateButton() {
-  const title = t('patchReady')
-  const btn = iconButton({ cls: 'ytdc-nav-btn ytdc-update-btn', title, path: ICONS.download, action: 'update' })
-  btn.hidden = !FORCE_SHOW_UPDATE
+function initUpdateTip(btn: HTMLButtonElement) {
+  const text = h('p', { id: 'ytdc-update-tip-text' })
   const cancel = h('button', { type: 'button', class: 'ytdc-update-tip-btn' }, t('cancel'))
   const restart = h('button', { type: 'button', class: 'ytdc-update-tip-btn ytdc-primary' }, t('restart'))
   const tip = h(
     'div',
     { id: 'ytdc-update-tip', popover: 'auto', role: 'dialog', 'aria-labelledby': 'ytdc-update-tip-text' },
-    h('p', { id: 'ytdc-update-tip-text' }, t('patchReadyHint')),
+    text,
     h('div', { class: 'ytdc-update-tip-actions' }, cancel, restart),
   )
   cancel.addEventListener('click', () => tip.hidePopover())
@@ -161,23 +158,26 @@ function initUpdateButton() {
   })
   // popover 挂在 <html> 下，点击不交给 YouTube 的页面处理
   tip.addEventListener('click', (e) => e.stopPropagation())
-  // 由浏览器处理开关：再次点击按钮时关闭，不会先被"点击外部"关掉再打开
-  btn.popoverTargetElement = tip
-  btn.popoverTargetAction = 'toggle'
-  // 只阻止冒泡，不 preventDefault（会取消 popover 的开关）
-  btn.addEventListener('click', (e) => e.stopPropagation())
   whenRoot(() => document.documentElement.append(tip))
 
-  const apply = (s: PatchStatus) => {
-    const show = FORCE_SHOW_UPDATE || s.ready
-    btn.hidden = !show
-    if (!show && tip.matches(':popover-open')) tip.hidePopover()
+  const hide = () => {
+    if (tip.matches(':popover-open')) tip.hidePopover()
   }
-  // 页面加载时读一次（设置变化、切换主题都会重新加载主页面），之后跟随推送
+  const apply = (s: PatchStatus, found: boolean) => {
+    btn.classList.toggle('ytdc-has-update', s.ready)
+    if (s.ready) btn.setAttribute('aria-description', t('patchReady'))
+    else btn.removeAttribute('aria-description')
+    if (!s.ready) return hide()
+    text.textContent = t('patchReadyHint', { version: s.version ?? '' })
+    // 只在发现新版本（主进程推送）时自动弹出：设置变化、切换主题都会重新加载主页面，加载时读到的已就绪状态只显示小红点。
+    // 设置 modal 打开着时不弹（popover 在顶层，会盖在 modal 上），"关于"上也有小红点
+    if (found && tip.isConnected && !btn.classList.contains('ytdc-pressed') && !tip.matches(':popover-open')) tip.showPopover()
+  }
+  // 页面加载时读一次，之后跟随推送
   jsb
     .invoke('app:patch-status')
-    .then(apply)
+    .then((s) => apply(s, false))
     .catch(() => {})
-  jsb.on('patch:status', apply)
-  return btn
+  jsb.on('patch:status', (s) => apply(s, true))
+  return { hide }
 }

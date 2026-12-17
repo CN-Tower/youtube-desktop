@@ -509,9 +509,8 @@ html.ytdc-win ytd-masthead #container {
 | 后退 | `webContents.navigationHistory.goBack()` | 不能后退时置灰 |
 | 前进 | `navigationHistory.goForward()` | 不能前进时置灰 |
 | 刷新 | `webContents.reload()` | 加载中图标旋转 |
-| 设置 | 打开 / 关闭设置 modal | modal 打开时保持按下态 |
+| 设置 | 打开 / 关闭设置 modal | modal 打开时保持按下态；增量包下载好、下次启动生效时右上角带小红点，发现新版本时按钮下方自动弹出"新版本(vx)已就绪，重启生效"（[updater-patch.md](updater-patch.md)） |
 | 主题 | 切换主界面主题（7.12）：当前深色切到浅色，当前浅色切到深色 | 浅色显示月亮（"切换到深色主题"），深色显示太阳 |
-| 更新 | 增量包下载好、下次启动生效时才显示（[updater-patch.md](updater-patch.md)）。点击在按钮下方弹出"新版本已就绪，重启生效"，再点一次、点其它位置或按 Esc 关闭 | 右上角小红点 |
 
 主题按钮直接修改设置里的 `mainTheme`（`jsb.invoke('settings:set', { mainTheme })`），主进程按新主题更新 PREF 并重新加载主页面。和设置弹窗里的"主界面主题"是同一个设置，持久化在 electron-store；系统跟随需要在设置里选择。
 
@@ -1459,7 +1458,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `app:restart` | 页面 → 主进程 | - | main | 设置底部"重启客户端"、"关于"里增量更新的"立即重启"：`app.relaunch()` + `app.exit(0)` |
 | `app:patch-status` | 页面 → 主进程 | - | main | 增量更新状态 `{ ready, version? }`：主页面加载、设置弹窗挂载时读取 |
 | `app:patch-applied` | 页面 → 主进程 | - | main | 增量更新后第一次启动时返回新版本号，只返回一次，其它情况返回空字符串：主页面提示"版本已更新到 vx"（docs/updater-patch.md） |
-| `patch:status` | 主进程 → 页面 | `{ ready, version? }` | - | 增量包下载好（或被撤回）时推送给主页面：header 更新按钮、"关于"里的提示 |
+| `patch:status` | 主进程 → 页面 | `{ ready, version? }` | - | 增量包下载好（或被撤回）时推送给主页面：设置按钮的小红点和弹出提示、"关于"里的小红点和提示 |
 | `app:open-folder` | 页面 → 主进程 | `{ folder: 'userData' \| 'logs' }` | main | 设置"开发"分组：用系统文件管理器打开目录，返回 `{ ok, error? }`（17.10） |
 | `account:get` | 页面 → 主进程 | - | main | 返回 `{ signedIn, browser, task }`（17.9） |
 | `account:sign-in` | 页面 → 主进程 | - | main | 默认登录方式：打开独立登录窗口 |

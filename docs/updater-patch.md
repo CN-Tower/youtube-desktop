@@ -50,7 +50,7 @@ flowchart LR
     D -.-> E
 ```
 
-下载完成后，主界面 header 主题按钮右边出现更新按钮（右上角小红点），点击提示"新版本已就绪，重启生效"；设置"关于"里显示"新版本 x 已就绪，重启生效"和"立即重启"按钮（见下文"界面提示"）。不重启的话，下次启动时生效。macOS 上关掉窗口应用不会退出，要退出应用（⌘Q）再打开。
+下载完成后，主界面 header 的设置按钮右上角出现小红点，按钮下方自动弹出"新版本(vx)已就绪，重启生效"；设置"关于"里显示"新版本 x 已就绪，重启生效"和"立即重启"按钮（见下文"界面提示"）。不重启的话，下次启动时生效。macOS 上关掉窗口应用不会退出，要退出应用（⌘Q）再打开。
 
 ## 发布增量包
 
@@ -270,9 +270,9 @@ sequenceDiagram
 
 | 位置 | 显示 | 代码 |
 | --- | --- | --- |
-| 主界面 header | 主题按钮右边的更新按钮，右上角小红点。点击在按钮下方弹出"新版本已就绪，重启生效"（popover，再点一次、点其它位置或按 Esc 关闭） | `src/render/main/masthead.ts` 的 `initUpdateButton`，样式在 `main.css` |
+| 主界面 header | 设置按钮右上角的小红点。收到 `patch:status` 推送（发现新版本）时在设置按钮下方自动弹出"新版本(vx)已就绪，重启生效"和"取消""重启"（popover，点其它位置或按 Esc 关闭）；页面加载时读到的已就绪状态只显示小红点，不弹出（修改设置、切换主题会重新加载主页面）；设置打开着时不弹出，打开设置时收起 | `src/render/main/masthead.ts` 的 `initUpdateTip`，样式在 `main.css` |
 | 主界面左下角 | 正在运行的版本号 `v<版本>`（`app:info` 的 `version`，运行增量包时是增量版本）。盖在 YouTube 左侧导航上（z-index 2029：高于常驻侧栏 2021、迷你导航 2028，低于展开的导航抽屉 2030），不响应鼠标 | `src/render/main/version.ts` 的 `initVersionLabel`，样式在 `main.css` |
-| 设置"关于" | "检查更新"下面一行："立即重启"按钮和"新版本 x 已就绪，重启生效"。"立即重启"走 `app:restart`（`app.relaunch()` + `app.exit(0)`） | `src/render/settings/App.vue` |
+| 设置"关于" | 左侧"关于"文字右上角的小红点。顶部 YouTube Desktop 卡片：右侧"检查更新"旁边多一个"立即重启"按钮，左侧版本号下面显示"新版本 x 已就绪，重启生效"。"立即重启"走 `app:restart`（`app.relaunch()` + `app.exit(0)`） | `src/render/settings/App.vue` |
 
 ```mermaid
 sequenceDiagram
@@ -286,7 +286,7 @@ sequenceDiagram
     Note over U: 下载完成，或者 version 被改回正在运行的版本
     U->>M: 就绪状态变化
     M-->>P: push patch:status
-    P->>P: 显示 / 隐藏更新按钮和"关于"里的提示
+    P->>P: 显示 / 隐藏小红点和"关于"里的提示，发现新版本时弹出提示
     P->>M: 点"立即重启"：invoke app:restart
     M->>M: app.relaunch()，app.exit(0)
 ```

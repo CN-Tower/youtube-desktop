@@ -23,7 +23,7 @@ import { isJustUpdated, parsePatches, patchUrl, pickPatch, type PatchContext } f
  * 开发环境默认不检查；YTDC_PATCH_URL 指向一个 update.json 时检查并下载（可以用 http），用来调试下载流程，
  * 开发环境下 app/index.js 不会加载下载的增量包。
  *
- * 增量包下载好之后，主界面 header 显示更新按钮，设置"关于"里显示提示和"立即重启"（patchStatus / patch:status）。
+ * 增量包下载好之后，主界面 header 的设置按钮带小红点并弹出提示，设置"关于"里显示提示和"立即重启"（patchStatus / patch:status）。
  */
 
 const UPDATE_JSON = 'https://cntower.org.cn/youtube/update.json'

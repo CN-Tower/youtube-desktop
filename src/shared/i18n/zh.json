@@ -65,7 +65,7 @@
   "upToDate": "已是最新版本",
   "restartAndUpdate": "重启并更新",
   "patchReady": "新版本已就绪",
-  "patchReadyHint": "新版本已就绪，重启生效",
+  "patchReadyHint": "新版本(v{version})已就绪，重启生效",
   "patchReadyVersion": "新版本 {version} 已就绪，重启生效",
   "patchRestart": "立即重启",
   "patchApplied": "版本已更新到 v{version}",
