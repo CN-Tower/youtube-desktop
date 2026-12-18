@@ -232,6 +232,10 @@ export interface InvokeChannels {
   'download:check-components': { args: { force?: boolean } | void; result: ComponentsState }
   /** 设置"下载 → 组件"里点安装目录：在系统文件管理器里打开 */
   'download:open-component-dir': { args: { name: ComponentName }; result: void }
+  /** 手动下载：弹出文件选择框，按上游 SHA-256 校验选中的 zip 后安装（设置 → 下载 → 组件） */
+  'download:import-component': { args: { name: ComponentName }; result: { ok: boolean; canceled?: boolean } }
+  /** 手动下载：在系统默认浏览器里打开发布页（地址由主进程按来源表生成） */
+  'download:open-component-page': { args: { name: ComponentName }; result: void }
   'download:probe': { args: { url: string }; result: ProbeResult }
   /** force：磁盘空间可能不足时用户选了"仍然下载" */
   'download:start': { args: { url: string; quality: DownloadQuality; force?: boolean }; result: DownloadStartResult }
@@ -376,6 +380,8 @@ export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
   'download:install-components': BOTH,
   'download:check-components': MAIN,
   'download:open-component-dir': MAIN,
+  'download:import-component': MAIN,
+  'download:open-component-page': MAIN,
   'download:probe': BOTH,
   'download:start': BOTH,
   'download:list': BOTH,
@@ -401,12 +407,15 @@ export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
 export const ARG_PLATFORM = '--ytdc-platform='
 /** macOS 交通灯三个按钮的总宽（pt） */
 export const ARG_TL_WIDTH = '--ytdc-tl-width='
-/** 窗口创建时的主题，本地页面（启动页、网络错误提示页）按它取色 */
-export const ARG_THEME = '--ytdc-theme='
 /** preload 在页面加载时同步读取当前客户端语言（刷新即可切换语言） */
 export const LANGUAGE_CHANNEL = 'app:language'
 /** preload 在页面加载时同步读取当前窗口缩放比例；完整导航后窗口的 additionalArguments 是旧值，不能用来初始化 */
 export const ZOOM_CHANNEL = 'app:zoom'
+/**
+ * preload 在页面加载时同步读取主界面主题（浏览器壳页是播放窗口主题），本地页面（启动页、网络错误提示页）按它取色。
+ * 主题切换后页面重新加载，而窗口是复用的，所以不能用创建时的 additionalArguments（11.3）
+ */
+export const THEME_CHANNEL = 'app:main-theme'
 /**
  * preload 在页面加载时同步读取广告屏蔽开关（返回 AdblockConfig）。开关切换后页面重新加载，
  * 多窗口模式的播放窗口是复用的，所以不能用创建时的 additionalArguments（ad-block 4.3）

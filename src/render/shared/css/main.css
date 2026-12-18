@@ -388,7 +388,7 @@ ytd-miniplayer {
   pointer-events: none;
 }
 .ytdc-loading-img {
-  width: 220px;
+  width: 160px;
   height: auto;
   user-select: none;
   -webkit-user-drag: none;

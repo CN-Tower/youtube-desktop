@@ -885,6 +885,15 @@ export function registerDownloadIpc(svc: DownloadService, hooks: DownloadHooks) 
     const name = p?.name
     if (name === 'yt-dlp' || name === 'ffmpeg') await svc.components.openDir(name)
   })
+  onInvoke('download:import-component', async (p, caller) => {
+    const name = p?.name
+    if (name !== 'yt-dlp' && name !== 'ffmpeg') return { ok: false }
+    return svc.components.importLocal(name, caller.host)
+  })
+  onInvoke('download:open-component-page', async (p) => {
+    const name = p?.name
+    if (name === 'yt-dlp' || name === 'ffmpeg') svc.components.openManualPage(name)
+  })
   onInvoke('download:probe', (p) => svc.probe(p?.url))
   onInvoke('download:start', (p) => svc.start(p))
   onInvoke('download:list', async () => {

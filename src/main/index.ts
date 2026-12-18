@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { app, BrowserWindow, ipcMain, nativeTheme, protocol, shell, systemPreferences, type WebContents } from 'electron'
 import type { AdblockConfig } from '../shared/adblock'
-import { ADBLOCK_CHANNEL, LANGUAGE_CHANNEL, ZOOM_CHANNEL, type AppInfo, type Role, type SettingsSetResult, type SettingsTab } from '../shared/ipc'
+import { ADBLOCK_CHANNEL, LANGUAGE_CHANNEL, THEME_CHANNEL, ZOOM_CHANNEL, type AppInfo, type Role, type SettingsSetResult, type SettingsTab } from '../shared/ipc'
 import type { Language } from '../shared/i18n'
 import { applySettingsPatch } from '../shared/settings'
 import { classify, externalRedirectTarget, isShortsUrl, YOUTUBE_HOME } from '../shared/urls'
@@ -17,7 +17,7 @@ import { DownloadService, registerDownloadIpc } from './download'
 import { MEDIA_SCHEME_PRIVILEGES } from './download/media-protocol'
 import type { DownloadsPageEntry } from '../shared/download'
 import { INACTIVE, IS_DEV, IS_MAC, UI_PLATFORM } from './env'
-import { onInvoke, onSend, push } from './ipc-router'
+import { onInvoke, onSend, push, roleOf } from './ipc-router'
 import { initLog, log, logDir } from './log'
 import { buildMenu, setOpenDownloadsHandler } from './menu'
 import { openExternal } from './nav-guard'
@@ -38,6 +38,7 @@ import {
   loadInMain,
   mainContents,
   reloadMain,
+  reloadMainForSettings,
   showMainWindow,
 } from './windows/main-window'
 import { PlayerManager } from './windows/player-host'
@@ -275,7 +276,7 @@ async function applyMainTheme() {
   browsers?.current.setTheme(effectivePlayerTheme())
   if (settingsModalVisible) reopenSettingsTab = 'window'
   if (downloadsModalVisible) reopenDownloads = {}
-  reloadMain()
+  reloadMainForSettings()
   if (settings().get().playerTheme === 'follow') void players?.current.reloadForTheme()
 }
 
@@ -290,7 +291,7 @@ async function applyLanguage(language: Language) {
   refreshTray()
   if (settingsModalVisible) reopenSettingsTab = 'general'
   if (downloadsModalVisible) reopenDownloads = {}
-  reloadMain()
+  reloadMainForSettings()
   if (players.current.state.opened) void players.current.reloadForTheme()
 }
 
@@ -302,7 +303,7 @@ function applyAdblock(enabled: boolean) {
   applyAdblockNetwork(enabled)
   if (settingsModalVisible) reopenSettingsTab = 'general'
   if (downloadsModalVisible) reopenDownloads = {}
-  reloadMain()
+  reloadMainForSettings()
   if (players.current.state.opened) void players.current.reloadForTheme()
 }
 
@@ -624,6 +625,11 @@ app.whenReady().then(async () => {
   }
   ipcMain.on(LANGUAGE_CHANNEL, (event) => {
     event.returnValue = settings().get().language
+  })
+  // 主界面主题：本地页面（启动页、网络错误提示页）在 preload 里同步读取，reload 后拿到的是最新值（11.3）。
+  // 内置浏览器壳页用播放窗口主题（docs 17.8），和窗口创建时 additionalArguments 的规则一致
+  ipcMain.on(THEME_CHANNEL, (event) => {
+    event.returnValue = roleOf(event.sender) === 'browser' ? effectivePlayerTheme() : resolveMainTheme()
   })
   ipcMain.on(ZOOM_CHANNEL, (event) => {
     event.returnValue = zoomPercent()

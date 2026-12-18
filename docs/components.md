@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 适用代码 | 2026-12-17 的 `master` |
+| 适用代码 | 2026-12-18 的 `master` |
 | 读者 | 维护下载功能、排查组件安装问题的工程师 |
 | 相关文档 | 方案 [specs/download-videos.md](../specs/download-videos.md) 第 6 节（下文"download x.y"，其中"组件清单"和"签名"两部分已不再采用，见第 1 节）；客户端实现 `src/main/download/components.ts`，来源表和地址解析在 `src/shared/components.ts` |
 
@@ -62,6 +62,30 @@ flowchart TD
 - Windows 的 FFmpeg 整包用 `extractEntries` 流式取出需要的三个文件，不把 206 MB 的 zip 读进内存（实测内存约 100 MB，1s 内完成）。yt-dlp 的 onedir 包用 `extractZip` 整包解压，二者都在 `src/main/update/archive.ts`。
 - 单个文件超过 600 MB 时中止下载，防止异常响应把磁盘写满。
 
+**续传、重试和超时（2026-12-18，`src/main/download/transfer.ts`）**
+
+2026-12-18 用户反馈 Windows 的 FFmpeg 整包（约 206 MB）下载到 99% 失败后要从头再下。原来的 `downloadFile` 用一次 fetch 加 30 分钟总超时，失败时丢掉临时文件；连接正常结束但字节数不够时只会报 SHA-256 不匹配。现在：
+
+- 临时文件按期望的 SHA-256 命名为 `components/.tmp/<sha256>.part`，失败或退出都保留（启动时只清掉 7 天前、空的、旧版本随机命名的残留）。重试（包括重开客户端后）带 `Range: bytes=<已有字节>-` 从断点续传。
+- 服务器不支持 Range 返回 200 时，丢掉已有部分从头写；返回 206 时检查 `Content-Range` 的起点和总长，起点对不上或上游文件在两次请求间变了（FFmpeg-Builds 每天重建）就放弃旧的部分重来。返回 416 时先在本地算已有部分的 SHA-256，对得上直接完成。
+- 没有整个下载的总时长限制，只有"连续 60s 没收到任何字节"的空闲超时。
+- 响应头有 `Content-Length` / `Content-Range`，或调用方知道 HEAD 的体积时，收到的字节少于预期按网络中断处理（保留 `.part`、续传），不再误报校验失败。没用 HEAD 体积（`onTotal` 从响应头补上）时也能正确判断。
+- 网络错误、408 / 425 / 429 / 5xx、连接中断、半截结束自动重试，每个文件最多 4 次（含第一次），间隔 1s / 2s / 4s。完整下载后 SHA-256 仍不一致时删掉 `.part` 从头再下一次，还不对才报 `verify` 错误。
+- 解析版本、取校验文件的元数据请求（`fetchText`、`redirectTarget`）遇到网络错误也自动重试 2 次。
+- 下载成功并装好（`rename` 到版本目录）后才删对应的 `.part`；失败时保留，设置里显示已保留的字节数，重试会继续。
+- **Windows 的目录改名重试**：2026-12-18 在 Windows x64 实测，FFmpeg 解压、自检都通过后，`rename(.stage-* → <版本>)` 连续报 `EPERM: operation not permitted`，大约 3 秒后再试才成功（刚运行过的 `ffmpeg.exe` / `ffprobe.exe` 被系统短暂占用；`rm` 临时目录当时能成功）。`retryWindowsFs` 对 Windows 上版本目录的 `rename` / `rm` 遇到 `EPERM`、`EACCES`、`EBUSY` 自动重试，间隔 50 / 100 / 200 / 400 / 800 / 1500 / 2000 / 3000 / 3000 ms（约 11 秒）；其它平台和其它错误直接抛。没有这次重试时，下载和自检都成功了却报失败，旧代码还会删掉下好的文件、让用户重新下载 206 MB，正是用户反馈的"到 99% 失败"。
+
+**失败原因**
+
+`ComponentsState.error` 仍只有 `network` / `verify` / `download` / `selftest` 四类，新增 `failure` 记录具体原因：`component`、`file`、`detail`（例如 `HTTP 403 (github.com)`、`timeout: no data for 60s`、`connection closed after … of … bytes`、`SHA-256 mismatch (… bytes)`）、`downloaded`（已保留可续传的字节数）、`size`、`attempts`、`at`。`detail` 只包含主机名、文件名和字节数，不含 Cookie、请求头或带查询参数的地址。设置"下载 → 组件"和播放页画质弹层都显示类别、组件 / 文件、具体原因、保留的进度和尝试次数；后台更新 yt-dlp 失败也显示原因，下次成功装好或检查确认已是最新时清掉。
+
+**手动下载**
+
+设置"下载 → 组件"的"手动下载"区总是显示（不依赖下载计划是否解析成功，来源见 `src/shared/components.ts` 的 `componentDownloadHints`）：
+
+- 每个组件一个"打开发布页"按钮（`download:open-component-page`），主进程按来源表生成地址，走 `nav-guard.ts` 的 `openExternal` 在系统默认浏览器打开上游发布页（内置浏览器不一定能下载文件），并列出需要下载的文件名。解析过下载计划后，上面的"下载地址"一行还会列出带具体版本号的完整地址，可以选中复制。
+- 每个组件一个"从本地文件安装…"按钮（`download:import-component`），主进程弹出原生文件选择框（可多选 zip）。选中的文件按 SHA-256 和下载计划里的上游哈希匹配（不依赖文件名和顺序；macOS / Linux 的 FFmpeg 要同时选 `ffmpeg.zip` 和 `ffprobe.zip`），全部匹配后走和自动下载相同的解压、自检、切换版本流程；哈希对不上或少了文件按 `verify` 失败并指出是哪个文件。校验用的哈希仍从上游的校验文件解析，所以完全断网时这个入口也会卡在解析计划。
+
 ## 3. 本地文件
 
 ```text
@@ -70,7 +94,7 @@ userData/components/
   yt-dlp/2026.12.12/…        onedir 解压结果，.entry 记可执行文件的相对路径（yt-dlp_macos 等）
   ffmpeg/9.1/ffmpeg、ffprobe  Windows 还有 LICENSE.txt
   cache/                     yt-dlp 的 --cache-dir（播放器脚本的解算缓存）
-  .tmp/                      下载中的文件，启动时清空
+  .tmp/<sha256>.part         可续传的下载临时文件（成功后删除；失败 / 退出保留，启动时清掉 7 天前和其它残留）
 ```
 
 ## 4. 体积（2026-12-17 实测）
@@ -86,7 +110,7 @@ userData/components/
 
 Windows 的 FFmpeg 整包里还有 ffplay 和文档，只用到其中约三分之二；上游没有只含 ffmpeg、ffprobe 的包。这是不自己托管文件的代价之一，精简版 FFmpeg（方案 6.2）仍留在二期。
 
-martin-riedl 的 Linux 构建是动态链接 glibc 的（依赖 `libc.so.6`、`libstdc++.so.6` 等系统库），太旧的发行版上可能运行不了，自检会失败。Windows、Linux 都没有在真机上装过（只在 macOS 上核对了 zip 结构和解压）。
+martin-riedl 的 Linux 构建是动态链接 glibc 的（依赖 `libc.so.6`、`libstdc++.so.6` 等系统库），太旧的发行版上可能运行不了，自检会失败。2026-12-18 在 Windows x64 开发版上经代理按真实上游装过一次（yt-dlp 2026.12.12、FFmpeg `N-130113-g19ca7cf527-20261217`，约 230 MB），暴露出上面的改名 EPERM，加重试后装好、自检通过；Linux 仍未在真机上装过（只在 macOS 上核对了 zip 结构和解压）。
 
 ---
 
@@ -94,7 +118,8 @@ martin-riedl 的 Linux 构建是动态链接 glibc 的（依赖 `libc.so.6`、`l
 
 - 下载走客户端代理。国内网络开发时设 `YTDC_PROXY=<代理地址>`，组件请求和 yt-dlp 都走它。
 - 验证时用独立的 `YTDC_USER_DATA`，并在 `config.json` 里把 `download.dir` 设到临时目录，不要写进自己的下载目录。`verify-download` skill 会按真实上游安装组件；同一个数据目录只装一次，要重新验证首次安装就换一个数据目录。
-- 排查安装问题看 `main.log` 里的 `[component]`：`download <host><path>`（下载了什么）、`self test`（自检输出）、`failed (<原因>)`（`network` 上游访问不了、`verify` SHA-256 对不上、`download` 下载或解压失败、`selftest` 运行不了）。
+- 排查安装问题看 `main.log` 里的 `[component]`：`download <host><path>`（下载了什么）、`download <n>/<总次数> failed (...); retry in ...ms with ... bytes kept`（自动重试）、`server did not honor Range; restarting ...`（服务器不支持续传，从头写）、`using local files for ...`（手动选择的本地文件）、`self test`（自检输出）、`failed (<原因>): <具体原因>`（`network` 上游访问不了或连接中断、`verify` SHA-256 对不上、`download` 下载 / 写入 / 解压失败、`selftest` 运行不了）。设置里显示的 `failure.detail` 和这里的 `failed` 行是同一段原因。
+- 组件传输层的回归测试在 `tests/unit/transfer.spec.ts`：用本地 HTTP 服务器模拟正常结束但只传了一半、服务器忽略 Range、空闲超时、5xx、404、完整下载后 SHA-256 不对、416 复用已下完的 `.part`、多次失败后保留的字节数，不依赖真实上游。
 
 ## 6. 许可
 

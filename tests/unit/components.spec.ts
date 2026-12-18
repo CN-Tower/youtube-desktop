@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
+  componentDownloadHints,
   ffmpegBuildsEntries,
   ffmpegSource,
   ffmpegVersionLabel,
@@ -130,4 +131,26 @@ test('parseCurrent keeps valid versions and the previous version', () => {
   expect(parseCurrent({ 'yt-dlp': '../x', ffmpeg: 9 })).toEqual({})
   expect(parseCurrent(null)).toEqual({})
   expect(parseCurrent('x')).toEqual({})
+})
+
+test('componentDownloadHints points at the upstream release pages and names the files to download by hand', () => {
+  expect(componentDownloadHints('win32', 'x64')).toEqual([
+    { name: 'yt-dlp', page: 'https://github.com/yt-dlp/yt-dlp/releases/latest', files: ['yt-dlp_win.zip'] },
+    {
+      name: 'ffmpeg',
+      page: 'https://github.com/yt-dlp/FFmpeg-Builds/releases/tag/latest',
+      files: ['ffmpeg-master-latest-win64-gpl.zip'],
+    },
+  ])
+  expect(componentDownloadHints('win32', 'arm64')[1].files).toEqual(['ffmpeg-master-latest-winarm64-gpl.zip'])
+  expect(componentDownloadHints('darwin', 'arm64')).toEqual([
+    { name: 'yt-dlp', page: 'https://github.com/yt-dlp/yt-dlp/releases/latest', files: ['yt-dlp_macos.zip'] },
+    { name: 'ffmpeg', page: 'https://ffmpeg.martin-riedl.de/', files: ['ffmpeg.zip', 'ffprobe.zip'] },
+  ])
+  expect(componentDownloadHints('linux', 'x64')[1]).toEqual({
+    name: 'ffmpeg',
+    page: 'https://ffmpeg.martin-riedl.de/',
+    files: ['ffmpeg.zip', 'ffprobe.zip'],
+  })
+  expect(componentDownloadHints('freebsd', 'x64')).toEqual([])
 })

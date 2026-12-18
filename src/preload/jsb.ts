@@ -4,9 +4,9 @@ import { isLanguage, DEFAULT_LANGUAGE } from '../shared/i18n'
 import {
   ADBLOCK_CHANNEL,
   ARG_PLATFORM,
-  ARG_THEME,
   ARG_TL_WIDTH,
   LANGUAGE_CHANNEL,
+  THEME_CHANNEL,
   ZOOM_CHANNEL,
   type InvokeChannel,
   type InvokeChannels,
@@ -26,9 +26,14 @@ function readPlatform(): JsbPlatform {
   const name: Platform = v === 'darwin' || v === 'win32' || v === 'linux' ? v : process.platform === 'darwin' ? 'darwin' : process.platform === 'win32' ? 'win32' : 'linux'
   const tl = Number(process.argv.find((a) => a.startsWith(ARG_TL_WIDTH))?.slice(ARG_TL_WIDTH.length))
   const trafficLightWidth = Number.isFinite(tl) && tl > 0 && tl < 200 ? tl : 52
-  const themeArg = process.argv.find((a) => a.startsWith(ARG_THEME))?.slice(ARG_THEME.length)
   const prefersDark = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
-  const theme = themeArg === 'dark' || themeArg === 'light' ? themeArg : prefersDark ? 'dark' : 'light'
+  let theme: 'dark' | 'light' = prefersDark ? 'dark' : 'light'
+  try {
+    const value = ipcRenderer.sendSync(THEME_CHANNEL)
+    if (value === 'dark' || value === 'light') theme = value
+  } catch {
+    // 主进程尚未注册时按系统主题
+  }
   let language = DEFAULT_LANGUAGE
   try {
     const value = ipcRenderer.sendSync(LANGUAGE_CHANNEL)

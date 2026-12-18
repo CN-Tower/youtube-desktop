@@ -139,3 +139,36 @@
 | Windows / Linux | 2026-12-17 已从真实 zip 的中央目录核对 yt-dlp 的可执行文件名（`yt-dlp.exe`、`yt-dlp_arm64.exe`、`yt-dlp_linux`、`yt-dlp_linux_aarch64`），Windows 的 FFmpeg 整包（206 MB）在 macOS 上用 `extractEntries` 解压过；martin-riedl 的 Linux 构建动态链接 glibc，太旧的发行版可能运行不了。仍然没有在真机上跑过：安装、子进程窗口、`taskkill`、回收站、AppImage 路径 |
 | macOS 打包版 | Helper 不出 Dock 图标、Gatekeeper 是否拦截下载的二进制 |
 | 精简版 FFmpeg | 首次安装约 99~230 MB（视平台），见方案 6.2 |
+
+## 6. 2026-12-18：组件下载续传、失败原因和手动下载
+
+**起因**：Windows 的 FFmpeg 整包约 206 MB，下载到 99% 后失败，重试又从 0 开始。原来的 `downloadFile` 是一次 fetch + 30 分钟总超时，失败就丢临时文件；连接正常结束但字节数不够（例如被代理截断）时只会报 SHA-256 对不上，没有失败原因；设置里只有可以复制的下载地址，没有说明怎么手动装。
+
+**改动清单**
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/main/download/transfer.ts`（新增） | 组件文件传输层（不依赖 Electron）：`.part` 按期望 SHA-256 命名、HTTP Range 续传（200 从头写、206 检查 `Content-Range`、416 本地校验）、60s 空闲超时（不是总时长）、每文件最多 4 次自动重试（408 / 425 / 429 / 5xx、连接中断、半截结束）、完整下载后 SHA-256 不对时删掉重下一次、失败保留 `.part` 并带上已保留字节数 |
+| `src/main/download/components.ts` | `installComponent` 改用 `downloadResumable`；`.tmp/<sha256>.part` 失败 / 退出保留，启动时只清 7 天前的和其它残留，装好后删除；`ComponentsState.failure` 记录失败类别、组件、文件、具体原因、已保留字节、尝试次数；元数据请求自动重试 2 次；**Windows 上版本目录的 rename / rm 遇到 EPERM / EACCES / EBUSY 自动重试（`retryWindowsFs`，50ms 起，约 11s）**；新增 `importLocal()`（原生文件框多选 zip，按 SHA-256 匹配计划里的文件后解压、自检、切换版本）和 `openManualPage()`（系统浏览器打开发布页）；`installResolved()` 统一自动安装和本地安装的提交逻辑；失败后保留计划，设置里仍能看到下载地址 |
+| `src/shared/components.ts` | 新增 `ComponentsFailure`、`ComponentDownloadHint`、`componentDownloadHints()`（各平台手动下载的上游发布页和文件名）；`ComponentsState` 增加 `failure`、`manual` |
+| `src/shared/ipc.ts`、`src/main/download/index.ts` | 新增 `download:import-component`、`download:open-component-page`（只允许 `main`） |
+| `src/render/settings/App.vue`、`settings.css` | 组件失败原因块（类别 + 组件 / 文件 + 详情 + 已保留进度 + 自动尝试次数）；"手动下载"区（帮助、文件名、打开发布页、从本地文件安装） |
+| `src/render/download/PlayerPopover.vue`、`popover.css` | 画质弹层里也显示失败类别、具体原因、保留进度和手动下载提示 |
+| `src/shared/i18n/*.json` | 三份词表新增失败原因类别、续传说明、手动下载和文件选择框的文案 |
+| `tests/unit/transfer.spec.ts`（新增） | 本地 HTTP 服务器测试：chunked 提前正常结束后续传、服务器忽略 Range 时从头写、空闲超时后重试、5xx 重试 / 404 不重试、完整下载后 SHA-256 不对时从头再试一次、416 复用已下完的 `.part`、多次失败后保留的字节数 |
+| `tests/unit/components.spec.ts` | 覆盖 `componentDownloadHints()` 在 Windows / macOS / Linux / 不支持平台的结果 |
+| `docs/components.md`、`docs/architecture.md`、三份 README、CHANGELOG | 同步续传 / 失败原因 / 手动下载的说明 |
+
+**行为细节**
+
+- 续传按期望的 SHA-256 定位 `.part`，上游换了文件（FFmpeg-Builds 每天重建）时哈希不同，自然用新的 `.part`；同一次下载里两次响应总长不一致也会丢掉旧的部分重来。服务器不支持 Range 返回 200 时清空重写，不会把两段拼在一起。下载完成后 SHA-256 不变才算成功，成功安装到版本目录后才删 `.part`。
+- 进度按 HEAD 拿到（或响应头补上）的总体积汇总；重试开始时先报告已有字节，进度不会从 0 跳回。失败信息 `failure.detail` 里只有主机名、文件名、状态码和字节数，不记录 Cookie、请求头和完整地址。
+- 手动下载的入口在"设置 → 下载 → 组件"里，一直显示（不受下载计划解析是否成功影响）。"从本地文件安装…"的校验仍需要上游的 SHA-256：先解析下载计划（10 分钟内的缓存可用），再弹文件框；完全断网时解析会按 `network` 失败并显示原因。选中的文件按哈希匹配，不要求文件名或顺序一致（macOS / Linux 的 FFmpeg 同时选 `ffmpeg.zip` 和 `ffprobe.zip`）。
+- **Windows 改名 EPERM（真实复现）**：在 Windows x64 开发版上按真实上游装 FFmpeg 时，下载、解压、自检都成功，`rename(.stage-* → <版本>)` 却稳定报 `EPERM: operation not permitted`（紧接着 `rm` 临时目录能成功，隔了 20 多秒重试仍复现；临时目录是空的，文件没有被长期占用）。这很可能就是用户看到的"99% 后失败、又要重新下载"：旧代码这时会删掉下载好的 zip，下次从头下 206 MB。现在对 Windows 的目录 `rename` / `rm` 遇到 `EPERM` / `EACCES` / `EBUSY` 自动重试；实测失败 6 次后（约 3 秒）第 7 次成功，安装完成。
+
+**验证**
+
+- `pnpm typecheck`：通过（tsc + vue-tsc）。
+- `pnpm test`：204 个通过、1 个跳过（新增 `transfer.spec.ts` 8 个、`components.spec.ts` 1 个）。
+- `pnpm build:vite`：通过。
+- 2026-12-18 在 Windows x64 开发版（Electron 45.6.1，独立 `YTDC_USER_DATA`，经代理）用真实上游跑首次安装：yt-dlp 2026.12.12（约 24 MB）和 FFmpeg `N-130113-g19ca7cf527-20261217`（整包约 206 MB）都安装成功，`current.json` 写入、版本目录和 `.entry` 生成、自检通过，`.tmp` 在成功后清空。第一次跑复现了上面的改名 EPERM，加重试后同一个下载好的 `.part` 被复用（未重新下载 FFmpeg）并装好。同一真实应用里确认 `session.fetch` 带 `Range: bytes=1000000-1000099` 返回 206、`Content-Range` 和 100 字节响应体，续传请求在 Electron 网络栈上可用；用真实 `yt-dlp_win.zip` 验证了按 SHA-256 匹配本地文件（正确文件通过，错文件和空选择按 verify 失败并说明文件名）以及用本地文件解压、自检、装好 yt-dlp。设置 → 下载 → 组件的"手动下载"区和失败原因块（模拟 `failure` 状态）截图确认显示正常。原生文件选择框和播放页画质弹层没有用真实点击验证；续传 / 截断 / 空闲超时 / 校验由 `tests/unit/transfer.spec.ts` 的本地 HTTP 服务器用例覆盖。

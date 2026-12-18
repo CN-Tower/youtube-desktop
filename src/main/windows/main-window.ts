@@ -135,6 +135,33 @@ export function reloadMain() {
   } else wc.reload()
 }
 
+/**
+ * 设置变化（主题、语言、广告屏蔽）后刷新主页面：
+ * - YouTube 页面：重新加载当前页面，和 reloadMain 一样；
+ * - 网络错误提示页：直接重新加载提示页本身（保留错误信息和查询参数），不重新请求 targetUrl。
+ *   无网时重新请求 targetUrl 可能挂起 20s（或连接层的超时）才回到提示页，看起来像设置没生效。
+ *   新主题 / 语言由页面加载时 preload 的同步通道读取，所以 reload 后立即生效（11.3、17.4）；
+ * - 启动页（YouTube 请求还在等）：重新加载启动页让新设置马上生效，加载完再请求一次 targetUrl。
+ */
+export function reloadMainForSettings() {
+  const wc = mainContents()
+  if (!wc) return
+  const url = wc.getURL()
+  if (!isOfflinePage(url) || new URL(url).searchParams.get('state') !== 'loading') {
+    wc.reload()
+    return
+  }
+  startPending = true
+  void wc
+    .loadFile(OFFLINE_FILE, { query: { state: 'loading' } })
+    .catch(() => {}) // 启动页被新的导航替换（ERR_ABORTED）
+    .finally(() => {
+      if (!startPending || wc.isDestroyed()) return
+      startPending = false
+      void wc.loadURL(targetUrl)
+    })
+}
+
 /** 播放页里点击频道、话题等：主窗口加载该地址并显示（docs 8.7） */
 export function loadInMain(url: string) {
   const win = getMainWindow()

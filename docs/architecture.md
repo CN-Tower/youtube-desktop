@@ -197,7 +197,8 @@ flowchart BT
 | `download/index.ts` | 视频下载的 `DownloadService`：任务队列、并发、去重、磁盘空间检查、进度推送节流、防休眠、系统通知、退出确认；`registerDownloadIpc()` 注册全部下载通道（6.9） |
 | `download/runner.ts` | `ProcessRun`：参数数组 spawn（不经过 shell）、按行解析 stdout / stderr、保留 stderr 最后 50 行、超时、结束进程树 |
 | `download/probe.ts` | `yt-dlp -J` 探测，按视频 ID 缓存 10 分钟，60s 超时，机器人验证时重试一次 |
-| `download/components.ts` | `ComponentManager`：从上游解析版本（重定向地址）、下载并按上游校验文件比对 SHA-256、解压、自检、版本目录切换、yt-dlp 定时检查更新（[components.md](components.md)） |
+| `download/components.ts` | `ComponentManager`：从上游解析版本（重定向地址）、下载并按上游校验文件比对 SHA-256、解压、自检、版本目录切换、yt-dlp 定时检查更新；记录失败原因（`ComponentsState.failure`）、手动下载入口和从本地 zip 校验安装（[components.md](components.md)） |
+| `download/transfer.ts` | 组件文件的传输层（不依赖 Electron）：按期望 SHA-256 命名的 `.part`、HTTP Range 续传（200 从头写、206 校验 `Content-Range`、416 本地校验）、60s 空闲超时、自动重试、完整下载后的 SHA-256 校验（`tests/unit/transfer.spec.ts`） |
 | `download/runtime.ts` | yt-dlp 的 JS 运行时路径（macOS 用 `<App> Helper`）、子进程环境变量 |
 | `download/cookies.ts` | "下载时使用登录信息"：导出 youtube.com 域的 Cookie 到临时文件（0600），任务结束删除，启动时清理残留 |
 | `download/library.ts` | 下载记录 `downloads.json`（校验、合并写入、退出前同步写）、文件是否还在、缩略图缩放与缓存 |
@@ -207,7 +208,7 @@ flowchart BT
 | `windows/loading-view.ts` | 加载图视图（15s 超时自动收起） |
 | `windows/window-state.ts` | 位置、尺寸、最大化记忆（主窗口 / 播放窗口 / 浏览器窗口 / 小窗），500ms 防抖写入，恢复时校验屏幕可见性 |
 | `windows/traffic-light.ts` | macOS 交通灯位置常量（区分 macOS 26+ 的大按钮）与显示切换 |
-| `windows/web-preferences.ts` | 按角色生成 `webPreferences`，通过 `additionalArguments` 传平台、交通灯宽度、主题 |
+| `windows/web-preferences.ts` | 按角色生成 `webPreferences`，通过 `additionalArguments` 传平台、交通灯宽度；主题、语言、缩放、广告屏蔽由 preload 在页面加载时通过同步通道读取 |
 | `session.ts` | 两个分区的权限、代理、Accept-Language、UA |
 | `player-session.ts` · `cookies.ts` | 主分区 Cookie 复制到播放页分区；Cookie 写回（区分 hostOnly） |
 | `settings.ts` · `store.ts` | 设置读写、校验、迁移、变更通知；electron-store 封装 |
@@ -216,7 +217,7 @@ flowchart BT
 | `update/` | 增量更新：拉取 update.json、命中规则、下载校验（[updater-patch.md](updater-patch.md)）；`archive.ts` 的 `extractZip`（整包）、`extractEntries`（流式取出指定文件）也给下载组件解压用 |
 | `menu.ts` · `tray.ts` · `autostart.ts` · `updater.ts` · `log.ts` · `env.ts` · `app-state.ts` | 应用菜单（仅 macOS）、托盘、开机自启、全量更新（[updater-app.md](updater-app.md)）、日志、环境开关、进程级状态 |
 
-**共享 `src/shared/`**：除了 `ipc`、`urls`、`settings`、`i18n`，下载功能的纯函数在 `download.ts`（下载地址规范化、yt-dlp 参数、输出解析与进度、错误分类、代理转换、Cookie 序列化、格式汇总、Range、下载管理的筛选排序、画质标签、续播位置、下载记录校验）、`components.ts`（组件来源表、重定向地址和校验文件的解析、组件状态）、`download-text.ts`（错误码、画质、阶段对应的词表 key）。
+**共享 `src/shared/`**：除了 `ipc`、`urls`、`settings`、`i18n`，下载功能的纯函数在 `download.ts`（下载地址规范化、yt-dlp 参数、输出解析与进度、错误分类、代理转换、Cookie 序列化、格式汇总、Range、下载管理的筛选排序、画质标签、续播位置、下载记录校验）、`components.ts`（组件来源表、重定向地址和校验文件的解析、手动下载入口 `componentDownloadHints`、组件状态和失败原因 `ComponentsFailure`）、`download-text.ts`（错误码、画质、阶段对应的词表 key）。
 
 **preload `src/preload/`**：`main.ts`、`player.ts`、`browser.ts` 各三行。调用 `installJsb(createJsb(role))` 后，再调用对应的 `startMainPage` / `startPlayerPage` / `startBrowserPage`。全部在顶层同步执行，主世界 hook 才能抢在 YouTube 脚本之前安装。
 
@@ -357,7 +358,7 @@ stateDiagram-v2
 | `SendChannels` | 页面 → 主进程，单向 | `ipcRenderer.send` | `video:open`、`player:toggle-mini`、`browser:back` |
 | `InvokeChannels` | 页面 → 主进程，有返回 | `ipcRenderer.invoke` | `settings:set`、`window-mode:set`、`app:info` |
 | `PushChannels` | 主进程 → 页面 | `webContents.send` | `player:state`、`nav:state`、`settings:changed`、`zoom:changed`、`main:hidden` |
-| 同步通道 | preload → 主进程，加载时读取 | `ipcRenderer.sendSync` | `app:language`、`app:zoom`、`app:adblock` |
+| 同步通道 | preload → 主进程，加载时读取 | `ipcRenderer.sendSync` | `app:language`、`app:main-theme`、`app:zoom`、`app:adblock` |
 
 每个 Send / Invoke 通道在 `SEND_ROLES` / `INVOKE_ROLES` 里声明允许的调用方角色。两张表的类型是 `Record<通道, Role[]>`，新增通道时漏写角色会编译失败。设置、账号、更新等 Invoke 通道只允许 `main`（设置 modal 只在主页面上）；播放页下载面板要用的下载通道（`download:components`、`install-components`、`probe`、`start`、`list`、`control`、`play`、`storage`、`thumb`、`delete-file`）同时开放给 `player`，本地播放页的 `local:open` 只开放给 `player`。
 
@@ -383,7 +384,8 @@ flowchart TD
 - `caller.host` 是调用方所在的原生窗口。单窗口模式下播放视图的 host 是主窗口，所以 `window:minimize` 等窗口操作对两种模式都成立。
 - `window:toggle-maximize`（Windows 三键的最大化按钮、主页面和播放页的 G 键）和内置浏览器 `before-input-event` 里的 G 键都调用 `toggleMaximize(host)`：窗口全屏、最小化，或者是播放页正处于小窗的窗口时不处理（方案 7.16）。
 - 同一个通道可以按调用方角色分派。例如 `window:close` 的调用方是主页面时关闭主窗口；是播放页或壳页时先关闭对应页面，单窗口模式下再按"关闭主窗口时"设置处理主窗口。`window:switch` 按调用方角色确定当前页面，再切到下一个打开着的页面（主界面 → 播放页 → 内置浏览器，方案 7.11）。
-- 同步通道 `app:language`、`app:zoom` 直接用 `ipcMain.on` 注册，不经过校验，只返回语言和缩放比例两个非敏感值。
+- 同步通道 `app:language`、`app:main-theme`、`app:zoom`、`app:adblock` 直接用 `ipcMain.on` 注册，不经过校验，只返回语言、主题、缩放比例和广告屏蔽开关等非敏感值。`app:main-theme` 按调用方角色返回：内置浏览器壳页是播放窗口主题，其它页面是主界面主题。
+- 设置里的手动下载通道 `download:open-component-page`（按组件名在系统浏览器打开发布页，地址由主进程按来源表生成）和 `download:import-component`（弹原生文件选择框，按上游 SHA-256 校验选中的 zip 后安装）只允许 `main`，和 `download:check-components`、`download:open-component-dir` 一样只给主页面设置 modal 用。
 
 ### 5.4 URL 分类与导航路由
 
@@ -468,7 +470,7 @@ flowchart TD
         R3 --> R4["applyLanguageCookie<br/>写回 PREF.hl"]
         R4 --> R5["configureLoginItem"]
         R5 --> R6["syncPlayerSession"]
-        R6 --> R7["注册同步通道 app:language、app:zoom"]
+        R6 --> R7["注册同步通道 app:language、app:main-theme、app:zoom、app:adblock"]
         R7 --> R8["createMainWindow<br/>先打开启动页，再加载 youtube.com"]
         R8 --> R9["按 windowMode 创建 PlayerManager、BrowserManager"]
         R9 --> R10["settings.onChange 联动<br/>registerIpc、buildMenu、initBossKey、startUpdater"]
@@ -499,11 +501,13 @@ stateDiagram-v2
     Loading --> Offline: did-fail-load，或 20s 内没有提交
     YT --> Loading: 整页导航
     Offline --> Loading: 重试、刷新、代理变更（reloadMain）
+    Offline --> Offline: 主题 / 语言 / 广告屏蔽变化（reloadMainForSettings）
 ```
 
 - 启动页和错误页是同一个本地文件，主页面 preload 在上面也挂 header、按钮和设置 modal。连不上 YouTube 时，用户仍然可以打开"网络"设置改代理。IPC 校验只对已登记的这个 `file://` 页面放行。
 - `targetUrl` 是停在本地页面时要打开的地址：启动时为首页（或启动参数里的地址），失败后为失败的地址。
 - YouTube 页面提交后，主进程从导航历史中删除本地页面，后退不会回到启动页或错误页。
+- 主题、语言、广告屏蔽变化走 `reloadMainForSettings()`：主页面是 YouTube 页面时重新加载当前页；是网络错误页时直接重新加载本地错误页（保留错误信息和查询参数），不再重新请求 `targetUrl`——无网时请求可能挂起 20s，用户会以为设置没生效；是启动页时先重新加载启动页，加载完再重新请求 `targetUrl`。重试、刷新、代理变更仍走 `reloadMain()`，会重新请求 `targetUrl`。
 
 ### 6.3 打开视频（单窗口模式，主路径）
 
@@ -750,6 +754,7 @@ sequenceDiagram
 - **失败**：`classifyError()` 从 stderr 最后 50 行的 `ERROR:` 行归纳错误码。`bot-check`（"Sign in to confirm you're not a bot"）是间歇出现的，自动重试 2 次（间隔 5s、15s）后才算失败；`extractor`、`http-403` 失败后检查一次 yt-dlp 有没有新版本（10 分钟内最多一次）。
 - **并发与进程**：设置 `download.concurrency`（1~3，默认 2）。macOS / Linux 上 yt-dlp 单独成进程组，结束时对整个组 `SIGTERM`，3s 后 `SIGKILL`；Windows 用 `taskkill /T /F`。有任务进行中时 `powerSaveBlocker` 防止休眠。
 - **退出**：`before-quit` 时有任务进行中先弹框确认，选"退出"后把任务改为已暂停、结束进程（最多等 3s）再退出；`app:restart`（`app.exit` 不经过 `before-quit`）同样先确认。
+- **组件安装**：`ComponentManager` 解析计划（版本、地址、上游 SHA-256、体积）后，用 `transfer.ts` 把文件下载到 `components/.tmp/<sha256>.part`：支持 Range 续传（失败、退出后保留，启动时只清 7 天前的残留）、60s 空闲超时（不是总时长）、最多 4 次自动重试（408 / 425 / 429 / 5xx、连接中断、半截结束；完整下载后 SHA-256 不对会从头再试一次）。解压、自检后把 `.stage-*` 改名为版本目录时，Windows 上可能因刚运行过的 exe 被短暂占用报 EPERM，`retryWindowsFs` 对 Windows 的目录改名 / 删除自动重试（50ms 起，共约 11s）。失败记录在 `ComponentsState.failure`（类别、组件 / 文件、`detail`、已保留字节、尝试次数），设置和画质弹层显示原因及可续传进度。设置 → 下载 → 组件还有"手动下载"：`download:open-component-page` 在系统浏览器打开上游发布页，`download:import-component` 弹文件框、按 SHA-256 把选中的 zip 和计划里的文件对上后走同样的解压 / 自检流程（详见 [components.md](components.md) 第 2 节）。
 - **下载面板**：播放页 header 的下载按钮（固定按钮左边）弹出下载面板（`popover="auto"` 的顶层元素，内容是 closed Shadow DOM 里的 Vue）。YouTube 播放页和本地播放页都是这个按钮和面板。面板标题行右边是"下载管理"链接（跳转图标加文字，和"下载"同一行）。
   - 没下载过：画质列表。点"下载"后面板不关，换成下载中的样子。
   - 下载中：左边封面（YouTube 页面上是 i.ytimg.com），右边状态和进度条；按钮"删除"（红色描边）和"暂停" / "继续"（`download:control` 的 `delete`、`pause`、`resume`；`delete` 结束进程、删掉中间文件并移除记录，已完成的任务不能这样删）。
@@ -829,7 +834,7 @@ flowchart LR
 | 日志 | `userData/logs/main.log` | electron-log，单文件上限 5MB |
 | 下载记录 | `userData/downloads.json` | `{ version: 1, records: [...] }`，新的在前。读出后逐条校验（`normalizeRecord`），非法的丢掉；失败、已取消的最多保留 50 条。1s 内的修改合并写入（先写临时文件再改名），退出前同步写一次。`filePath`、`dir` 只在主进程里，推给页面时去掉 |
 | 下载缩略图 | `userData/downloads/thumbs/` | yt-dlp 写的 `<记录 ID>.jpg`，以及下载管理用的缩放缓存 `<记录 ID>-480.jpg`；记录删除或移除时一起删掉 |
-| 下载组件 | `userData/components/` | `current.json`、`yt-dlp/<版本>/`、`ffmpeg/<版本>/`、`cache/`（yt-dlp 的解算缓存）、`.tmp/`（[components.md](components.md) 第 3 节） |
+| 下载组件 | `userData/components/` | `current.json`、`yt-dlp/<版本>/`、`ffmpeg/<版本>/`、`cache/`（yt-dlp 的解算缓存）、`.tmp/<sha256>.part`（可续传的下载临时文件，成功后删除，失败 / 退出保留，启动时清 7 天前的残留；[components.md](components.md) 第 3 节） |
 | 登录 Cookie 临时文件 | `os.tmpdir()/ytdc-ck-<进程号>-<随机>/cookies.txt` | 只在开启"下载时使用登录信息"的任务运行期间存在，目录 0700、文件 0600，任务结束删除；启动时清理已退出进程留下的 |
 
 `userData` 目录名跟随 `productName`，macOS 上是 `~/Library/Application Support/YouTube Desktop`。没有使用 electron-store 的 schema：schema 校验失败时构造函数会直接抛错，应用起不来。JSON 损坏时由 `clearInvalidConfig` 重建。
@@ -842,7 +847,7 @@ flowchart LR
 
 | 维度 | 来源 | 作用方式 |
 | --- | --- | --- |
-| 主界面主题 | `mainTheme`（跟随系统 / 浅色 / 深色）+ `nativeTheme` | 写入主分区 `PREF.f6`（深色 `400`，浅色 `80000`）后重新加载；同时设置窗口底色（`#0f0f0f` / `#ffffff`），并通过 `additionalArguments` 传给本地页面。播放窗口主题为跟随主窗口时，播放页和内置浏览器 header 跟着变 |
+| 主界面主题 | `mainTheme`（跟随系统 / 浅色 / 深色）+ `nativeTheme` | 写入主分区 `PREF.f6`（深色 `400`，浅色 `80000`）后重新加载；同时设置窗口底色（`#0f0f0f` / `#ffffff`）。本地页面在加载时通过同步通道 `app:main-theme` 读取主题（完整导航后仍是新值，`additionalArguments` 是窗口创建时的旧值）。播放窗口主题为跟随主窗口时，播放页和内置浏览器 header 跟着变 |
 | 播放页主题 | `playerTheme`（跟随主界面 / 浅色 / 深色） | 写入播放页分区 `PREF.f6`，按原进度重新加载。只改 `html[dark]` 会让 YouTube 组件样式不一致，所以必须走 Cookie。内置浏览器 header（本地壳页）也用这个设置，直接切换 `html[dark]` 和底色 |
 | 语言 | `language`（`zh` / `zh-TW` / `en`） | 两个分区的 Accept-Language 和 `PREF.hl`；客户端文案由 preload 在页面加载时通过同步通道读取，切换后重新加载页面即可，不需要重启 |
 | 广告屏蔽 | `adBlock`（默认打开） | preload 在页面加载时通过同步通道 `app:adblock` 读取，打开时在页面脚本之前安装主世界 hook 和样式；切换后重新加载页面（5.5） |

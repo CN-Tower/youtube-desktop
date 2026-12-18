@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import type { ComponentsError } from '../../shared/components'
 import type { DownloadQuality, DownloadStorage, DownloadTask, ProbeResult } from '../../shared/download'
 import { DOWNLOAD_QUALITIES, isAudioQuality, VIDEO_TIERS } from '../../shared/download'
 import { DOWNLOAD_ERROR_TEXT } from '../../shared/download-text'
@@ -42,6 +43,14 @@ const lowSpace = ref<{ free?: number; need?: number } | null>(null)
 const again = ref(false)
 
 const status = computed(() => components.value?.status)
+const failure = computed(() => components.value?.failure)
+/** 失败类别 → 词表 key；具体原因在 failure.detail 里 */
+const FAILURE_TEXT: Record<ComponentsError, Parameters<typeof t>[0]> = {
+  network: 'downloadComponentsFailureNetwork',
+  verify: 'downloadComponentsFailureVerify',
+  download: 'downloadComponentsFailureDownload',
+  selftest: 'downloadComponentsFailureSelftest',
+}
 const info = computed(() => (probe.value?.ok ? probe.value : null))
 const blocked = computed(() => {
   const p = probe.value
@@ -258,7 +267,18 @@ const list: DownloadQuality[] = ['best', ...tiers, 'audio-m4a', 'audio-mp3']
       <p class="pop-fine">{{ t('downloadRightsNotice') }}</p>
       <div v-if="status === 'installing'" class="bar"><i :style="{ width: `${Math.round((components?.progress ?? 0) * 100)}%` }"></i></div>
       <p v-if="status === 'installing'" class="pop-fine">{{ t('downloadComponentsInstalling', { pct: Math.floor((components?.progress ?? 0) * 100) }) }}</p>
-      <p v-if="error || status === 'error'" class="pop-error">{{ error || t('downloadComponentsFailed') }}</p>
+      <p v-if="failure" class="pop-error">
+        <span class="pop-error-title">{{ t('downloadComponentsFailureTitle') }} · {{ t(FAILURE_TEXT[failure.kind]) }}</span>
+        <span v-if="failure.component || failure.file" class="pop-error-detail">
+          {{ failure.component === 'ffmpeg' ? 'FFmpeg' : failure.component === 'yt-dlp' ? 'yt-dlp' : '' }}{{ failure.file ? ` · ${failure.file}` : '' }}
+        </span>
+        <span class="pop-error-detail">{{ failure.detail }}</span>
+        <span v-if="failure.downloaded" class="pop-error-detail">
+          {{ t('downloadComponentsFailureResume', { done: formatBytes(failure.downloaded) }) }}
+        </span>
+        <span class="pop-error-hint">{{ t('downloadComponentsManualHint') }}</span>
+      </p>
+      <p v-else-if="error || status === 'error'" class="pop-error">{{ error || t('downloadComponentsFailed') }}</p>
       <footer class="pop-foot">
         <button type="button" class="btn primary" :disabled="!status || status === 'installing'" @click="install()">
           {{ t('downloadInstallComponents') }}

@@ -17,9 +17,9 @@ export interface JsbPlatform {
   isMacUi: boolean
   hasWindowControls: boolean
   trafficLightWidth: number
-  /** 窗口创建时的主题（记住的上次主题 / 系统主题），本地页面按它取色 */
+  /** 页面加载时的主题（主界面主题；内置浏览器是播放窗口主题），本地页面按它取色 */
   theme: 'dark' | 'light'
-  /** 客户端语言（启动时确定，切换后需要重启） */
+  /** 页面加载时的客户端语言（切换语言后页面重新加载即生效） */
   language: Language
   /** 页面加载时的窗口缩放比例（百分比），首帧用于交通灯预留 */
   zoom: number

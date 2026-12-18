@@ -86,6 +86,7 @@ export function ytdlpFileUrl(tag: string, name: string) {
 
 export const MARTIN_RIEDL = 'https://ffmpeg.martin-riedl.de'
 export const FFMPEG_BUILDS = 'https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest'
+export const FFMPEG_BUILDS_RELEASE = 'https://github.com/yt-dlp/FFmpeg-Builds/releases/tag/latest'
 export const FFMPEG_BUILDS_CHECKSUMS = 'checksums.sha256'
 
 export type FfmpegBinary = 'ffmpeg' | 'ffprobe'
@@ -152,6 +153,31 @@ export function ffmpegVersionLabel(output: string): string | null {
   return m && isComponentVersion(m[1]) ? m[1] : null
 }
 
+/**
+ * 手动下载入口：上游发布页（在浏览器里打开，自己选文件下载）和需要下载的文件名。
+ * 不依赖解析版本，网络不好、解析下载计划失败时设置里也能显示（download 9.3）。
+ */
+export interface ComponentDownloadHint {
+  name: ComponentName
+  /** 上游发布页 */
+  page: string
+  /** 需要下载的文件名；macOS、Linux 的 FFmpeg 要两个 */
+  files: string[]
+}
+
+export function componentDownloadHints(platform: string, arch: string): ComponentDownloadHint[] {
+  const out: ComponentDownloadHint[] = []
+  const ytdlp = ytdlpAsset(platform, arch)
+  if (ytdlp) out.push({ name: 'yt-dlp', page: `${YTDLP_REPO}/releases/latest`, files: [ytdlp.asset] })
+  const ffmpeg = ffmpegSource(platform, arch)
+  if (ffmpeg?.kind === 'martin-riedl') {
+    out.push({ name: 'ffmpeg', page: `${MARTIN_RIEDL}/`, files: ['ffmpeg.zip', 'ffprobe.zip'] })
+  } else if (ffmpeg?.kind === 'ffmpeg-builds') {
+    out.push({ name: 'ffmpeg', page: FFMPEG_BUILDS_RELEASE, files: [ffmpeg.asset] })
+  }
+  return out
+}
+
 // =============================================================================
 // 校验文件
 // =============================================================================
@@ -203,6 +229,28 @@ export type ComponentsStatus = 'missing' | 'installing' | 'ready' | 'unsupported
 /** network：上游访问不了；verify：SHA-256 和上游校验文件对不上；download：下载或解压失败；selftest：装好后运行不了 */
 export type ComponentsError = 'network' | 'verify' | 'download' | 'selftest'
 
+/**
+ * 最近一次安装 / 更新失败的具体原因，设置和画质弹层直接显示给用户（download 6.4）。
+ * detail 是技术描述（HTTP 状态、超时、字节数等），不含 Cookie、完整请求头或带查询参数的地址。
+ */
+export interface ComponentsFailure {
+  kind: ComponentsError
+  /** 出错的组件 */
+  component?: ComponentName
+  /** 出错的上游文件名（zip） */
+  file?: string
+  /** 具体原因，例如 "connection closed after 123 of 456 bytes"、"HTTP 403 (github.com)" */
+  detail: string
+  /** 已经下载并保留下来的字节数；大于 0 时重试会从断点继续 */
+  downloaded?: number
+  /** 文件总字节数（已知时） */
+  size?: number
+  /** 自动重试后仍失败时一共尝试了几次 */
+  attempts?: number
+  /** 失败时间（毫秒） */
+  at: number
+}
+
 /** 设置"下载 → 组件"里每个组件的详情 */
 export interface ComponentDetail {
   version?: string
@@ -226,6 +274,10 @@ export interface ComponentsState {
   lastCheck?: number
   /** 最近一次安装 / 更新失败的原因 */
   error?: ComponentsError
+  /** 最近一次安装 / 更新失败的具体原因（error 为它的类别） */
+  failure?: ComponentsFailure
   /** 每个组件的安装目录和下载地址 */
   details: Partial<Record<ComponentName, ComponentDetail>>
+  /** 手动下载入口：上游发布页和文件名，不依赖下载计划能否解析成功 */
+  manual?: ComponentDownloadHint[]
 }

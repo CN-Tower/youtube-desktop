@@ -847,6 +847,7 @@ wc.on('did-navigate', (_e, url) => {
 - 控制整个主窗口：YouTube 主页面、注入的客户端按钮 / 三键 / 悬浮按钮、设置 modal、窗口底色、本地启动页 / 网络错误提示页。
 - 主进程用 `resolveMainTheme()` 解析（固定值优先，`system` 取 `nativeTheme.shouldUseDarkColors`）；启动时 `initTheme()` 按它初始化，`applyThemeCookie()` 把主分区 `PREF` 的 `f6` 写成对应主题，窗口底色和本地页面也用它。
 - 设置变化或系统外观变化时：更新 `PREF`、清一次主分区 HTTP 缓存、按当前地址重新加载主页面，并更新窗口底色。设置 modal 打开时，重新加载后自动重新打开（`settings:visible` + `settings:open`）。
+- 本地页面（启动页、网络错误提示页）在每次加载时通过同步通道 `app:main-theme` 读取主题，首帧之前设置 `html[dark]`；不能用 `additionalArguments`，它是窗口创建时的固定值，页面重新加载后还是旧主题。停在网络错误页时切换主题直接重新加载本地错误页（保留错误信息，不重新请求 YouTube，避免无网时再等 20s）；停在启动页时重新加载启动页，再重新请求目标地址。
 - header 的主题按钮也是修改这个设置（固定浅色 / 深色之间切换）；系统跟在设置里选。
 - 播放页主题为"跟随主窗口"时会同步切换播放页（8.10）。
 - 三个卡片是纯 CSS 效果示意（跟随系统为左右分半，浅色 / 深色为对应底色）。
@@ -874,6 +875,7 @@ export type MessageKey = keyof typeof zh // 以 zh.json 的 key 为准
 - 新增语言：在 `src/shared/i18n/` 下加 `xx.json`，在 `MESSAGES` 里注册，并在 `LANGUAGES` 里加一项（`labelKey` 指向该语言显示名的 key）；设置弹窗的下拉从这张表生成。
 - 占位符用 `{version}` / `{error}` 形式，由 `translate(lang, key, params)` 替换。
 - 语言保存在 `Settings.language`；修改后**不需要重启客户端**：主进程更新两个分区的 `Accept-Language` 和 PREF 的 `hl`，重建应用菜单 / 托盘，重新加载主窗口和播放页（设置弹窗自动重新打开）。设置底部的"重启客户端"按钮（`app:restart`）只在禁用 GPU 加速与本次启动实际应用的值不同时显示，改回原值后隐藏。
+- 停在网络错误页时切换语言直接重新加载本地错误页（保留错误信息，不重新请求 YouTube），新文案由 preload 在页面加载时通过 `app:language` 读取；停在启动页时重新加载启动页后，再重新请求目标地址。
 - YouTube 界面：启动时给主分区和播放页分区的 session 设置 `Accept-Language`，并把 PREF 的 `hl` 改成对应语言（播放页分区由 Cookie 同步复制）；主窗口和播放页的 YouTube 界面都会切换。
 - 客户端 UI：preload 在页面加载时通过同步 IPC `app:language` 读取当前语言（刷新页面即生效），页面通过 `src/render/shared/i18n.ts` 的 `t(key, params?)` 取文案（key 为英文 camelCase，词表在 `src/shared/i18n/zh.json` / `zh-TW.json` / `en.json`；缺失 key 回退 `zh.json`）。已经覆盖设置弹窗、masthead 按钮、右下角悬浮按钮、播放页 header / 悬浮条、Windows 三键、托盘、macOS 应用菜单、登录被拒弹框和更新提示。
 - 网络错误提示页 `resources/offline.html` 只有结构，文案由 `src/render/main/offline.ts` 按客户端语言填写（带 `<strong>` / `<code>` 的句子用 `tNodes` 把 `{name}` 占位符换成节点），并按语言设置 `<html lang>`；页面标题固定为 `YouTube Desktop`，提示页显示时改为翻译后的标题。
@@ -1228,7 +1230,7 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 - 不修改 `html[dark]`：YouTube 的组件颜色不仅看这个属性，强行改会让推荐栏、页面背景等样式不一致。播放页从它的 PREF 加载，和 YouTube 自己的主题切换结果一致。
 - 设置变化或跟随模式下主窗口主题变化时，重新同步 Cookie 并按当前进度重新加载播放页：读取 `{ url, t, paused }`，用 `withStartTime()` 恢复进度，原来的暂停状态通过 `player:state.startPaused` 恢复。
 - 播放窗口 / 播放视图的底色同步使用 `effectivePlayerTheme()`。
-- 内置浏览器（17.8）复用这个设置：header 壳页的 `html[dark]`（启动参数 `--ytdc-theme` 和 `browser:theme` 推送）、浏览器窗口 / 单窗口壳视图的底色、加载图底色都用 `effectivePlayerTheme()`。播放窗口主题设置变化，或跟随模式下主界面主题变化时，调用 `BrowserHost.setTheme()` 更新，不需要重新加载。网页内容是站外页面，不受影响。
+- 内置浏览器（17.8）复用这个设置：header 壳页的 `html[dark]`（页面加载时同步读取 `app:main-theme`，之后由 `browser:theme` 推送）、浏览器窗口 / 单窗口壳视图的底色、加载图底色都用 `effectivePlayerTheme()`。播放窗口主题设置变化，或跟随模式下主界面主题变化时，调用 `BrowserHost.setTheme()` 更新，不需要重新加载。网页内容是站外页面，不受影响。
 - 播放页上报的 `app:theme` 只更新播放页自己的底色，不覆盖主窗口主题和 electron-store 里的 `theme`。
 
 ### 8.11 播放页回到顶部
@@ -1474,6 +1476,8 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 
 `app:zoom` 是同步 IPC（`ipcRenderer.sendSync`），不在 `InvokeChannels` 里：preload 在每次页面加载时读取当前缩放比例，首帧就能设置 `--ytdc-zoom`。不能用 `additionalArguments`：它是窗口创建时的固定值，页面完整导航后会读到旧比例。运行中变化走 `zoom:changed` 推送。
 
+`app:main-theme` 也是同步 IPC：preload 在每次页面加载时读取主题，内置浏览器壳页（role 为 `browser`）得到播放窗口主题，其它页面得到主界面主题。不能用 `additionalArguments`：主题切换后页面重新加载，复用的窗口仍然带着创建时的旧值。
+
 ## 11. 配置与存储
 
 ### 11.1 设置
@@ -1538,7 +1542,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 - 启动时 `initTheme()` 在创建窗口之前读取；主窗口、播放窗口、单窗口播放视图的初始底色用 `themeBackground()`（浅色 `#ffffff`、深色 `#0f0f0f`）。没有记录时按系统主题。
 - 有记录时，启动阶段还会调用 `applyThemeCookie()`，把主分区 YouTube `PREF` cookie 的 `f6` 设置为对应值（深色 `400`、浅色 `80000`），保留其它字段、域名和过期时间（hostOnly 和 domain 两份都会更新）。这样即使上次切换时 cookie 没有落盘（例如切完立刻退出），打开客户端后也不会又变回旧主题。播放页分区在打开前由 `syncPlayerSession()` 按播放页主题设置 PREF（8.10）。
-- 主界面主题通过 `additionalArguments` 的 `--ytdc-theme=` 传给 preload；本地页面（启动页、网络错误提示页）在首帧之前给 `<html>` 设置 `dark`，`resources/offline.html` 的颜色变量按 `html[dark]` 切换，不再使用 `prefers-color-scheme`。主页面也按主界面主题的 PREF 加载，客户端 UI 和 YouTube 页面都用 `html[dark]`，不会出现深浅混杂。
+- 主界面主题由 preload 在每次页面加载时通过同步通道 `app:main-theme` 读取（不能用 `additionalArguments`：它是窗口创建时的固定值，主题切换后重新加载还是旧值）；本地页面（启动页、网络错误提示页）在首帧之前给 `<html>` 设置 `dark`，`resources/offline.html` 的颜色变量按 `html[dark]` 切换，不再使用 `prefers-color-scheme`。主页面也按主界面主题的 PREF 加载，客户端 UI 和 YouTube 页面都用 `html[dark]`，不会出现深浅混杂。
 - 启动时 `initTheme()` 按 `mainTheme` + 系统主题设置当前主题并写入 `theme`；之后只有主窗口页面（role `main`）上报的 `app:theme` 会更新它，播放页上报的主题只影响播放页自己的底色（8.10）。
 
 ## 12. 关键时序
@@ -1880,8 +1884,8 @@ IPC 在第 10 节的基础上增加了这些通道（`src/shared/ipc.ts`）：`p
 
 - 启动时主窗口先打开同一个本地页面的启动页（`offline.html?state=loading`，只有 header，提示内容隐藏），加载完再打开 YouTube。导航没有提交之前窗口里一直是启动页，按钮、设置、Windows 三键可用，刷新图标旋转。
 - 主窗口 preload 在本地页面上也挂按钮（浮动 header，见 7.2 第 4 步），提示页的"打开网络设置"打开同一个设置 modal 的"网络"分组。原来提示页上的独立拖拽条去掉，由浮动 header 提供。
-- 启动页等待 YouTube 响应期间，窗口中心显示 `src/render/assets/img/youtube.png`（`?inline` 打进 preload，页面 CSP 允许 `img-src data:`），220px 宽、轻微呼吸动画（`prefers-reduced-motion` 时静止）。`src/render/main/offline.ts` 的 `showLoading()` 在 `state=loading` 时挂载，YouTube 页面提交后随文档一起消失。
-- 本地页面的配色跟随记住的主题（11.3）：`--ytdc-theme` 由主进程传给 preload，首帧之前设置 `html[dark]`；`resources/offline.html` 的颜色变量按 `html[dark]` 切换，不再跟随系统 `prefers-color-scheme`，窗口底色和页面颜色保持一致。
+- 启动页等待 YouTube 响应期间，窗口中心显示 `src/render/assets/img/youtube.png`（`?inline` 打进 preload，页面 CSP 允许 `img-src data:`），160px 宽、轻微呼吸动画（`prefers-reduced-motion` 时静止）。`src/render/main/offline.ts` 的 `showLoading()` 在 `state=loading` 时挂载，YouTube 页面提交后随文档一起消失。
+- 本地页面的配色跟随记住的主题（11.3）：主题由 preload 在页面加载时通过同步通道 `app:main-theme` 读取，首帧之前设置 `html[dark]`；`resources/offline.html` 的颜色变量按 `html[dark]` 切换，不再跟随系统 `prefers-color-scheme`，窗口底色和页面颜色保持一致。
 - 停在本地页面时（包括 YouTube 还没响应时，`getURL()` 是已提交的本地页面）刷新按钮、`Cmd+R`、代理变更都重新加载目标地址：启动时为首页（或启动参数里的地址），失败后为失败的地址。
 - 历史清理：打开过本地页面后，之后每次 `did-navigate` 都在下一轮事件循环用 `navigationHistory.removeEntryAtIndex` 去掉历史里的本地页面，直到 YouTube 页面提交。YouTube 页面的历史保留，后退会跳过提示页回到之前的 YouTube 页面（原来是整个 `clear()`）。
 - 实测（Electron 45.6.1）：用只接受连接、不响应的代理启动，启动页 1s 内出现，按钮可用；20s 后出现提示页，后退仍为禁用（启动页已从历史去掉）；在提示页的设置里改为自定义代理并应用后，YouTube 正常加载，按钮挪进 masthead（x=273，与浮动 header 中的位置相同），历史只有首页。限速 40KB/s 打开 `/feed/trending`：按钮先在浮动 header，正式 masthead 渲染后挪进 `#start`，位置不变，刷新图标旋转。
@@ -1890,6 +1894,8 @@ IPC 在第 10 节的基础上增加了这些通道（`src/shared/ipc.ts`）：`p
 
 - 计时器到点时先看 `webContents.isWaitingForResponse()`：为 false 说明已经没有在等响应的导航，记一条 `[net] commit timeout skipped` 日志，不显示提示页。连接一直挂着时它仍为 true，照常显示提示页。
 - 实测（Electron 45.6.1）：打开 `/features` 后内置浏览器打开 Studio，主界面 30s 后仍停在首页；用只接受连接、不响应的代理启动，20s 后照常出现提示页。
+
+补充（2026-12-18）：无网（连接挂起，20s 后显示错误页）时在错误页上切换主题、在设置里切换语言原来不生效：主题切换后页面仍用窗口创建时的 `--ytdc-theme`（旧主题）；语言和主题变化都先调用 `reloadMain()` 重新请求 `targetUrl`，可能再挂起 20s 才回到错误页，看起来页面没有刷新。现在主题、语言、广告屏蔽变化走 `reloadMainForSettings()`（architecture 6.2）：网络错误页直接重新加载本地错误页（保留错误信息和查询参数），启动页先重新加载启动页再重新请求 `targetUrl`；新主题、语言由 preload 在页面加载时通过同步通道读取。实测（Windows，只接受连接不响应的代理）：启动页约 1s 出现，20s 后显示错误页；在错误页切深色、切英文都在 0.5s 内更新，不再等 20s；启动页期间切换后新设置立刻生效，并在随后的错误页上保持；在线 YouTube 页面切换主题、语言仍按原路径重新加载并自动重新打开设置弹窗。
 
 ### 17.5 M0 验证清单结论（16.2）
 

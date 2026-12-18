@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { AccountState, AccountTaskSource } from '../../shared/account'
 import { isLanguage, LANGUAGES, type MessageKey } from '../../shared/i18n'
-import type { ComponentsState } from '../../shared/components'
+import type { ComponentsError, ComponentsState } from '../../shared/components'
 import { DOWNLOAD_QUALITIES, type DownloadQuality, type DownloadStorage } from '../../shared/download'
 import { formatBytes, qualityName } from '../download/format'
 import { ICONS } from '../shared/icons'
@@ -591,7 +591,8 @@ async function checkComponents(force: boolean) {
   downloadError.value = ''
   try {
     components.value = await jsb.invoke('download:check-components', { force })
-    if (components.value.error) downloadError.value = t('downloadComponentsFailed')
+    // 有 failure 时由下面的详细原因显示；这里只兜住没有详细信息的旧状态
+    if (components.value.error && !components.value.failure) downloadError.value = t('downloadComponentsFailed')
   } finally {
     componentsBusy.value = false
   }
@@ -619,6 +620,31 @@ const componentDetails = computed(() => {
 })
 function openComponentDir(name: ComponentName) {
   void jsb.invoke('download:open-component-dir', { name })
+}
+const componentLabels: Record<ComponentName, string> = { 'yt-dlp': 'yt-dlp', ffmpeg: 'FFmpeg' }
+const failureText: Record<ComponentsError, MessageKey> = {
+  network: 'downloadComponentsFailureNetwork',
+  verify: 'downloadComponentsFailureVerify',
+  download: 'downloadComponentsFailureDownload',
+  selftest: 'downloadComponentsFailureSelftest',
+}
+const componentFailure = computed(() => components.value?.failure)
+const manualHints = computed(() => components.value?.manual ?? [])
+/** 手动下载（download 6.4）：在系统默认浏览器打开发布页，用户自己下载 zip */
+function openComponentPage(name: ComponentName) {
+  void jsb.invoke('download:open-component-page', { name })
+}
+/** 手动下载：选本地 zip，主进程按上游 SHA-256 校验后安装；进度和结果由 download:components-state 推送 */
+async function importComponent(name: ComponentName) {
+  if (componentsBusy.value) return
+  componentsBusy.value = true
+  downloadError.value = ''
+  try {
+    await jsb.invoke('download:import-component', { name }).catch(() => ({ ok: false }))
+    components.value = await jsb.invoke('download:components').catch(() => components.value)
+  } finally {
+    componentsBusy.value = false
+  }
 }
 
 const componentsChecked = computed(() => {
@@ -1317,6 +1343,26 @@ const componentsChecked = computed(() => {
                 </button>
               </span>
             </div>
+            <!-- 最近一次失败的具体原因（download 6.4）：类别 + 组件/文件 + 具体原因 + 保留的续传进度 -->
+            <div v-if="componentFailure && components?.status !== 'installing'" class="component-failure" role="alert">
+              <div class="component-failure-title">
+                {{ t('downloadComponentsFailureTitle') }} · {{ t(failureText[componentFailure.kind]) }}
+              </div>
+              <div v-if="componentFailure.component || componentFailure.file" class="component-failure-where">
+                <template v-if="componentFailure.component">{{ componentLabels[componentFailure.component] }}</template>
+                <template v-if="componentFailure.component && componentFailure.file"> · </template>
+                <template v-if="componentFailure.file">{{ componentFailure.file }}</template>
+              </div>
+              <div class="component-failure-detail selectable">{{ componentFailure.detail }}</div>
+              <div v-if="componentFailure.downloaded || componentFailure.attempts" class="component-failure-meta">
+                <span v-if="componentFailure.downloaded">
+                  {{ t('downloadComponentsFailureResume', { done: formatBytes(componentFailure.downloaded) }) }}
+                </span>
+                <span v-if="componentFailure.attempts">
+                  {{ t('downloadComponentsFailureAttempts', { n: componentFailure.attempts }) }}
+                </span>
+              </div>
+            </div>
             <!-- 每个组件的安装目录和下载地址；地址可以选中复制 -->
             <div v-if="componentDetails.length" class="components">
               <div v-for="c in componentDetails" :key="c.name" class="component">
@@ -1331,6 +1377,30 @@ const componentsChecked = computed(() => {
                   <span class="component-key">{{ i === 0 ? t('downloadComponentSource') : '' }}</span>
                   <span class="component-value selectable">{{ u }}</span>
                 </div>
+              </div>
+            </div>
+            <!-- 手动下载（download 6.4）：打开发布页自己下载 zip，再选下载好的文件安装；地址由主进程按来源表生成 -->
+            <div v-if="manualHints.length && components?.status !== 'unsupported'" class="components manual-download">
+              <div class="component-name">{{ t('downloadComponentsManualTitle') }}</div>
+              <p class="component-help">{{ t('downloadComponentsManualHelp') }}</p>
+              <div v-for="h in manualHints" :key="h.name" class="component-line manual-line">
+                <span class="component-key">{{ componentLabels[h.name] }}</span>
+                <span class="component-value manual-value">
+                  <span class="manual-files">{{ t('downloadComponentsManualFiles', { files: h.files.join(', ') }) }}</span>
+                  <span class="manual-actions">
+                    <button type="button" class="btn secondary" @click="openComponentPage(h.name)">
+                      {{ t('downloadComponentsOpenPage') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn secondary"
+                      :disabled="componentsBusy || components?.status === 'installing' || components?.updating"
+                      @click="importComponent(h.name)"
+                    >
+                      {{ t('downloadComponentsInstallLocal') }}
+                    </button>
+                  </span>
+                </span>
               </div>
             </div>
             <!-- 第三方组件的许可（download 14）：独立程序，运行时下载，通过命令行调用 -->
