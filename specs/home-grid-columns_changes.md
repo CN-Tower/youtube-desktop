@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | 已实现，2026-12-14。macOS、Electron 45.6.1、缩放 100% 下按方案 8.2 复测；未登录；Windows / Linux 和登录状态未测。同日补上了首屏加载骨架的列数（5.6） |
+| 状态 | 已实现，2026-12-14。macOS、Electron 45.6.1、缩放 100% 下按方案 8.2 复测；未登录；Windows / Linux 和登录状态未测。同日补上了首屏加载骨架的列数（5.6）；2026-12-18 补了首页视频栏目（"重大新闻"等）的列数（方案 5.7，见第 6 节） |
 | 对应方案 | [home-grid-columns.md](home-grid-columns.md)（下文"方案 x.y"） |
 | 代码编号 | 注释里的"home-grid x.y"指方案章节 |
 
@@ -163,3 +163,52 @@ YTDC_PROXY=<代理地址> node .claude/skills/probe-youtube-layout/probe.mjs \
 ```
 
 输出里的 `columns` 是骨架每行几个，和 5.1 的规则对照。
+
+---
+
+## 6. 2026-12-18 补丁：首页视频栏目（"重大新闻"等）
+
+YouTube 首页在推荐视频之间插入了"重大新闻"栏目（`ytd-rich-section-renderer` 里的 `ytd-rich-shelf-renderer`）。它不经过顶层网格控制器，而是由自己的控制器 `refreshGridLayoutNew()` 读取服务器给的 `responsiveContainerConfiguration` 算列数；这个栏目默认固定 3 列。窗口 1500px、推荐视频按规则排成 4 列时，栏目仍然是 3 列。该模块在未登录、预热过观看记录的首页也能复现，不依赖账号；按栏目组件处理，登录后的同类栏目同样生效。
+
+### 6.1 改动清单
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/render/main/home-grid.ts` | 主世界 hook 增加 `ytd-rich-shelf-renderer`：改写 `refreshGridLayoutNew`，首页的 `STANDARD` 栏目按 5.1 规则改 `elementsPerRow`、`itemWidth`、`typographyBump` 和 `--ytd-rich-grid-items-per-row`，跳过 Shorts（`is-shorts` / `EXTRA_COMPACT`）和 `useResponsiveGrid` 为假的栏目；隔离世界核对增加 `[grid] 首页栏目列数未生效…` 告警 |
+| `src/render/shared/selectors.ts` | 新增 `homeShelf` 选择器（首页带展开按钮、非 Shorts 的 rich shelf） |
+| `specs/home-grid-columns.md` | 新增 5.7，补充 5.4、5.5、8.2、9.1、11 |
+| `docs/architecture.md` | 主页面模块说明、主世界 hook 和 `[grid]` 日志补充首页栏目 |
+| `docs/youtube-desktop.md` | 附录 A 增加首页栏目选择器 |
+| `CHANGELOG.md` | Bug 修复加一条 |
+| `README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 首页多列网格说明补充视频栏目 |
+| `specs/home-grid-columns_changes.md`（本文件） | 本节 |
+| `.claude/skills/probe-youtube-layout/` | 新增 `measure-home-shelves.mjs` 和测量说明 |
+
+没有改共享列数规则、单元测试、主进程、IPC、设置和文案；`homeGridColumns()` 继续是唯一的断点来源。
+
+### 6.2 验证结果
+
+- `pnpm typecheck`：通过（tsc + vue-tsc）。
+- `pnpm test`：205 个用例全部通过。
+- 真实应用（`pnpm build:vite` 后的构建产物，独立数据目录，未登录 + 预热观看记录，缩放 100%，窗口 900px 高）：
+
+| 窗口宽度 | 推荐视频列数 | 栏目列数 | 栏目卡片宽度 | 收起时显示条数 |
+| --- | --- | --- | --- | --- |
+| 1000 | 3 | 3 | 277 | 3 |
+| 1200 | 4 | 4 | 254 | 4 |
+| 1313 | 3 | 3 | 326 | 3 |
+| 1440 | 4 | 4 | 272 | 4 |
+| 1500 | 4 | 4 | 287 | 4 |
+| 1740 | 5 | 5 | 274 | 5 |
+| 1800 | 5 | 5 | 286 | 5 |
+
+  栏目每张卡片宽度和同宽度的推荐视频一致。Shorts 栏在同样宽度下仍是 5 个（1000px 时 160px、1500px 时 226px），没有受 hook 影响。
+- 展开 / 收起：1500px 点"展开"后 8 条按 4 列显示两行（8 条全部渲染）；展开时把窗口改到 1800px 显示 5 + 3 两行，改到 1200px 恢复 4 + 4；按钮从"展开"变为"收起"。
+- 告警：在页面里把栏目实例的 `elements-per-row` 改成 3、触发 `resize` 事件，`main.log` 出现 `[warn] [page:main] [grid] 首页栏目列数未生效，hook 可能因 YouTube 改版失效（期望 4 列，实际 3 列，判断宽度 1260）`；正常启动和改窗口宽度没有 `[grid]` 告警。
+- 登录状态未测（没有可用账号）。用户提供的登录后截图里同样是"推荐视频 4 列、重大新闻 3 列"，模块的 DOM 在未登录环境已复现，处理按组件类型匹配，不依赖登录状态。
+
+### 6.3 已知限制
+
+- 依赖栏目的非公开方法和字段：`refreshGridLayoutNew`、`useResponsiveGrid`、`sizing`、`is-shorts`、`has-expansion-button`。改为其他名字时 hook 不生效，栏目退回 3 列，由核对写 `[grid]` 告警。
+- 核对只覆盖带展开按钮、非 Shorts 的栏目；没有展开按钮的栏目（内容条数不超过列数）不会被核对。
+- 展开按钮状态、收起时渲染张数由 YouTube 自己的计算属性更新，hook 不调用 `updateItemVisibility()`；展开/收起和改宽度的实测都正常。

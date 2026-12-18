@@ -91,6 +91,21 @@ YTDC_PROXY=<代理地址> node .claude/skills/probe-youtube-layout/probe.mjs \
 
 骨架的卡片是 `.rich-grid-media-skeleton`，固定 24 张（8 行 × 3），列数改为 4 / 5 后行数会变，最后一行可能不满。
 
+## 测量首页视频栏目（重大新闻等）
+
+首页的"重大新闻"等模块是 `ytd-browse[page-subtype="home"]` 里的 `ytd-rich-shelf-renderer`（在 `ytd-rich-section-renderer` 里），有自己的一套控制器和列数。用这个测量函数看栏目和顶层网格的列数是否一致：
+
+```bash
+YTDC_PROXY=<代理地址> node .claude/skills/probe-youtube-layout/probe.mjs \
+  --widths 1000,1200,1313,1440,1500,1740,1800 \
+  --measure .claude/skills/probe-youtube-layout/measure-home-shelves.mjs \
+  --data <数据目录>
+```
+
+输出每行有 `gridColumns`（顶层网格列数）、`gridCardWidth` 和 `shelves` 数组。每个栏目给出 `title`、`isShorts`、`sizing`、`useResponsiveGrid`、`elementsPerRow`、`currentElementsPerRow`、`cardWidth`、`rendered`（收起时渲染的条目数，应等于列数）、`contents`（数据条数）、`expanded`。`isShorts` 的 Shorts 栏每行个数自己按宽度算，不和网格比较；`sizing: "STANDARD"` 的普通视频栏目应和 `gridColumns` 一致，`cardWidth` 应等于 `gridCardWidth`。
+
+栏目收起时只渲染第一行，展开后渲染全部。验证展开：在页面里点 `ytd-rich-shelf-renderer` 里可见的 `ytd-button-renderer.expand-collapse-button`，等 1s，再看 `rendered` 是否变成 `contents`、行内宽度是否仍是新列数。栏目和网格的 `elements-per-row` 属性、行内 `--ytd-rich-grid-items-per-row` 都可以在隔离世界读取，读不到控制器字段时用它们核对。
+
 ## 已知的坑
 
 - **新数据目录的首页是空的**：未登录且没有观看记录时，YouTube 首页不给推荐，网格里没有卡片。测首页要加 `--warm`，或用 `--data` 复用预热过的目录。

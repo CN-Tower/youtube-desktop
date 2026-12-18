@@ -43,15 +43,19 @@ export function installHomeGridHook() {
       const isHomeGrid = (host: HTMLElement) =>
         host.closest('ytd-browse')?.getAttribute('page-subtype') === 'home' &&
         !host.parentElement?.closest('ytd-rich-grid-renderer')
+      // 与 selectors.ts 的 homeShelf 对应：首页网格里的视频栏目（"重大新闻"等）
+      const isHomeShelf = (host: HTMLElement) =>
+        host.closest('ytd-browse')?.getAttribute('page-subtype') === 'home' &&
+        !!host.closest('ytd-rich-grid-renderer')
 
-      const patched = new WeakSet<object>()
-      const patch = (el: any): boolean => {
+      const patchedGrids = new WeakSet<object>()
+      const patchGrid = (el: any): boolean => {
         const ctrl = el.polymerController ?? el
         const proto = Object.getPrototypeOf(ctrl)
-        if (patched.has(proto)) return true
+        if (patchedGrids.has(proto)) return true
         // 方法不全说明 YouTube 改版了：不改写，保持 YouTube 默认列数，由隔离世界的核对告警（home-grid 5.4）
         if (typeof proto.refreshGridLayout !== 'function' || typeof proto.reflowContent !== 'function') return false
-        patched.add(proto)
+        patchedGrids.add(proto)
         const original = proto.refreshGridLayout
         proto.refreshGridLayout = function (this: any, ...args: unknown[]) {
           const changed = original.apply(this, args)
@@ -82,29 +86,66 @@ export function installHomeGridHook() {
         for (const g of document.querySelectorAll('ytd-rich-grid-renderer')) (g as any).polymerController?.refreshGridLayout?.(true)
         return true
       }
-      const scan = () => {
-        for (const g of document.querySelectorAll('ytd-rich-grid-renderer')) patch(g)
-      }
-      // 新增节点可能是网格本身，也可能是包着它的容器（addedNodes 只给最外层节点）
-      const gridIn = (node: Node): Element | null => {
-        if (!(node instanceof Element)) return null
-        if (node.localName === 'ytd-rich-grid-renderer') return node
-        return node.querySelector('ytd-rich-grid-renderer')
-      }
-
-      // 等第一个网格出现，改写后断开，不长期监听整页的 DOM 变化
-      const observer = new MutationObserver((records) => {
-        for (const r of records)
-          for (const node of r.addedNodes) {
-            const grid = gridIn(node)
-            if (grid && patch(grid)) {
-              observer.disconnect()
-              return
-            }
+      const patchedShelves = new WeakSet<object>()
+      const patchShelf = (el: any): boolean => {
+        const ctrl = el.polymerController ?? el
+        const proto = Object.getPrototypeOf(ctrl)
+        if (patchedShelves.has(proto)) return true
+        // 方法不存在说明 YouTube 改版了：不改写，栏目保持默认列数，由隔离世界的核对告警（home-grid 5.7）
+        if (typeof proto.refreshGridLayoutNew !== 'function') return false
+        patchedShelves.add(proto)
+        const original = proto.refreshGridLayoutNew
+        proto.refreshGridLayoutNew = function (this: any, ...args: unknown[]) {
+          const changed = original.apply(this, args)
+          try {
+            const host: HTMLElement = this.hostElement ?? this
+            if (!this.data?.contents || !this.containerWidth || !isHomeShelf(host)) return changed
+            // 只处理按列宽排版的标准栏目：Shorts 等 EXTRA_COMPACT 栏目、Lumiere 栏目另算（home-grid 5.7）
+            if (!this.useResponsiveGrid || this.sizing !== 'STANDARD' || host.hasAttribute('is-shorts')) return changed
+            const n = columns(effectiveWidth(host))
+            if (this.elementsPerRow === n) return changed
+            const gutter =
+              this.gutter || parseFloat(getComputedStyle(host).getPropertyValue('--ytd-rich-grid-item-margin')) || 16
+            this.elementsPerRow = n
+            this.itemWidth = (this.containerWidth - gutter * (n - 1)) / n
+            this.typographyBump = this.itemWidth >= bumpMin
+            host.style.setProperty('--ytd-rich-grid-items-per-row', String(n))
+            return changed
+          } catch {
+            return changed
           }
-      })
-      observer.observe(document, { childList: true, subtree: true })
-      // 其他页面的网格如果是另一个类，首页网格的类就没有改写到：每次站内跳转完成后补扫一次
+        }
+        // 已经排过版的栏目重排一次
+        for (const s of document.querySelectorAll('ytd-rich-shelf-renderer')) (s as any).polymerController?.refreshGridLayoutNew?.()
+        return true
+      }
+      const scan = () => {
+        for (const g of document.querySelectorAll('ytd-rich-grid-renderer')) patchGrid(g)
+        for (const s of document.querySelectorAll('ytd-rich-shelf-renderer')) patchShelf(s)
+      }
+      // 新增节点可能是组件本身，也可能是包着它的容器（addedNodes 只给最外层节点）
+      const watchFirst = (tag: string, patchElement: (el: Element) => boolean) => {
+        const find = (node: Node): Element | null => {
+          if (!(node instanceof Element)) return null
+          if (node.localName === tag) return node
+          return node.querySelector(tag)
+        }
+        // 等第一个组件出现，改写后断开，不长期监听整页的 DOM 变化
+        const observer = new MutationObserver((records) => {
+          for (const r of records)
+            for (const node of r.addedNodes) {
+              const el = find(node)
+              if (el && patchElement(el)) {
+                observer.disconnect()
+                return
+              }
+            }
+        })
+        observer.observe(document, { childList: true, subtree: true })
+      }
+      watchFirst('ytd-rich-grid-renderer', patchGrid)
+      watchFirst('ytd-rich-shelf-renderer', patchShelf)
+      // 其他页面的组件如果是另一个类，首页用的类就没有改写到：每次站内跳转完成后补扫一次
       document.addEventListener('yt-navigate-finish', scan)
     },
     args: [HOME_GRID_BREAKPOINTS, HOME_GRID_MIN_COLUMNS, TYPOGRAPHY_BUMP_MIN_WIDTH],
@@ -185,13 +226,27 @@ export function initHomeGridCheck() {
       ? parseFloat(getComputedStyle(grid).getPropertyValue('--app-drawer-width')) || GUIDE_FALLBACK_WIDTH
       : 0
     const expected = homeGridColumns(innerWidth, guide)
-    if (actual === expected) return
-    warned = true
     const width = Math.round(innerWidth - guide)
-    logToMain(
-      'warn',
-      `[grid] 首页列数未生效，hook 可能因 YouTube 改版失效（期望 ${expected} 列，实际 ${actual} 列，判断宽度 ${width}）`,
-    )
+    if (actual !== expected) {
+      warned = true
+      logToMain(
+        'warn',
+        `[grid] 首页列数未生效，hook 可能因 YouTube 改版失效（期望 ${expected} 列，实际 ${actual} 列，判断宽度 ${width}）`,
+      )
+      return
+    }
+    // 首页栏目（"重大新闻"等）也要跟随同一规则（home-grid 5.7），只核对带展开按钮的视频栏目
+    for (const shelf of document.querySelectorAll<HTMLElement>(SEL.homeShelf)) {
+      if (!shelf.getClientRects().length) continue
+      const shelfActual = Number(shelf.getAttribute('elements-per-row'))
+      if (!Number.isFinite(shelfActual) || shelfActual <= 0 || shelfActual === expected) continue
+      warned = true
+      logToMain(
+        'warn',
+        `[grid] 首页栏目列数未生效，hook 可能因 YouTube 改版失效（期望 ${expected} 列，实际 ${shelfActual} 列，判断宽度 ${width}）`,
+      )
+      return
+    }
   }
 
   const schedule = () => {

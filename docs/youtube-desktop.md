@@ -1992,7 +1992,7 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 
 ## 附录 A：YouTube 选择器
 
-均放在 `src/render/shared/selectors.ts`，2026-12-04 在 Chrome 158 上核对；首页网格、常驻菜单和加载骨架三项 2026-12-14 在 Electron 45 上核对。
+均放在 `src/render/shared/selectors.ts`，2026-12-04 在 Chrome 158 上核对；首页网格、常驻菜单和加载骨架三项 2026-12-14 在 Electron 45 上核对；首页视频栏目 2026-12-18 在 Electron 45 上核对。
 
 | 用途 | 选择器 | 备注 |
 | --- | --- | --- |
@@ -2012,6 +2012,7 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 | 抽屉内菜单列表 | `tp-yt-app-drawer#guide ytd-guide-renderer#guide-renderer` | 固定 240px，抽屉加宽后要跟着设为 100% |
 | 频道预告片 | `ytd-channel-video-player-renderer` | |
 | 首页网格 | `ytd-browse[page-subtype="home"] ytd-rich-grid-renderer` | 每行个数由控制器 `refreshGridLayout` 计算，`elements-per-row` 属性可读；只有主世界能读到控制器（方案 home-grid 2.1） |
+| 首页视频栏目 | `ytd-browse[page-subtype="home"] ytd-rich-shelf-renderer[has-expansion-button]:not([is-shorts])` | "重大新闻"等栏目的每行个数由控制器 `refreshGridLayoutNew` 计算，`elements-per-row` 属性可读；Shorts 栏带 `is-shorts`、`sizing=EXTRA_COMPACT` 另算（方案 home-grid 5.7） |
 | 左侧菜单常驻展开 | `ytd-app[guide-persistent-and-visible]` | 窗口宽度 1313px 及以上出现，常驻 240px；宽度读网格计算样式里的 `--app-drawer-width`（方案 home-grid 1.2） |
 | 首页加载骨架 | `#home-page-skeleton`、`#home-container-media`、`#guide-skeleton` | 服务器渲染，24 张 `.rich-grid-media-skeleton` 占位卡，列数由 `#home-container-skeleton` 的 container query 固定为 1/2/3/4；网格列数在 `src/render/shared/css/home-grid.css` 覆盖（方案 home-grid 5.6） |
 | 视频元素 | `#movie_player video` | |

@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | 已实现，2026-12-14。机制和数据来自在应用里的原型实测（macOS，Electron 45.6.1，未登录，缩放 100%）；实现后复测时补上了首页加载骨架的列数（5.6） |
+| 状态 | 已实现，2026-12-14。机制和数据来自在应用里的原型实测（macOS，Electron 45.6.1，未登录，缩放 100%）；实现后复测时补上了首页加载骨架的列数（5.6）；2026-12-18 补了首页视频栏目（"重大新闻"等）的列数（5.7） |
 | 读者 | YouTube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
 | 关联文档 | [docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"）、[docs/architecture.md](../docs/architecture.md) |
 | 本文编号 | 代码注释引用本文时写"home-grid x.y" |
@@ -10,6 +10,8 @@
 **结论**：首页每行的视频数由 YouTube 的网格组件 `ytd-rich-grid-renderer` 在 JS 里计算，并据此把 Shorts 栏插在行与行之间，只改 CSS 变量会让第一行只剩 3 张卡片、右侧空出两格（2.3）。方案在主世界改写网格控制器的 `refreshGridLayout`：YouTube 算完之后，按"判断宽度"重新指定列数并让它自己重排。判断宽度是窗口宽度，左侧菜单常驻展开时减去菜单宽度（240px）。判断宽度小于 1200px 显示 3 列，1200 到 1499px 显示 4 列，1500px 及以上显示 5 列。只作用于首页，不加设置项，不改 IPC。YouTube 改版导致 hook 失效时自动退回 YouTube 默认列数，并在日志里告警。
 
 首屏加载骨架不经过网格控制器，列数写在 YouTube 自己的 CSS container query 里（固定 3 列），和规则对不上（5.6）。实现时在隔离世界按同一规则算好列数写到 CSS 变量，只覆盖骨架的 `grid-template-columns`；正式网格仍由主世界 hook 重排。
+
+首页里的视频栏目（"重大新闻"等 `ytd-rich-shelf-renderer`）有自己的一套控制器，默认固定 3 列，和推荐视频对不上（5.7）。同一个主世界 hook 改写栏目的 `refreshGridLayoutNew`，按同一规则改列数；Shorts 栏另算，不受影响。
 
 ---
 
@@ -415,7 +417,8 @@ hook 失效时首页会退回 YouTube 默认列数，用户看不出是功能坏
 
 - 触发：`yt-navigate-finish`（站内跳转完成）和窗口 `resize`，防抖 1s（YouTube 的 ResizeObserver 有节流，要等它排完）。
 - 只在首页、网格可见时检查：读 `ytd-browse[page-subtype="home"] ytd-rich-grid-renderer` 的 `elements-per-row` 属性（YouTube 把 `elementsPerRow` 反射到这个属性上，隔离世界能读到），和 `homeGridColumns(innerWidth, 常驻菜单宽度)` 比较。常驻菜单宽度从 `ytd-app[guide-persistent-and-visible]` 是否存在、网格计算样式里的 `--app-drawer-width` 得到。
-- 不一致时写一次日志：`[grid] 首页列数未生效，hook 可能因 YouTube 改版失效`，附期望值、实际值和判断宽度。同一次页面生命周期只写一次，不因为拖动窗口重复刷日志。
+- 网格列数一致后，再核对首页视频栏目（5.7）：`SEL.homeShelf` 匹配的每个可见栏目，`elements-per-row` 也要等于同一个列数。
+- 不一致时写一次日志：`[grid] 首页列数未生效，hook 可能因 YouTube 改版失效`（栏目是 `[grid] 首页栏目列数未生效…`），附期望值、实际值和判断宽度。同一次页面生命周期只写一次，不因为拖动窗口重复刷日志。
 
 ### 5.5 选择器
 
@@ -424,6 +427,8 @@ hook 失效时首页会退回 YouTube 默认列数，用户看不出是功能坏
 ```ts
   /** 首页视频网格（home-grid 2.1） */
   homeGrid: 'ytd-browse[page-subtype="home"] ytd-rich-grid-renderer',
+  /** 首页视频栏目（"重大新闻"等带展开按钮的 rich shelf，home-grid 5.7） */
+  homeShelf: 'ytd-browse[page-subtype="home"] ytd-rich-shelf-renderer:not([is-shorts])[has-expansion-button]',
   /** 左侧菜单常驻展开（非悬浮）时 ytd-app 带这个属性 */
   guidePersistent: 'ytd-app[guide-persistent-and-visible]',
 ```
@@ -461,6 +466,36 @@ hook 失效时首页会退回 YouTube 默认列数，用户看不出是功能坏
 - 骨架出现前 `--ytdc-home-columns` 已经写在 `<html>` 上（preload 顶层 + `whenRoot`），首帧就是规则列数。骨架消失后这个变量不再有作用，正式网格仍由主世界 hook 排版。
 
 骨架的列数不影响 5.4 的核对：核对只读正式网格的 `elements-per-row`。
+
+### 5.7 首页视频栏目（"重大新闻"等 rich shelf）
+
+2026-12-18 起 YouTube 首页出现了"重大新闻"模块，结构是顶层网格里的一个 `ytd-rich-section-renderer`，里面再用一个 `ytd-rich-shelf-renderer` 排视频：
+
+```text
+ytd-rich-grid-renderer
+└─ #contents
+   └─ ytd-rich-section-renderer
+      └─ ytd-rich-shelf-renderer[elements-per-row="3"][has-expansion-button]
+         ├─ #contents（display: flex; flex-wrap: wrap）
+         │  └─ ytd-rich-item-renderer × currentElementsPerRow（收起时只渲染第一行）
+         └─ 展开 / 收起按钮
+```
+
+它不经过顶层网格控制器，有自己的一套字段和方法（2026-12-18 实测）：
+
+- `refreshGridLayoutNew()` 读取 `data.responsiveContainerConfiguration`（这个栏目只有 `enableContentSpecificAspectRatio`），回退算出 `elementsPerRow`（这个栏目是 3）、`gutter`、`itemWidth`、`typographyBump`，写 `--ytd-rich-grid-items-per-row` 等变量。`elementsPerRow` 反射到宿主元素的 `elements-per-row` 属性，只在列数或 gutter 变化时更新这些字段。
+- `currentElementsPerRow` 在 `useResponsiveGrid` 为真时取 `elementsPerRow`；`displayedContents` 收起时取前 `currentElementsPerRow` 条，展开时取全部。所以改列数会自动改变收起时显示几张卡片，展开后按新列数换行。
+- `sizing` 为 `STANDARD` 的是普通视频栏目；Shorts 栏带 `is-shorts` 属性、`sizing` 是 `EXTRA_COMPACT`，列数由它自己的尺寸算（1500px 时 5 个），不能套首页列数规则。Lumiere 等栏目 `useResponsiveGrid` 为假，不走这个方法。
+
+处理方式：
+
+- 和 5.2 同一个主世界 hook：用 MutationObserver 等第一个 `ytd-rich-shelf-renderer`，改写控制器原型的 `refreshGridLayoutNew`。原方法执行完后，若宿主在首页的 `ytd-rich-grid-renderer` 里、`useResponsiveGrid` 为真、`sizing === 'STANDARD'` 且不带 `is-shorts`，就按 5.1 的规则算出列数；和当前不同时改 `elementsPerRow`、按同一公式重算 `itemWidth` 和 `typographyBump`，写 `--ytd-rich-grid-items-per-row`。不调用 `updateItemVisibility()`，卡片数量、展开按钮状态由 YouTube 的 Polymer 计算属性自己更新，父网格和 ResizeObserver 也会在之后调用它。
+- 已经排过版的栏目在改写原型后调用一次 `refreshGridLayoutNew()`；站内跳转完成时和网格一起补扫。
+- 5.4 的核对增加栏目：`SEL.homeShelf` 只匹配带展开按钮、非 Shorts 的栏目，读它的 `elements-per-row` 属性和 `homeGridColumns()` 比较，不一致时写一次 `[grid] 首页栏目列数未生效…`。
+
+实测（缩放 100%，未登录预热观看记录，窗口 1500px 时推荐视频 4 列）：栏目也是 4 列，卡片宽度 287px，和推荐视频一致；1200 / 1313 / 1440 / 1500 / 1740 / 1800px 下栏目列数都等于顶层网格列数，Shorts 栏保持 5 个。点"展开"后 8 条按 4 列显示两行；展开时把窗口改到 1800px 显示 5 + 3 两行，改到 1200px 恢复 4 + 4。
+
+依赖 YouTube 非公开实现的风险和 5.2 相同：`refreshGridLayoutNew` 改名或字段变化时 hook 不生效，栏目退回 YouTube 默认的 3 列，并由 5.4 的核对写告警。
 
 ---
 
@@ -524,6 +559,7 @@ hook 失效时首页会退回 YouTube 默认列数，用户看不出是功能坏
 6. 订阅页、频道"视频"页的列数和改动前一致。
 7. 人为让 hook 失效（例如改名 `refreshGridLayout`），首页退回 YouTube 默认列数，main.log 出现 `[grid]` 告警。
 8. 加载骨架阶段（挡住主脚本）在 1000、1200、1313、1440、1500、1740px 下的列数。
+9. 首页视频栏目（"重大新闻"等）的列数和推荐视频一致，展开后按新列数换行；Shorts 栏不变（5.7）。
 
 Windows、Linux 未实测。逻辑只依赖页面宽度，没有平台分支，但 Windows 的经典滚动条会占用视口宽度，要在 Windows 上确认断点附近的表现。
 
@@ -536,6 +572,7 @@ Windows、Linux 未实测。逻辑只依赖页面宽度，没有平台分支，�
 | 风险 | 影响 | 应对 |
 | --- | --- | --- |
 | 依赖 YouTube 非公开实现：`polymerController`、`refreshGridLayout`、`reflowContent`、`elementsPerRow`、`containerWidth`、`itemWidth`、`typographyBump`、`updateElementsPerRow`、`guide-persistent-and-visible` | 改版后 hook 不生效 | 方法缺失时不改写，首页退回 YouTube 默认列数，功能降级但不出错；隔离世界核对后写 `[grid]` 告警（5.4），按 13.3 的流程修 |
+| 依赖栏目的非公开实现：`ytd-rich-shelf-renderer`、`refreshGridLayoutNew`、`useResponsiveGrid`、`sizing`、`is-shorts`、`has-expansion-button`（5.7） | 栏目退回 YouTube 默认 3 列 | 方法缺失时不改写；隔离世界读 `elements-per-row` 核对后写 `[grid] 首页栏目列数未生效…` 告警（5.4、5.7） |
 | YouTube 改了 `reflowContent` 的语义（例如不再读 `elementsPerRow`） | 列数和行边界不一致，可能出现 2.3 的空格 | P0 和每次改版排查时按 8.2 复测；`try/catch` 只能兜住异常，兜不住语义变化 |
 | 加载骨架的 DOM / CSS 变化：`#home-page-skeleton`、`#home-container-media`、container query（5.6） | 骨架的列数覆盖失效，退回 YouTube 默认 1/2/3/4 列 | 选择器不匹配时 CSS 不生效，只是加载阶段列数和规则不一致；正式网格不受影响。改版时更新 `home-grid.css` 和 `initHomeSkeletonColumns()` |
 | 每次尺寸变化重排两遍 | 拖动窗口时多一次重排 | 实测 hook 部分平均 0.8ms，最长 10.5ms，可以接受 |
@@ -563,7 +600,7 @@ Windows、Linux 未实测。逻辑只依赖页面宽度，没有平台分支，�
 | 文档 | 修改 |
 | --- | --- |
 | [docs/architecture.md](../docs/architecture.md) | 4.2 页面代码 `main/` 一行加"首页网格列数（含加载骨架）"；第 8 节补充"主世界 hook 可以改写 YouTube 组件的方法，但不接收客户端对象"；15 节"依赖 YouTube 非公开实现"一行加上网格控制器 |
-| [docs/youtube-desktop.md](../docs/youtube-desktop.md) 附录 A | 加 `ytd-browse[page-subtype="home"] ytd-rich-grid-renderer`、`ytd-app[guide-persistent-and-visible]`、`#home-page-skeleton` / `#home-container-media` |
+| [docs/youtube-desktop.md](../docs/youtube-desktop.md) 附录 A | 加 `ytd-browse[page-subtype="home"] ytd-rich-grid-renderer`、`ytd-app[guide-persistent-and-visible]`、`#home-page-skeleton` / `#home-container-media`、首页栏目 `ytd-rich-shelf-renderer` |
 | `CHANGELOG.md` | 新增功能：首页视频列表按窗口宽度显示 3 / 4 / 5 列（含加载骨架） |
 | `README.md`、`README_zh-tw.md`、`README_en-us.md`，必要时 `app/README.md` | 功能列表加一条 |
 | `specs/home-grid-columns_changes.md`（新增） | 实现后的改动说明和清单 |

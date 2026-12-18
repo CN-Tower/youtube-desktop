@@ -27,6 +27,8 @@ export const SEL = {
   channelTrailer: 'ytd-channel-video-player-renderer',
   /** 首页视频网格（home-grid 2.1） */
   homeGrid: 'ytd-browse[page-subtype="home"] ytd-rich-grid-renderer',
+  /** 首页视频栏目（"重大新闻"等带展开按钮的 rich shelf，home-grid 5.7）；Shorts 栏带 is-shorts 另算 */
+  homeShelf: 'ytd-browse[page-subtype="home"] ytd-rich-shelf-renderer:not([is-shorts])[has-expansion-button]',
   /** 左侧菜单常驻展开（非悬浮）时 ytd-app 带这个属性（home-grid 2.2） */
   guidePersistent: 'ytd-app[guide-persistent-and-visible]',
 } as const

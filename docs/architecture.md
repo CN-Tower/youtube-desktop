@@ -225,7 +225,7 @@ flowchart BT
 
 | 目录 | 内容 |
 | --- | --- |
-| `main/` | 主页面：注入流程（`index.ts`，也创建设置 modal 和下载管理 modal）、masthead 让位与六个按钮（第六个是下载管理）、首页网格列数（正式网格的主世界 hook、加载骨架的列数、隔离世界核对）、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
+| `main/` | 主页面：注入流程（`index.ts`，也创建设置 modal 和下载管理 modal）、masthead 让位与六个按钮（第六个是下载管理）、首页网格列数（正式网格和视频栏目的主世界 hook、加载骨架的列数、隔离世界核对）、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
 | `player/` | 播放页：`shell.ts` 是和页面内容无关的部分（状态、header、悬浮条、小窗 / 悬浮窗布局与握手、startPaused、covered / hidden 暂停、客户端快捷键），参数是媒体适配器；`index.ts` 是 YouTube 播放页（隐藏 masthead、站内跳转分流、标题同步、回到顶部、剧场模式、右下角小播放器、广告兜底 `ad-fallback.ts`）；`local.ts` 是本地播放页（6.10） |
 | `download/` | 下载的注入 UI：播放页 header 的下载按钮和画质弹层（`player-button.ts`、`PlayerPopover.vue`）、主界面 header 下载按钮上的进度环（`main-button.ts`）、共用的任务行、缩略图、进度环、格式化、任务和组件状态（`store.ts`）、closed Shadow DOM 挂载（`shadow.ts`） |
 | `downloads/` | 下载管理 modal（`createDownloadsModal()`，Vue，和设置 modal 一样挂在主页面的 closed Shadow DOM 里）：搜索、筛选、排序、下载中的任务、已下载的卡片网格（标题右侧"全部删除"：删掉当前列表里的全部，跟随搜索和筛选，按钮下方弹出确认，`download:delete-files`）、更多菜单、删除确认；底部是保存位置和右侧的"下载设置"（关掉下载管理，打开设置的"下载"分组） |
@@ -861,7 +861,7 @@ flowchart LR
 flowchart LR
     subgraph Untrusted["不可信：远程页面主世界"]
         YTJS["YouTube 和第三方脚本"]
-        Hook["主世界 hook<br/>导航 hook：只调用 postMessage<br/>首页网格 hook：改写 YouTube 组件方法<br/>广告 hook：包装 JSON.parse 等，不发消息"]
+        Hook["主世界 hook<br/>导航 hook：只调用 postMessage<br/>首页网格 / 栏目 hook：改写 YouTube 组件方法<br/>广告 hook：包装 JSON.parse 等，不发消息"]
     end
     subgraph Isolated["隔离世界：preload，sandbox"]
         Render["src/render 页面代码"]
@@ -882,7 +882,7 @@ flowchart LR
 
 | 威胁 | 措施 |
 | --- | --- |
-| 页面脚本调用 Node 或 Electron API | `contextIsolation`、`sandbox`、`nodeIntegration: false`。不向主世界暴露任何对象，主世界 hook 用 `executeInMainWorld` 注入。导航 hook 只能 `postMessage`；首页网格 hook 会改写 YouTube 自己的网格控制器方法，但不接收任何客户端对象，参数只有断点表等数字，失败时退回 YouTube 默认排版（方案 home-grid 5.2） |
+| 页面脚本调用 Node 或 Electron API | `contextIsolation`、`sandbox`、`nodeIntegration: false`。不向主世界暴露任何对象，主世界 hook 用 `executeInMainWorld` 注入。导航 hook 只能 `postMessage`；首页网格 / 栏目 hook 会改写 YouTube 自己的网格和栏目控制器方法，但不接收任何客户端对象，参数只有断点表等数字，失败时退回 YouTube 默认排版（方案 home-grid 5.2、5.7） |
 | 广告屏蔽替换主世界全局函数 | 广告 hook 包装 `JSON.parse`、`Response.prototype.json`、XHR `response` 和 iframe 的 `contentWindow` getter。页面脚本本来就能改这些函数，替换它们不会让页面多拿到权限。hook 不接收客户端对象（参数只有路径字符串），不 `postMessage`（页面能收到 message，等于告诉 YouTube 装了拦截器）；每个 hook 点单独 try，裁剪出错时返回原数据（5.5） |
 | 页面伪造 hook 消息 | 隔离世界校验 `source`、`origin` 和每次加载随机生成的 token。即使伪造成功，主进程也只接受 `classify` 为 `video` 的地址，最坏结果是打开一个 YouTube 视频 |
 | 非预期页面调用 IPC | 角色登记 + 通道白名单 + 顶层 frame + 页面 URL 校验（5.3）。浏览器内容视图、登录窗口不登记角色，不能调用 IPC |
@@ -1012,6 +1012,7 @@ flowchart LR
 | --- | --- |
 | `[nav] fallback … hit` | 兜底拦截命中，说明前面的拦截层漏掉了入口，通常是 YouTube 改版 |
 | `[grid] 首页列数未生效…` | 隔离世界核对发现首页列数不是规则值，说明网格 hook 没装上或被 YouTube 改版绕过（方案 home-grid 5.4） |
+| `[grid] 首页栏目列数未生效…` | 隔离世界核对发现首页视频栏目（"重大新闻"等）列数不是规则值，说明栏目 hook 没装上或被 YouTube 改版绕过（方案 home-grid 5.4、5.7） |
 | `[ipc] rejected …` | 调用方校验失败，附带原因（未登记、角色不符、非顶层 frame、URL 不符） |
 | `[mode] switched` / `switch failed` | 窗口模式切换结果和恢复进度 |
 | `[boss] shortcut … registered` / `not registered` | 老板键注册结果，`not registered` 说明组合键被其它应用占用（6.8） |
@@ -1126,7 +1127,7 @@ flowchart LR
 | Windows、Linux 未实测 | 三键、托盘、系统缩放、`WebContentsView` 在 Windows 上的表现（方案 9.7）均未验证 | 需要 Windows / Linux 机器按方案 14.3 复测 |
 | Linux 没有导航快捷键 | `Alt+←/→`、`Ctrl+R` 只在 `IS_WIN` 下注册，Linux 也没有菜单栏 | 把快捷键条件改为非 macOS |
 | 自动化测试只有少量单元测试 | 改版和回归主要靠手测；播放页剧场模式有一个驱动真实应用的场景（`.claude/skills/drive-player-page`），不在 `pnpm test` 里 | 落地方案 14.1 的固定页面用例和线上冒烟用例 |
-| 依赖 YouTube 非公开实现 | `yt-navigate` 结构、选择器、CSS 变量、`PREF` 字段、首页网格控制器字段（`refreshGridLayout`、`reflowContent`、`elementsPerRow` 等）、剧场模式的属性和容器（`ytd-watch-flexy[theater]`、`#full-bleed-container`）、合成按键能触发 T 键、player 响应里的广告字段名和 `ad-showing` 类名随时可能变化 | 兜底日志加线上冒烟用例，尽早发现；首页网格 hook 失效时退回 YouTube 默认列数并写 `[grid]` 告警；广告裁剪失效时 L3 兜底并写 `[adblock] fallback` 告警 |
+| 依赖 YouTube 非公开实现 | `yt-navigate` 结构、选择器、CSS 变量、`PREF` 字段、首页网格控制器字段（`refreshGridLayout`、`reflowContent`、`elementsPerRow` 等）、首页栏目控制器字段（`refreshGridLayoutNew`、`useResponsiveGrid`、`sizing` 等）、剧场模式的属性和容器（`ytd-watch-flexy[theater]`、`#full-bleed-container`）、合成按键能触发 T 键、player 响应里的广告字段名和 `ad-showing` 类名随时可能变化 | 兜底日志加线上冒烟用例，尽早发现；首页网格和栏目 hook 失效时退回 YouTube 默认列数并写 `[grid]` 告警；广告裁剪失效时 L3 兜底并写 `[adblock] fallback` 告警 |
 | 广告屏蔽有屏蔽不了的部分 | 插在视频流里的广告（SSAP）、播放前的假缓冲；YouTube 检测到后可能限制播放 | 设置里可以关闭；规则随增量更新修复（ad-block 7、11） |
 | 主进程有少量 `executeJavaScript` 进入播放页 | 读取播放进度（`readResume`）、悬浮窗过渡、等待首帧，是"主进程不读 DOM"原则的例外 | 范围小且有超时；如果继续增加，改为页面通过 IPC 上报 |
 | 全量更新未打通 | `publish: null`，electron-updater 不检查更新；只有增量更新可用，改 Electron 版本、`app/index.js` 时没有途径推给已安装的用户 | 确定更新源后配置 `publish` |

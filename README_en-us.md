@@ -58,7 +58,7 @@ YouTube Desktop loads the official YouTube website as is. It does not replace th
 | 🪟 | Native title bar | On macOS the YouTube header makes room for the traffic lights. On Windows and Linux the app draws its own minimize, maximize and close buttons. Empty header space drags the window |
 | 🧭 | Navigation buttons | Back, forward, reload, settings and theme toggle, placed right after the YouTube logo. The settings button shows a red dot when a new version is ready. A permanent reload button also sits above "Back to top" in the bottom-right corner of the main window |
 | 🎯 | Main window stays quiet | Clicking a video opens it in the player. Hover previews and channel trailers don't play in the main window. Shorts are the exception: they play in the main window by default, with a button to move them into the player |
-| 🧩 | Adaptive home grid | The home feed shows 3, 4 or 5 videos per row as the window gets wider. When the guide is expanded, its width is subtracted and the grid follows the content area |
+| 🧩 | Adaptive home grid | The home feed shows 3, 4 or 5 videos per row as the window gets wider. When the guide is expanded, its width is subtracted and the grid follows the content area. Video shelves such as "Breaking news" use the same column count |
 | 🔗 | Built-in browser | External links open in a built-in browser with back, forward, reload and "Open in default browser" |
 | 💾 | Remembers your layout | Window positions, sizes and maximized state are restored. If a monitor is gone, windows move back to the primary screen |
 
