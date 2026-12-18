@@ -451,7 +451,7 @@ html.ytdc-modal-open #ytdc-fixed-buttons {
 /* ===== Shorts：右上角"在播放页中打开"（7.14） ===== */
 #ytdc-shorts-open {
   position: fixed;
-  top: calc(56px + var(--ytdc-masthead-pad) + 10px);
+  top: calc(56px + var(--ytdc-masthead-pad) + 24px);
   right: 24px;
   z-index: 2147482000;
   display: inline-flex;
@@ -476,6 +476,20 @@ html.ytdc-modal-open #ytdc-fixed-buttons {
 #ytdc-shorts-open:hover { background: #f2f2f2; }
 #ytdc-shorts-open:active { transform: scale(0.98); }
 #ytdc-shorts-open svg { width: 16px; height: 16px; flex: none; }
+/*
+ * 评论、简介等面板打开时只显示图标。宽窗口（2026-12 实测约 1250px 起）面板右边紧贴 96px 宽的上下翻页栏，
+ * 完整按钮（约 144px）不论放多高都会压住面板右侧，挡住标题栏的关闭按钮或评论的"⋮"菜单。
+ * 缩成 36px 后落在翻页栏的空白里，离面板约 37px；文案留在 title 提示里。
+ * 窄窗口面板浮在视频上方、不和按钮重叠，同样缩成图标，规则只依赖面板的 visibility 属性。
+ */
+html:has(ytd-shorts ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]) #ytdc-shorts-open {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+html:has(ytd-shorts ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]) #ytdc-shorts-open span {
+  display: none;
+}
 html[dark] #ytdc-shorts-open {
   background: #272727;
   color: #f1f1f1;

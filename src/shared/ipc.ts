@@ -244,6 +244,8 @@ export interface InvokeChannels {
   /** 主进程弹原生目录选择框修改保存位置 */
   'download:choose-dir': { args: void; result: { ok: true; dir: string } | { ok: false } }
   'download:open-dir': { args: void; result: void }
+  /** 设置里保存位置的"恢复默认"：改回系统下载目录下的 youtube-desktop。和 choose-dir 一样，路径由主进程决定 */
+  'download:reset-dir': { args: void; result: void }
   /** 在播放页播放已下载的视频（download 11.1） */
   'download:play': { args: { id: string }; result: { ok: true } | { ok: false; error: 'not-found' | 'missing' } }
   /** 本地缩略图（宽 480px 的 JPEG data URL），没有时为空 */
@@ -251,6 +253,8 @@ export interface InvokeChannels {
   /** 删除文件：移到废纸篓 / 回收站，记录和缩略图一起移除 */
   'download:delete-file': { args: { id: string }; result: { ok: true } | { ok: false; error: 'not-found' | 'trash-failed' } }
   'download:storage': { args: void; result: DownloadStorage }
+  /** 下载管理"已下载"的"全部删除"：当前列表里的记录（跟随搜索和筛选），文件移到废纸篓，返回删掉和没删掉的数量 */
+  'download:delete-files': { args: { ids: string[] }; result: { deleted: number; failed: number } }
   /** 本地播放页取媒体信息和令牌（只允许本地播放页调用，download 11.2） */
   'local:open': { args: { id: string }; result: LocalOpenResult }
 }
@@ -381,6 +385,7 @@ export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
   'download:open-file': MAIN,
   'download:choose-dir': MAIN,
   'download:open-dir': MAIN,
+  'download:reset-dir': MAIN,
   'download:play': BOTH,
   // 播放页的下载面板也显示封面（本地播放页的 CSP 只放行 data: 图片）
   'download:thumb': BOTH,
@@ -388,6 +393,7 @@ export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
   'download:delete-file': BOTH,
   // 画质弹层的"保存到"和默认画质也用它
   'download:storage': BOTH,
+  'download:delete-files': MAIN,
   'local:open': PLAYER,
 }
 

@@ -162,6 +162,40 @@
 .section {
   margin-top: 20px;
 }
+/* 分区标题行："已下载"右侧是"全部删除" */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.section .section-head h3 {
+  margin: 0;
+}
+.btn.small {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+/* 全部删除的确认弹层：fixed 定位在按钮下方，样式和"更多"菜单一致 */
+.confirm-pop {
+  position: fixed;
+  z-index: 15;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  animation: pop 0.12s ease-out;
+}
+.confirm-pop .dialog-text {
+  font-size: 13px;
+  line-height: 20px;
+}
+.confirm-pop .dialog-actions {
+  margin-top: 14px;
+}
 .section h3 {
   margin: 0 0 10px;
   font-size: 15px;
@@ -441,6 +475,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .menu,
+  .confirm-pop,
   .dialog,
   .dialog-main,
   .mask,

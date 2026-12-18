@@ -375,7 +375,7 @@
   "downloadRecordMissing": "找不到这条下载记录",
   "downloadWatchDownloaded": "观看已下载的视频",
   "tabDownload": "下载",
-  "downloadSection": "下载",
+  "downloadSection": "下载设置",
   "downloadSaveLocation": "保存位置",
   "downloadChange": "更改",
   "downloadDefaultQuality": "默认画质",
@@ -387,7 +387,7 @@
   "downloadUseAccount": "下载时使用登录信息",
   "downloadUseAccountDesc": "下载需要登录才能观看的视频，例如有年龄限制或会员专享的视频",
   "downloadUseAccountRisk": "使用登录信息下载可能导致 Google 账号被临时或永久限制。大部分公开视频不需要登录，建议只在需要时开启。",
-  "downloadLibrary": "已下载的视频",
+  "downloadLibrary": "已下载",
   "downloadDownloadedVideos": "已下载的视频",
   "downloadLibraryStats": "{count} 个，共 {size}",
   "downloadComponents": "组件",
@@ -403,5 +403,11 @@
   "downloadConfirmDelete": "确认删除",
   "downloadComponentLocal": "本地位置",
   "downloadComponentSource": "下载地址",
-  "downloadSettings": "下载设置"
+  "downloadSettings": "下载设置",
+  "downloadsDeleteAll": "全部删除",
+  "downloadsDeleteAllConfirmMac": "删除列表里的 {count} 个视频？文件会移到废纸篓，可以从废纸篓恢复。",
+  "downloadsDeleteAllConfirmOther": "删除列表里的 {count} 个视频？文件会移到回收站，可以从回收站恢复。",
+  "downloadsDeleteAllFailed": "有 {count} 个文件没能删除，可能正在被其它程序使用",
+  "downloadsDeleting": "删除中…",
+  "downloadResetDir": "恢复默认"
 }

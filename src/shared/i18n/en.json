@@ -375,7 +375,7 @@
   "downloadRecordMissing": "This download record no longer exists",
   "downloadWatchDownloaded": "Watch downloaded videos",
   "tabDownload": "Downloads",
-  "downloadSection": "Downloads",
+  "downloadSection": "Download settings",
   "downloadSaveLocation": "Save location",
   "downloadChange": "Change",
   "downloadDefaultQuality": "Default quality",
@@ -387,7 +387,7 @@
   "downloadUseAccount": "Use sign-in info for downloads",
   "downloadUseAccountDesc": "Download videos that need sign-in, such as age-restricted or members-only videos",
   "downloadUseAccountRisk": "Downloading with your sign-in info may get your Google account temporarily or permanently restricted. Most public videos don't need it; turn it on only when needed.",
-  "downloadLibrary": "Downloaded videos",
+  "downloadLibrary": "Downloaded",
   "downloadDownloadedVideos": "Downloaded videos",
   "downloadLibraryStats": "{count}, {size} in total",
   "downloadComponents": "Components",
@@ -403,5 +403,11 @@
   "downloadConfirmDelete": "Confirm delete",
   "downloadComponentLocal": "Location",
   "downloadComponentSource": "Source",
-  "downloadSettings": "Download settings"
+  "downloadSettings": "Download settings",
+  "downloadsDeleteAll": "Delete all",
+  "downloadsDeleteAllConfirmMac": "Delete the {count} video(s) in this list? The files will be moved to the Trash, where you can restore them.",
+  "downloadsDeleteAllConfirmOther": "Delete the {count} video(s) in this list? The files will be moved to the Recycle Bin, where you can restore them.",
+  "downloadsDeleteAllFailed": "{count} file(s) couldn't be deleted. They may be in use by another program",
+  "downloadsDeleting": "Deleting…",
+  "downloadResetDir": "Restore default"
 }

@@ -612,19 +612,46 @@ export class DownloadService {
     const r = this.doneRecord(id)
     if (!r) return { ok: false, error: 'not-found' }
     if (this.hooks.playingRecord() === r.id) await this.hooks.closePlayer()
+    const ok = await this.trashRecord(r)
+    this.pushTasks(true)
+    if (!ok) return { ok: false, error: 'trash-failed' }
+    log.info(`[download] deleted file of ${r.id}`)
+    return { ok: true }
+  }
+
+  /**
+   * 下载管理"已下载"的"全部删除"：页面传当前列表里的记录 ID（跟随搜索和筛选），逐个移到废纸篓，记录和缩略图一起移除。
+   * 其中有正在播放的先关闭本地播放页（Windows 上文件被占用时移不到回收站）。移不走的保留记录，返回数量给页面提示
+   */
+  async deleteFiles(ids: unknown): Promise<{ deleted: number; failed: number }> {
+    const list = Array.isArray(ids) ? ids.slice(0, 10_000) : []
+    const recs = [...new Set(list)].map((id) => this.doneRecord(id)).filter((r): r is DownloadRecord => !!r)
+    const playing = this.hooks.playingRecord()
+    if (playing && recs.some((r) => r.id === playing)) await this.hooks.closePlayer()
+    let deleted = 0
+    let failed = 0
+    for (const r of recs) {
+      if (await this.trashRecord(r)) deleted++
+      else failed++
+    }
+    log.info(`[download] deleted ${deleted} file(s)${failed ? `, ${failed} failed` : ''}`)
+    this.pushTasks(true)
+    return { deleted, failed }
+  }
+
+  /** 文件移到废纸篓（文件已经不在了就跳过），再删记录和缩略图；移不走时保留记录，返回 false */
+  private async trashRecord(r: DownloadRecord): Promise<boolean> {
     revokeRecord(r.id)
     if (await this.fileOk(r)) {
       try {
         await shell.trashItem(r.filePath!)
       } catch (e) {
         log.warn(`[download] trash ${r.id} failed:`, (e as Error).message)
-        return { ok: false, error: 'trash-failed' }
+        return false
       }
     }
     await this.library.remove(r.id)
-    log.info(`[download] deleted file of ${r.id}`)
-    this.pushTasks(true)
-    return { ok: true }
+    return true
   }
 
   async storage(): Promise<DownloadStorage> {
@@ -639,6 +666,7 @@ export class DownloadService {
       usedBytes: done.reduce((s, r) => s + (r.fileSize ?? 0), 0),
       count: done.length,
       defaultQuality: settings().get().download.quality,
+      isDefaultDir: !settings().get().download.dir,
     }
   }
 
@@ -658,6 +686,13 @@ export class DownloadService {
     settings().setDownloadDir(dir)
     log.info('[download] save dir changed')
     return { ok: true, dir }
+  }
+
+  /** 恢复默认保存位置：设置里的 dir 清空，之后按默认目录（第一次用到时创建）；进行中、已暂停的任务还在原目录续传 */
+  resetDir() {
+    if (!settings().get().download.dir) return
+    settings().setDownloadDir('')
+    log.info('[download] save dir reset to default')
   }
 
   async openDir() {
@@ -865,9 +900,11 @@ export function registerDownloadIpc(svc: DownloadService, hooks: DownloadHooks) 
   onInvoke('download:open-file', (p) => svc.openFile(p?.id))
   onInvoke('download:choose-dir', (_p, { host }) => svc.chooseDir(host))
   onInvoke('download:open-dir', () => svc.openDir())
+  onInvoke('download:reset-dir', () => svc.resetDir())
   onInvoke('download:play', (p) => svc.play(p?.id))
   onInvoke('download:thumb', (p) => (isRecordId(p?.id) ? svc.library.thumbDataUrl(p.id) : null))
   onInvoke('download:delete-file', (p) => svc.deleteFile(p?.id))
+  onInvoke('download:delete-files', (p) => svc.deleteFiles(p?.ids))
   onInvoke('download:storage', () => svc.storage())
   onSend('download:open-page', (p, { role }) => {
     const focus = isRecordId(p?.focus) ? p.focus : undefined

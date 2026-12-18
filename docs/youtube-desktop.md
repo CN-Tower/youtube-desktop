@@ -885,7 +885,7 @@ Shorts 默认在主窗口内浏览和播放：
 
 - 主世界 hook 不拦截 `/shorts/<id>` 的 `yt-navigate`；第二层点击捕获和主进程 `will-navigate` / `did-navigate*` 兜底也放行，Shorts 停留主窗口（7.8）。
 - 主窗口在 Shorts 页面取消静音（`wc.setAudioMuted(false)`），离开后恢复静音；`media-block` 在 Shorts 页面不暂停视频（7.9）。
-- 右上角 header 下方显示“在播放页中打开”按钮（`#ytdc-shorts-open`，仅 `/shorts/<id>` 页面），点击先暂停主窗口里的 Short，再发 `video:open`，用播放页打开当前 Short。
+- 右上角 header 下方显示“在播放页中打开”按钮（`#ytdc-shorts-open`，仅 `/shorts/<id>` 页面），点击先暂停主窗口里的 Short，再发 `video:open`，用播放页打开当前 Short。评论、简介等面板打开时（`ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]`）按钮只显示图标：宽窗口下面板右边紧贴上下翻页栏，完整按钮会挡住面板的关闭按钮和评论的“⋮”菜单，图标落在翻页栏的空白里（2026-12 实测）。
 - 从 Shorts 打开新窗口（修饰键点击、`target=_blank`）和启动参数里的 Shorts 地址都回主窗口；播放页仍支持 Shorts（8.x 的居中规则）。
 
 ### 7.15 快捷键

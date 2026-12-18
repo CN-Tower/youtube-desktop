@@ -259,6 +259,63 @@ const confirmText = computed(() => {
   return t(jsb.platform.isMacUi ? 'downloadsDeleteConfirmMac' : 'downloadsDeleteConfirmOther', { title: task.title || task.videoId })
 })
 
+// ---- 全部删除：当前"已下载"列表里的全部（跟随搜索和筛选），按钮下方弹出确认 ----
+
+interface DeleteAllState {
+  top: number
+  left: number
+}
+const deleteAll = ref<DeleteAllState | null>(null)
+const deleteAllEl = ref<HTMLElement | null>(null)
+const deletingAll = ref(false)
+const deleteAllError = ref('')
+const POPOVER_WIDTH = 300
+let deleteAllReturn: HTMLElement | null = null
+
+function openDeleteAll(anchor: HTMLElement) {
+  if (deleteAll.value) return closeDeleteAll()
+  closeMenu()
+  const r = anchor.getBoundingClientRect()
+  // 右边缘和按钮对齐，在按钮下方展开；贴近窗口左边时往右挪
+  const left = Math.max(8, Math.min(r.right - POPOVER_WIDTH, window.innerWidth - POPOVER_WIDTH - 8))
+  deleteAll.value = { top: r.bottom + 6, left }
+  deleteAllError.value = ''
+  deleteAllReturn = anchor
+  void nextTick(() => deleteAllEl.value?.querySelector<HTMLElement>('.btn:not(.danger)')?.focus())
+}
+function closeDeleteAll() {
+  if (deletingAll.value || !deleteAll.value) return
+  deleteAll.value = null
+  deleteAllReturn?.focus()
+  deleteAllReturn = null
+}
+const deleteAllText = computed(() =>
+  t(jsb.platform.isMacUi ? 'downloadsDeleteAllConfirmMac' : 'downloadsDeleteAllConfirmOther', { count: done.value.length }),
+)
+async function confirmDeleteAll() {
+  if (deletingAll.value) return
+  const ids = done.value.map((x) => x.id)
+  if (!ids.length) return closeDeleteAll()
+  deletingAll.value = true
+  deleteAllError.value = ''
+  try {
+    const r = await jsb.invoke('download:delete-files', { ids })
+    deletingAll.value = false
+    if (r.failed) deleteAllError.value = t('downloadsDeleteAllFailed', { count: r.failed })
+    else closeDeleteAll()
+  } catch {
+    deletingAll.value = false
+    deleteAllError.value = t('downloadErrorUnknown')
+  }
+}
+// 列表空了（全删完、换了筛选）就收起
+watch(
+  () => done.value.length,
+  (n) => {
+    if (!n && !deletingAll.value) deleteAll.value = null
+  },
+)
+
 // ---- 键盘与点击 ----
 
 const rootEl = ref<HTMLElement | null>(null)
@@ -280,6 +337,7 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     e.preventDefault()
     if (confirmTask.value) cancelDelete()
+    else if (deleteAll.value) closeDeleteAll()
     else if (menu.value) closeMenu()
     else if (shadowActive() === searchEl.value && query.value) query.value = ''
     else api.close()
@@ -304,10 +362,19 @@ function onKey(e: KeyboardEvent) {
   }
 }
 
-/** 点菜单外面关闭菜单。事件从 closed Shadow DOM 冒出来后 target 是宿主，用 composedPath 判断 */
-function onWindowPointerDown(e: PointerEvent) {
+/**
+ * 点菜单、全部删除确认的外面时关闭它们。监听挂在 modal 自己的 shadow root 上：挂在 window 上时，浏览器会把 closed Shadow DOM
+ * 里的节点从 composedPath 里去掉，点菜单项、确认按钮也会被当成点了外面，弹层在 click 之前就关了。
+ * modal 的遮罩盖住整个页面，外面的点击都落在 shadow root 里
+ */
+function onPointerDown(e: PointerEvent) {
+  const path = e.composedPath()
+  // 点"全部删除"按钮本身由按钮的 click 切换，这里不先关掉
+  if (deleteAll.value && !(deleteAllEl.value && path.includes(deleteAllEl.value)) && !(deleteAllReturn && path.includes(deleteAllReturn))) {
+    closeDeleteAll()
+  }
   if (!menu.value) return
-  if (menuEl.value && e.composedPath().includes(menuEl.value)) return
+  if (menuEl.value && path.includes(menuEl.value)) return
   closeMenu()
 }
 
@@ -320,16 +387,21 @@ watch(
   { immediate: true },
 )
 
+let shadowRoot: ShadowRoot | null = null
 onMounted(() => {
   api.setKeyHandler(onKey)
-  window.addEventListener('pointerdown', onWindowPointerDown, true)
+  shadowRoot = (rootEl.value?.getRootNode() as ShadowRoot | null) ?? null
+  shadowRoot?.addEventListener('pointerdown', onPointerDown as EventListener, true)
   window.addEventListener('resize', closeMenu)
+  window.addEventListener('resize', closeDeleteAll)
   bodyEl.value?.addEventListener('scroll', closeMenu, { passive: true })
+  bodyEl.value?.addEventListener('scroll', closeDeleteAll, { passive: true })
   refreshStorage(0)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('pointerdown', onWindowPointerDown, true)
+  shadowRoot?.removeEventListener('pointerdown', onPointerDown as EventListener, true)
   window.removeEventListener('resize', closeMenu)
+  window.removeEventListener('resize', closeDeleteAll)
   window.clearTimeout(storageTimer)
   window.clearTimeout(flashTimer)
 })
@@ -398,7 +470,19 @@ watch(
           </section>
 
           <section class="section">
-            <h3>{{ t('downloadsDone') }}</h3>
+            <div class="section-head">
+              <h3>{{ t('downloadsDone') }}</h3>
+              <button
+                v-if="done.length"
+                type="button"
+                class="btn danger-line small delete-all"
+                aria-haspopup="dialog"
+                :aria-expanded="!!deleteAll"
+                @click="openDeleteAll($event.currentTarget as HTMLElement)"
+              >
+                <Icon :d="ICONS.trash" :size="16" />{{ t('downloadsDeleteAll') }}
+              </button>
+            </div>
             <p v-if="!done.length" class="empty-state small">
               {{ filtering ? t('downloadsNoMatch') : t('downloadsEmpty') }}
             </p>
@@ -465,6 +549,25 @@ watch(
           <Icon :d="ICONS.close" :size="18" />{{ t('downloadRemove') }}
         </button>
       </template>
+    </div>
+
+    <!-- 全部删除的确认：按钮下方的小弹层 -->
+    <div
+      v-if="deleteAll"
+      ref="deleteAllEl"
+      class="confirm-pop"
+      role="alertdialog"
+      :aria-label="t('downloadsDeleteAll')"
+      :style="{ top: `${deleteAll.top}px`, left: `${deleteAll.left}px`, width: `${POPOVER_WIDTH}px` }"
+    >
+      <p class="dialog-text">{{ deleteAllText }}</p>
+      <p v-if="deleteAllError" class="dialog-error" role="alert">{{ deleteAllError }}</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" :disabled="deletingAll" @click="closeDeleteAll()">{{ t('cancel') }}</button>
+        <button type="button" class="btn danger" :disabled="deletingAll" @click="confirmDeleteAll()">
+          {{ deletingAll ? t('downloadsDeleting') : t('downloadsDelete') }}
+        </button>
+      </div>
     </div>
 
     <!-- 删除确认（download 10.3）：文件移到废纸篓 / 回收站，可以恢复 -->

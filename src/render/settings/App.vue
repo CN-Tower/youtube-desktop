@@ -567,6 +567,10 @@ async function setDownload(patch: { quality?: DownloadQuality; concurrency?: 1 |
   if (r.ok) applySettings(r.settings)
   else downloadError.value = t(r.error)
 }
+async function resetDownloadDir() {
+  await jsb.invoke('download:reset-dir')
+  await refreshDownload()
+}
 async function chooseDownloadDir() {
   const r = await jsb.invoke('download:choose-dir')
   if (r.ok) await refreshDownload()
@@ -1209,6 +1213,10 @@ const componentsChecked = computed(() => {
               <span class="row-actions">
                 <button type="button" class="btn secondary" @click="jsb.invoke('download:open-dir')">{{ t('openFolder') }}</button>
                 <button type="button" class="btn secondary" @click="chooseDownloadDir()">{{ t('downloadChange') }}</button>
+                <!-- 已经是默认目录（系统下载目录下的 youtube-desktop）时不显示 -->
+                <button v-if="storage && !storage.isDefaultDir" type="button" class="btn secondary" @click="resetDownloadDir()">
+                  {{ t('downloadResetDir') }}
+                </button>
               </span>
             </div>
             <div class="row">

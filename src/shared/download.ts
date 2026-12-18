@@ -1006,6 +1006,8 @@ export interface DownloadStorage {
   count: number
   /** 默认画质（设置里的 download.quality）：播放页拿不到 settings:get，画质弹层从这里读 */
   defaultQuality: DownloadQuality
+  /** 保存位置是不是默认目录（系统下载目录下的 youtube-desktop）；不是时设置里显示"恢复默认" */
+  isDefaultDir: boolean
 }
 
 export type DownloadStartResult =

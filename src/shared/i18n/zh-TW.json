@@ -375,7 +375,7 @@
   "downloadRecordMissing": "找不到這筆下載紀錄",
   "downloadWatchDownloaded": "觀看已下載的影片",
   "tabDownload": "下載",
-  "downloadSection": "下載",
+  "downloadSection": "下載設定",
   "downloadSaveLocation": "儲存位置",
   "downloadChange": "變更",
   "downloadDefaultQuality": "預設畫質",
@@ -387,7 +387,7 @@
   "downloadUseAccount": "下載時使用登入資訊",
   "downloadUseAccountDesc": "下載需要登入才能觀看的影片，例如有年齡限制或會員專屬的影片",
   "downloadUseAccountRisk": "使用登入資訊下載可能導致 Google 帳戶被暫時或永久限制。大部分公開影片不需要登入，建議只在需要時開啟。",
-  "downloadLibrary": "已下載的影片",
+  "downloadLibrary": "已下載",
   "downloadDownloadedVideos": "已下載的影片",
   "downloadLibraryStats": "{count} 部，共 {size}",
   "downloadComponents": "元件",
@@ -403,5 +403,11 @@
   "downloadConfirmDelete": "確認刪除",
   "downloadComponentLocal": "本機位置",
   "downloadComponentSource": "下載網址",
-  "downloadSettings": "下載設定"
+  "downloadSettings": "下載設定",
+  "downloadsDeleteAll": "全部刪除",
+  "downloadsDeleteAllConfirmMac": "刪除清單中的 {count} 部影片？檔案會移到垃圾桶，可以從垃圾桶復原。",
+  "downloadsDeleteAllConfirmOther": "刪除清單中的 {count} 部影片？檔案會移到資源回收筒，可以從資源回收筒還原。",
+  "downloadsDeleteAllFailed": "有 {count} 個檔案無法刪除，可能正被其他程式使用",
+  "downloadsDeleting": "刪除中…",
+  "downloadResetDir": "恢復預設"
 }
