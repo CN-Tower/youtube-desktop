@@ -248,6 +248,8 @@ html[dark] .ytdc-nav-btn { color: #f1f1f1; }
 .ytdc-nav-btn.ytdc-pressed { background: rgba(0, 0, 0, 0.1); }
 html[dark] .ytdc-nav-btn:hover:not(:disabled),
 html[dark] .ytdc-nav-btn.ytdc-pressed { background: rgba(255, 255, 255, 0.1); }
+/* 关闭下载管理、设置 modal 后焦点还给按钮会命中 :focus-visible；网络错误页等宿主页面的 button:focus-visible 优先级更高，这里显式去掉 */
+.ytdc-nav-btn:focus-visible { box-shadow: none; outline: none; }
 .ytdc-nav-btn:disabled { opacity: 0.3; cursor: default; }
 .ytdc-nav-btn svg { width: 24px; height: 24px; pointer-events: none; }
 /* 设置、主题是描边图标，外轮廓几乎占满 24px 画布，比后退、前进、刷新显大，缩小一点（按钮大小不变） */

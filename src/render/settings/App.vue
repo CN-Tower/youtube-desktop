@@ -75,6 +75,13 @@ const proxyMode = ref<ProxyMode>('system')
 const proxyUrl = ref('')
 const proxyError = ref('')
 const proxySaved = ref(false)
+/** 界面上的代理选项和已保存的不同（还没点"应用"）：应用按钮改成主按钮。地址只在"自定义"下才有意义 */
+const proxyDirty = computed(() => {
+  const saved = settings.value?.proxy
+  if (!saved) return false
+  if (proxyMode.value !== saved.mode) return true
+  return proxyMode.value === 'custom' && proxyUrl.value.trim() !== saved.url
+})
 
 const update = ref<UpdateStatus>({ state: 'idle' })
 /** 增量更新：增量包下载好、下次启动生效时显示提示和"立即重启" */
@@ -1181,7 +1188,9 @@ const componentsChecked = computed(() => {
             </label>
             <p v-if="proxySaved" class="status">{{ t('applied') }}</p>
             <div class="row-actions proxy-actions">
-              <button type="button" class="btn secondary" @click="saveProxy()">{{ t('apply') }}</button>
+              <button type="button" class="btn" :class="proxyDirty ? 'primary' : 'secondary'" @click="saveProxy()">
+                {{ t('apply') }}
+              </button>
             </div>
           </section>
         </section>

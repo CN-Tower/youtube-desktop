@@ -75,7 +75,8 @@
         gap: 12px;
         -webkit-app-region: no-drag;
       }
-      button {
+      /* 只作用于卡片里的按钮：preload 挂上的 header 也是 button，不能被这里的样式（如 focus 描边）带上 */
+      .actions button {
         height: 36px;
         padding: 0 18px;
         border-radius: 18px;
@@ -86,15 +87,15 @@
         font-weight: 500;
         cursor: pointer;
       }
-      button.primary {
+      .actions button.primary {
         border-color: transparent;
         background: var(--accent);
         color: var(--accent-fg);
       }
-      button:hover {
+      .actions button:hover {
         filter: brightness(1.08);
       }
-      button:focus-visible {
+      .actions button:focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 2px;
       }

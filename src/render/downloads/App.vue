@@ -168,12 +168,14 @@ function menuAction(fn: (task: DownloadTask) => void) {
 
 // ---- 操作 ----
 
-/** 播放、在线观看都在播放页打开，关闭 modal：单窗口模式下回到主界面时不会还盖着 modal */
+/**
+ * 播放已下载的视频：在播放页打开，下载管理保持打开（2026-12-18 按用户要求）。单窗口模式下播放页盖在主窗口上，
+ * 回到主界面（悬浮窗）时下载管理还在，可以接着点下一个
+ */
 function play(task: DownloadTask) {
-  void jsb.invoke('download:play', { id: task.id }).then((r) => {
-    if (r.ok) api.close()
-  })
+  void jsb.invoke('download:play', { id: task.id })
 }
+/** 在线观看原视频：在播放页打开，关闭下载管理 */
 function watchOnline(task: DownloadTask) {
   // 交给主进程按视频地址分流，在播放页打开原视频
   jsb.send('video:open', { url: watchUrl(task.videoId) })
