@@ -1,5 +1,76 @@
 # RELEASE
 
+## YouTube Desktop v1.0.2
+
+YouTube Desktop 是仿 B 站客户端的 YouTube 第三方桌面客户端，直接加载 YouTube 官方网页，在上面补齐桌面应用的体验。
+
+### 主要功能
+
+- **浏览和播放分开**：点开视频进入独立的播放页，主界面不会播放悬停预览。
+- **两种窗口模式**：单窗口模式下，播放页铺满主窗口，回到主界面后缩成右下角的悬浮窗继续播放；多窗口模式下，播放窗口独立。切换模式时保留播放进度。
+- **播放体验**：播放页可以置顶、缩成锁定比例的小窗；支持剧场模式和右下角小播放器。
+- **下载视频**：播放页顶栏可选画质下载视频（最高画质、2160p ~ 360p、仅音频 M4A / MP3），下载中的任务可以暂停、继续和取消；主界面提供下载管理，已下载的视频可以在客户端里播放，断网时也能观看。
+- **屏蔽广告**：默认不播放视频广告，隐藏首页、搜索、推荐里的广告卡片，可以在"设置 → 通用"关闭。
+- **账号登录**：可以在客户端内登录。被 Google 拒绝时，可以改用本机的 Chrome、Edge 等浏览器登录，或者导入 Cookie。
+- **个性化**：主题（主界面和播放页可以分别设置）、简体中文 / 繁體中文 / English、50% 到 200% 窗口缩放、网络代理。
+- **首页与导航**：首页视频列表按窗口宽度显示 3 / 4 / 5 列；顶栏提供后退、前进、刷新、设置和主题切换。
+- **系统集成**：原生标题栏、托盘、开机自启、快捷键（含隐藏所有窗口的老板键、最大化 / 还原窗口的 <kbd>G</kbd>）；新版本在后台下载，重启后生效。
+- **内置浏览器**：站外链接在客户端内打开。
+
+### 下载
+
+| 平台 | 文件 |
+| --- | --- |
+| macOS（Apple 芯片） | [YouTubeDesktop-macos-v1.0.2-arm64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-macos-v1.0.2-arm64.dmg) |
+| macOS（Intel 芯片） | [YouTubeDesktop-macos-v1.0.2-x64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-macos-v1.0.2-x64.dmg) |
+| macOS（两种芯片通用，体积约为两倍） | [YouTubeDesktop-macos-v1.0.2-universal.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-macos-v1.0.2-universal.dmg) |
+| Windows（x64） | [YouTubeDesktop-windows-v1.0.2-x64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-windows-v1.0.2-x64.exe) |
+| Windows（ARM） | [YouTubeDesktop-windows-v1.0.2-arm64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-windows-v1.0.2-arm64.exe) |
+| Linux（x64，AppImage） | [YouTubeDesktop-linux-v1.0.2-x86_64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-x86_64.AppImage) |
+| Linux（x64，deb） | [YouTubeDesktop-linux-v1.0.2-amd64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-amd64.deb) |
+| Linux（arm64，AppImage） | [YouTubeDesktop-linux-v1.0.2-arm64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-arm64.AppImage) |
+| Linux（arm64，deb） | [YouTubeDesktop-linux-v1.0.2-arm64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-arm64.deb) |
+
+### 使用前须知
+
+- 安装包没有签名。macOS 提示"已损坏"时，在终端执行 `xattr -dr com.apple.quarantine "/Applications/YouTube Desktop.app"`；Windows 出现 SmartScreen 提示时，点"更多信息 → 仍要运行"。
+- macOS、Windows 和 Linux x64 已测试；Linux arm64 未实机测试。
+- 本版本新增的下载功能只在 macOS 上实测，Windows、Linux 未实测。
+- 客户端会上报匿名使用统计，比如启动次数、打开播放页的次数，不包含视频、网址、搜索词和账号信息。目前没有关闭开关。
+- 默认屏蔽广告：不播放视频广告，隐藏首页、搜索、推荐里的广告卡片，可以在"设置 → 通用"关闭。YouTube 插在视频流里的广告目前屏蔽不了；YouTube 检测到广告屏蔽后可能限制播放，遇到无法播放或一直加载时可以关闭。本项目与 YouTube、Google 没有关联。
+- 老板键默认 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>（macOS 上是 Control 键），在其它应用里也生效，客户端运行期间会占用这个组合键；可以在"设置 → 快捷键"关闭或者换成别的组合键。
+- 下载功能首次使用需要从上游下载 yt-dlp 和 FFmpeg（约 100~230 MB，视平台而定，需要联网）。组件是独立的开源程序（yt-dlp GPLv3+、FFmpeg GPL），按上游发布的 SHA-256 校验，不打包在安装包里，也不经过本项目的服务器。请只下载你有权保存的内容，不支持直播、付费和 DRM 内容，也不支持播放列表批量下载。
+- 下载时使用登录信息默认关闭；开启后可以下载有年龄限制、会员专享的视频，但可能导致 Google 账号被限制。
+- **从 v0.1.x 升级**：应用名、包名和 `appId` 都已变更，系统会把它当成新应用；请先退出旧版再安装。旧版的设置、登录状态和窗口布局不会自动迁移，需要时把旧数据目录 `Tube Desktop` 改名为 `YouTube Desktop`（macOS 在 `~/Library/Application Support/`，Windows 在 `%APPDATA%\`，Linux 在 `~/.config/`），装完可以卸载旧版。
+
+### 版本变更
+
+#### 新增功能
+
+- 下载视频：播放页 header 右侧（固定按钮左边）新增下载按钮，点开后选画质（最高画质、2160p~360p、仅音频 M4A / MP3），各画质显示是否可用和大约体积，不等画质信息加载完也可以直接下载。1080p 及以下优先 H.264 + AAC 的 MP4；1440p 及以上是 VP9 / AV1，部分系统播放器放不了，在客户端里能正常播放。点"下载"后面板不关，正在下载和已下载都在左边显示封面、右边显示进度条：下载中可以暂停、继续或删除，已下载可以删除文件（确认后移到废纸篓）、再次下载或播放；面板右上角的"下载管理"打开下载管理
+- 第一次下载时先安装下载组件 yt-dlp 和 FFmpeg（约 100~230 MB，视平台而定，Windows 最大；界面显示体积和进度）。组件直接从上游下载：yt-dlp 来自 GitHub，FFmpeg 在 macOS、Linux 来自 ffmpeg.martin-riedl.de、在 Windows 来自 GitHub，每个文件按上游发布的 SHA-256 校验。yt-dlp 之后在后台自动跟随上游最新版，不用等客户端发版；FFmpeg 不自动更新，可以在设置里重新安装。组件是独立程序，许可和来源写在"设置 → 下载 → 组件"里
+- 主界面 header 主题按钮后面新增下载按钮（描边图标，一直显示）：点击打开下载管理，下载中时按钮上显示总进度和进行中的数量。下载完成或失败时发系统通知，点完成通知打开下载管理并定位到这一项
+- 下载走客户端的代理设置；YouTube 要求"确认你不是机器人"时自动重试两次。有下载进行中时退出或重启客户端会先确认，退出后任务暂停，下次打开可以继续，已下载的部分不会丢
+- 下载管理（主界面 header 的下载按钮，或 ⌘⇧J，Windows / Linux 为 Ctrl+Shift+J；也可以从画质弹层的"下载管理"、设置进入）：在主界面上以弹窗打开，YouTube 页面保持原样；"已下载"标题右侧的"全部删除"删掉当前列表里的全部视频（跟随搜索和筛选，先确认，文件移到废纸篓）；弹窗底部右侧的"下载设置"打开设置的"下载"分组。下载中的任务可以暂停、继续、取消、重试；已下载的视频按标题或频道搜索，按视频 / 音频筛选，按下载时间、播放时间、标题、大小、时长排序；卡片上显示画质、时长和播放进度。删除文件会移到废纸篓 / 回收站，可以恢复；"从列表中移除"只删记录、保留文件；文件被移走后显示"文件已移动或删除"，可以重新下载。断网时网络错误页上有"观看已下载的视频"，可以离线观看
+- 播放已下载的视频：在播放页里播放本地文件，固定、小窗、悬浮窗、窗口模式切换照常可用，记住播放进度，看完后下次从头播放；快捷键和 YouTube 播放页一致（空格 / K 播放暂停、J / L 后退 / 前进 10 秒、← / → 5 秒、↑ / ↓ 音量、M 静音、F 全屏、0~9 跳转、< / > 倍速），视频铺满 header 以下；header 上同样是下载按钮，点开显示这条下载记录，"在线原视频"打开原视频
+- 设置新增"下载"分组（在"账号"下面）：最上面"已下载"是已下载的视频条数和总大小（"下载管理"打开下载管理），然后是"下载设置"：保存位置（默认是系统"下载"文件夹里的 `youtube-desktop` 子目录，第一次下载时创建；可以打开、更改，改过之后可以恢复默认）、默认画质、同时下载数（1~3）、下载完成时通知、下载时使用登录信息（默认关闭，用于有年龄限制或会员专享的视频；开启可能导致 Google 账号被限制，开关下方常驻提示），组件版本、本地位置（点击打开）、下载地址、检查更新和重新安装
+
+#### 变更
+
+- 新版本提示改到设置按钮上：去掉 header 里单独的更新按钮，增量包下载好后设置按钮右上角显示小红点，并在设置按钮下方自动弹出"新版本(vx)已就绪，重启生效"（带"取消""重启"）；点其它位置或按 Esc 关闭，之后只保留小红点。设置弹窗左侧的"关于"旁边也显示小红点
+- 设置"关于"的"检查更新""立即重启"按钮移到顶部 YouTube Desktop 卡片右侧，更新状态显示在卡片里的版本号下面
+- 设置"网络"里改了代理选项或地址、还没点"应用"时，"应用"按钮变成主按钮（高亮），应用后恢复
+
+#### Bug 修复
+
+- 网络错误页上，主界面 header 的后退、刷新、设置、主题、下载按钮获得焦点（如关闭下载管理或设置后）时出现蓝色描边，现在不再显示
+- macOS 上展开左侧菜单后，"我""订阅""更多"等分组标题被整体右移、文字被截断（YouTube 改版后分组标题和抽屉顶栏用了同一个 id），现在和网页端一样左对齐；YouTube 旧版菜单不受影响
+- 新版 YouTube 左侧菜单收起后只显示图标，图标之间几乎没有间隔，加大上下间距；旧版（图标下带文字）保持原样
+- 主界面 Shorts 页打开评论后，右上角的"在播放页中打开"挡住了评论面板的关闭按钮：评论、简介等面板打开时按钮只显示图标，移到面板右侧的空白里，鼠标悬停显示说明；按钮整体也往下挪了一些
+
+遇到问题请到 [Issues](https://github.com/CN-Tower/youtube-desktop/issues) 反馈。
+
+
 ## YouTube Desktop v1.0.1
 
 YouTube Desktop 是仿 B 站客户端的 YouTube 第三方桌面客户端，直接加载 YouTube 官方网页，在上面补齐桌面应用的体验。
