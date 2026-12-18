@@ -1,53 +1,76 @@
 /*
- * 下载管理页（specs/download-videos.md 10.3）。按钮、进度条、任务行等公共样式在 src/render/download/download.css，
- * 这里只放页面布局、卡片网格、菜单和确认框。页面挂在 closed Shadow DOM 里，宿主的 data-theme 跟随 html[dark]。
+ * 下载管理（specs/download-videos.md 10.3）：主页面上的 modal，和设置 modal 一样挂在 closed Shadow DOM 里，宿主的 data-theme
+ * 跟随 html[dark]。按钮、进度条、任务行等公共样式在 src/render/download/download.css，这里只放 modal 布局、卡片网格、菜单和确认框。
  */
 :host {
-  display: block;
-  background: transparent;
-  --page-bg: #ffffff;
   --card-hover: #f2f2f2;
   --badge-bg: rgba(0, 0, 0, 0.78);
 }
 :host([data-theme='dark']) {
-  --page-bg: #0f0f0f;
-  --card-hover: #1f1f1f;
+  --card-hover: #2a2a2a;
 }
 
-.page {
-  max-width: 1248px;
-  margin: 0 auto;
-  padding: 16px 24px 40px;
+/* ===== 遮罩与面板（尺寸和动效跟设置 modal 一致，宽一些放网格）===== */
+.mask {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(9px) saturate(120%);
+  animation: fade 0.16s ease-out;
+}
+.dialog-main {
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, 94vw);
+  height: min(760px, 90vh);
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--panel);
   color: var(--text);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.28), 0 4px 18px rgba(0, 0, 0, 0.16);
+  animation: pop 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }
 
-/* ===== 顶部：返回首页、标题、搜索、统计、筛选和排序 ===== */
-.top {
+/* ===== 头部：标题、搜索、关闭；统计、筛选和排序 ===== */
+.head {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-bottom: 8px;
+  padding: 16px 16px 12px 24px;
+  border-bottom: 1px solid var(--line);
 }
-.top-row {
+.head-row {
   display: flex;
   align-items: center;
   gap: 14px;
   min-width: 0;
 }
-.top-row.sub {
+.head-row.sub {
   justify-content: space-between;
   flex-wrap: wrap;
   row-gap: 8px;
-}
-.back {
-  padding: 0 12px 0 8px;
+  padding-right: 8px;
 }
 .title {
   margin: 0;
-  font-size: 22px;
-  line-height: 30px;
+  font-size: 18px;
+  line-height: 28px;
   font-weight: 700;
   letter-spacing: 0.01em;
+}
+.close {
+  margin-left: 4px;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 24px 24px;
+  overscroll-behavior: contain;
 }
 .search {
   margin-left: auto;
@@ -139,7 +162,7 @@
 .section {
   margin-top: 20px;
 }
-.section h2 {
+.section h3 {
   margin: 0 0 10px;
   font-size: 15px;
   font-weight: 700;
@@ -305,14 +328,18 @@
 
 /* ===== 底部：保存位置 ===== */
 .footer {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 40px;
-  padding-top: 16px;
+  padding: 12px 24px;
   border-top: 1px solid var(--line);
+  background: var(--panel-2);
   color: var(--muted);
   font-size: 12.5px;
+}
+.footer .btn {
+  height: 28px;
 }
 .footer-dir {
   min-width: 0;
@@ -366,16 +393,11 @@
   border-top: 1px solid var(--line);
 }
 
-/* ===== 删除确认 ===== */
-.mask {
-  position: fixed;
-  inset: 0;
+/* ===== 删除确认：盖在 modal 上的第二层遮罩 ===== */
+.confirm-mask {
   z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.4);
-  animation: fade 0.12s ease-out;
+  background: rgba(0, 0, 0, 0.3);
+  backdrop-filter: none;
 }
 .dialog {
   width: min(420px, calc(100vw - 48px));
@@ -417,6 +439,7 @@
 @media (prefers-reduced-motion: reduce) {
   .menu,
   .dialog,
+  .dialog-main,
   .mask,
   .thumb.large img {
     animation: none;

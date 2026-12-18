@@ -52,8 +52,24 @@ export async function run(ctx) {
   t1 = await waitFor(s1.id, (t) => t.state === 'canceled', 10000)
   await sleep(1000)
   check('取消后状态为已取消', t1?.state === 'canceled', t1?.state)
-  const left = files().filter((n) => !n.endsWith('].mp4') && !n.endsWith('].m4a'))
+  // 完成的文件（含再次下载的" (2)"）不算中间文件
+  const finished = (n) => /\](?: \(\d+\))?\.(mp4|m4a|mp3)$/.test(n)
+  const left = files().filter((n) => !finished(n))
   check('取消后没有残留中间文件', left.length === 0, left)
+
+  // 3b. 下载中删除（播放页弹层的删除按钮）：结束进程、删中间文件、记录移除
+  const s3 = await svc((_e, u) => globalThis.__ytdcDownloads.start({ url: u, quality: '480' }), URL)
+  await waitFor(s3.id, (t) => (t.progress ?? 0) > 0.05 || t.state === 'failed', 90000)
+  await svc((_e, id) => globalThis.__ytdcDownloads.control(id, 'delete'), s3.id)
+  let gone = false
+  for (let i = 0; i < 20 && !gone; i++) {
+    await sleep(500)
+    gone = !(await task(s3.id))
+  }
+  await sleep(500)
+  check('下载中删除后记录移除', gone)
+  const left3 = files().filter((n) => !finished(n))
+  check('删除后没有残留中间文件', left3.length === 0, left3)
 
   // 4. 仅音频 M4A
   const s2 = await svc((_e, u) => globalThis.__ytdcDownloads.start({ url: u, quality: 'audio-m4a' }), URL)

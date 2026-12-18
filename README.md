@@ -92,9 +92,9 @@ YouTube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改�
 
 ### 下载视频
 
-- **一键下载**：播放页顶栏的下载按钮选画质（最高画质、2160p ~ 360p、仅音频 M4A / MP3），默认 1080p，保存到系统的"下载"文件夹，可以在 设置 → 下载 里更改。1440p 及以上是 VP9 / AV1 编码，部分系统播放器打不开，在客户端里可以正常播放。
+- **一键下载**：播放页顶栏的下载按钮选画质（最高画质、2160p ~ 360p、仅音频 M4A / MP3），默认 1080p，默认保存到系统"下载"文件夹里的 `youtube-desktop` 子目录（如 `~/Downloads/youtube-desktop`），可以在 设置 → 下载 里更改。1440p 及以上是 VP9 / AV1 编码，部分系统播放器打不开，在客户端里可以正常播放。
 - **首次使用**：要先下载组件 yt-dlp 和 FFmpeg（约 100~230 MB，视平台而定：macOS arm64 约 113 MB，Windows x64 约 230 MB）。它们直接从上游下载（yt-dlp 来自 GitHub，FFmpeg 在 macOS、Linux 来自 [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de)、在 Windows 来自 GitHub），按上游发布的 SHA-256 校验；之后 yt-dlp 在后台自动更新到上游最新版。它们是独立的开源程序（yt-dlp 可执行文件按 GPLv3+ 授权，FFmpeg 为 GPL），在运行时下载、通过命令行调用，不打包在安装包里，也不经过本项目的服务器。
-- **下载列表与管理页**：主界面顶栏的下载按钮显示下载进度，可以暂停、继续、取消、重试；按 <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd>（Windows / Linux 为 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd>）打开下载管理页，可以搜索、筛选、排序，删除的文件会移到废纸篓 / 回收站。断网时网络错误页上有"观看已下载的视频"，可以离线观看。
+- **下载管理**：点主界面顶栏的下载按钮，或按 <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd>（Windows / Linux 为 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd>），在主界面上打开下载管理弹窗：下载中的任务可以暂停、继续、取消、重试，已下载的视频可以搜索、筛选、排序，删除的文件会移到废纸篓 / 回收站。下载进行中时，顶栏的下载按钮上显示总进度；播放页的下载弹层里也能暂停、继续、删除当前视频的下载。断网时网络错误页上有"观看已下载的视频"，可以离线观看。
 - **在客户端里播放**：已下载的视频在播放页里播放，固定、小窗、悬浮窗照常可用，记住播放进度。
 - **下载时使用登录信息**：默认关闭。开启后可以下载有年龄限制、会员专享的视频，但可能导致 Google 账号被临时或永久限制。
 - 请只下载你有权保存的内容。不支持正在直播的视频、付费和 DRM 内容，也不支持播放列表批量下载。下载功能目前只在 macOS 上实测过。
@@ -170,7 +170,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 | 主界面 | 后退 / 前进 | <kbd>⌘</kbd>+<kbd>[</kbd> / <kbd>⌘</kbd>+<kbd>]</kbd> | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> |
 | 主界面 | 刷新 | <kbd>⌘</kbd>+<kbd>R</kbd> | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> |
 | 主界面 | 打开设置 | <kbd>⌘</kbd>+<kbd>,</kbd> | 顶栏设置按钮 |
-| 主界面 | 打开下载管理页 | <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> |
+| 主界面 | 打开下载管理 | <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> |
 | 播放页 | 回到主界面 | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
 | 播放页 | 小窗播放 / 恢复 | <kbd>S</kbd> | <kbd>S</kbd> |
 | 播放页 | 退出小窗 | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
@@ -228,7 +228,7 @@ YouTube 有时会要求下载请求"确认你不是机器人"，和网络出口�
 <details>
 <summary><b>数据保存在哪里？怎样彻底删除？</b></summary>
 
-设置、窗口位置、Cookie 和缓存都保存在本机的数据目录里，日志在其中的 `logs/main.log`；下载记录在 `downloads.json`，下载组件在 `components/`。下载的视频本身在你选择的保存位置（默认是系统的"下载"文件夹），删除数据目录不会删除它们：
+设置、窗口位置、Cookie 和缓存都保存在本机的数据目录里，日志在其中的 `logs/main.log`；下载记录在 `downloads.json`，下载组件在 `components/`。下载的视频本身在你选择的保存位置（默认是系统"下载"文件夹里的 `youtube-desktop` 子目录），删除数据目录不会删除它们：
 
 | 平台 | 数据目录 |
 | --- | --- |
@@ -322,7 +322,7 @@ YouTube 改版导致按钮错位、视频没被拦截时，通常要改 `src/ren
 - [x] 繁体中文界面
 - [x] 增量更新：后台下载新版本，重启后生效
 - [x] Windows、Linux 实机测试
-- [x] 视频下载、下载管理页、离线观看
+- [x] 视频下载、下载管理、离线观看
 - [ ] macOS 签名与公证、Windows 代码签名
 - [ ] 安装包自动更新（全量更新）
 - [ ] 端到端自动化测试

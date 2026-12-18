@@ -100,7 +100,7 @@ tests/unit/   src/shared 的单元测试
 
 自动化驱动应用的做法：先 `pnpm build:vite`，再用 Playwright 的 `_electron.launch({ args: ['.'], env: { ...process.env, YTDC_INACTIVE: '1', YTDC_USER_DATA: <临时目录> } })` 启动，在临时目录预写 `config.json` 指定设置（如代理、窗口模式）。仓库里的 `.tmp-theater-inspect.mjs` 是一个完整示例。脚本和截图放到 `/tmp` 之类的临时目录，用完删掉。
 
-下载功能的验证（组件安装、下载、暂停 / 继续 / 取消、管理页、本地播放、`ytdc-media` 访问控制）用 `verify-download` skill，组件按真实上游安装（走 `YTDC_PROXY`）。跑之前在设置里把 `download.dir` 指到临时目录，不要写进用户的下载目录。
+下载功能的验证（组件安装、下载、暂停 / 继续 / 取消、主界面下载按钮和下载管理 modal、本地播放、`ytdc-media` 访问控制）用 `verify-download` skill，组件按真实上游安装（走 `YTDC_PROXY`）。跑之前在设置里把 `download.dir` 指到临时目录，不要写进用户的下载目录。
 
 应用日志在 `userData/logs/main.log`（macOS 默认是 `~/Library/Application Support/YouTube Desktop/logs/main.log`，用了 `YTDC_USER_DATA` 时在该目录下）。
 

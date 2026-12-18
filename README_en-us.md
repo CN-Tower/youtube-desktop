@@ -92,9 +92,9 @@ Switch modes in Settings at any time. The current video continues from the same 
 
 ### Downloading videos
 
-- **Download from the player**: the download button in the player header lets you pick a quality (best, 2160p–360p, or audio only as M4A / MP3). The default is 1080p. Files go to your system Downloads folder; change it in Settings → Downloads. 1440p and above use VP9 / AV1, which some system players can't open; they play fine in the app.
+- **Download from the player**: the download button in the player header lets you pick a quality (best, 2160p–360p, or audio only as M4A / MP3). The default is 1080p. Files go to a `youtube-desktop` folder inside your system Downloads folder (for example `~/Downloads/youtube-desktop`) by default; change it in Settings → Downloads. 1440p and above use VP9 / AV1, which some system players can't open; they play fine in the app.
 - **First use**: the app first downloads two components, yt-dlp and FFmpeg (about 100–230 MB depending on the platform: about 113 MB on macOS arm64, about 230 MB on Windows x64). They come straight from upstream (yt-dlp from GitHub; FFmpeg from [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de) on macOS and Linux, from GitHub on Windows), not from this project's servers, and each file is checked against the SHA-256 published upstream. After that, yt-dlp updates itself to the latest upstream release in the background. They are separate open-source programs (the yt-dlp executable is licensed under GPLv3+, FFmpeg under the GPL), downloaded at runtime and run from the command line. They are not bundled with the installer.
-- **Download list and downloads page**: the download button in the main window header shows progress and lets you pause, resume, cancel and retry. Press <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> on Windows / Linux) to open the downloads page, where you can search, filter, sort, and delete files to the Trash / Recycle Bin. When you're offline, the network error page offers "Watch downloaded videos".
+- **Download manager**: click the download button in the main window header, or press <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> on Windows / Linux), to open the download manager over the main window. You can pause, resume, cancel and retry downloads in progress, and search, filter, sort and delete downloaded files (they go to the Trash / Recycle Bin). While something is downloading, the header button shows the overall progress; the player page's download popover can also pause, resume or delete the current video's download. When you're offline, the network error page offers "Watch downloaded videos".
 - **Play in the app**: downloaded videos play in the player page with pin, mini player and floating player, and the app remembers where you stopped.
 - **Use sign-in info for downloads**: off by default. Turning it on lets you download age-restricted or members-only videos, but it may get your Google account temporarily or permanently restricted.
 - Only download content you have the right to save. Live streams, paid and DRM content, and whole playlists are not supported. Downloading has only been tested on macOS so far.
@@ -170,7 +170,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 | Main window | Back / Forward | <kbd>⌘</kbd>+<kbd>[</kbd> / <kbd>⌘</kbd>+<kbd>]</kbd> | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> |
 | Main window | Reload | <kbd>⌘</kbd>+<kbd>R</kbd> | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> |
 | Main window | Open settings | <kbd>⌘</kbd>+<kbd>,</kbd> | Settings button in the header |
-| Main window | Open the downloads page | <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> |
+| Main window | Open the download manager | <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> |
 | Player | Back to the main window | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
 | Player | Toggle mini player | <kbd>S</kbd> | <kbd>S</kbd> |
 | Player | Exit mini player | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
@@ -228,7 +228,7 @@ Open Settings → General, check "Disable GPU acceleration" and restart the clie
 <details>
 <summary><b>Where is my data stored, and how do I remove it completely?</b></summary>
 
-Settings, window positions, cookies and cache live in the app's data directory. The log is at `logs/main.log` inside it, the download records are in `downloads.json`, and the download components are in `components/`. Downloaded videos themselves are in the save location you chose (your Downloads folder by default); deleting the data directory doesn't delete them.
+Settings, window positions, cookies and cache live in the app's data directory. The log is at `logs/main.log` inside it, the download records are in `downloads.json`, and the download components are in `components/`. Downloaded videos themselves are in the save location you chose (by default, a `youtube-desktop` folder inside your Downloads folder); deleting the data directory doesn't delete them.
 
 | Platform | Data directory |
 | --- | --- |
@@ -321,7 +321,7 @@ When a YouTube redesign misplaces the buttons or lets videos slip into the main 
 - [x] Installers for macOS, Windows and Linux
 - [x] Traditional Chinese interface
 - [x] Incremental updates: new versions download in the background and apply after a restart
-- [x] Video downloads, downloads page and offline viewing
+- [x] Video downloads, download manager and offline viewing
 - [ ] Testing on real Windows and Linux machines
 - [ ] macOS signing and notarization, Windows code signing
 - [ ] Automatic installer updates (full updates)

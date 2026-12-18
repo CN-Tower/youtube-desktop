@@ -5,7 +5,7 @@
  */
 import type { AccountState, AccountTask } from './account'
 import type { CaptureResult } from './accelerator'
-import type { ComponentsState } from './components'
+import type { ComponentName, ComponentsState } from './components'
 import type {
   DownloadControlAction,
   DownloadQuality,
@@ -189,10 +189,10 @@ export interface SendChannels {
   'browser:open-page': void
   'app:theme': 'dark' | 'light'
   'app:log': { level: LogLevel; message: string }
-  /** 打开下载管理页（download 10.2）：播放页发出时先回到主界面；focus 为要定位的任务 ID */
+  /** 打开下载管理（主页面上的 modal）：播放页发出时先回到主界面；focus 为要定位的任务 ID */
   'download:open-page': { focus?: string; entry?: DownloadsPageEntry }
-  /** 管理页的"返回首页"：上一条历史是 YouTube 页面时后退，否则打开首页 */
-  'download:close-page': void
+  /** 下载管理 modal 打开 / 关闭：主页面重新加载后重新打开它（和 settings:visible 一样） */
+  'download:visible': boolean
   /** 本地播放页保存播放进度（download 11.3），ended 为播放结束 */
   'local:position': { id: string; sec: number; ended?: boolean }
   /** 本地播放页的按钮：在线观看、在文件夹中显示、用系统播放器打开、从列表中移除 */
@@ -230,6 +230,8 @@ export interface InvokeChannels {
   'download:install-components': { args: void; result: { ok: boolean } }
   /** 设置里的"检查更新"（force 为重新安装当前版本） */
   'download:check-components': { args: { force?: boolean } | void; result: ComponentsState }
+  /** 设置"下载 → 组件"里点安装目录：在系统文件管理器里打开 */
+  'download:open-component-dir': { args: { name: ComponentName }; result: void }
   'download:probe': { args: { url: string }; result: ProbeResult }
   /** force：磁盘空间可能不足时用户选了"仍然下载" */
   'download:start': { args: { url: string; quality: DownloadQuality; force?: boolean }; result: DownloadStartResult }
@@ -287,8 +289,8 @@ export interface PushChannels {
   'download:tasks': DownloadTask[]
   /** 组件状态，含安装进度 */
   'download:components-state': ComponentsState
-  /** 主窗口已经在管理页上时定位到某个任务 */
-  'download:focus': { id: string }
+  /** 主进程请求主页面打开下载管理 modal（header 下载按钮之外的入口：快捷键、菜单、播放页、通知、设置），focus 为要定位的任务 */
+  'download:open': { focus?: string }
 }
 
 export type SendChannel = keyof SendChannels
@@ -341,7 +343,7 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   'app:theme': BOTH,
   'app:log': ALL,
   'download:open-page': BOTH,
-  'download:close-page': MAIN,
+  'download:visible': MAIN,
   // local:* 还要求调用方是本地播放页（主进程按 frame 地址再判断，download 10.5）
   'local:position': PLAYER,
   'local:action': PLAYER,
@@ -369,17 +371,21 @@ export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {
   'download:components': BOTH,
   'download:install-components': BOTH,
   'download:check-components': MAIN,
+  'download:open-component-dir': MAIN,
   'download:probe': BOTH,
   'download:start': BOTH,
   'download:list': BOTH,
-  'download:control': MAIN,
+  // 播放页弹层里下载中的暂停、继续、删除
+  'download:control': BOTH,
   'download:reveal': MAIN,
   'download:open-file': MAIN,
   'download:choose-dir': MAIN,
   'download:open-dir': MAIN,
   'download:play': BOTH,
-  'download:thumb': MAIN,
-  'download:delete-file': MAIN,
+  // 播放页的下载面板也显示封面（本地播放页的 CSP 只放行 data: 图片）
+  'download:thumb': BOTH,
+  // 播放页下载面板里已下载的"删除"（移到废纸篓，面板里先确认一次）
+  'download:delete-file': BOTH,
   // 画质弹层的"保存到"和默认画质也用它
   'download:storage': BOTH,
   'local:open': PLAYER,

@@ -15,6 +15,7 @@ html.ytdc-local-player[dark] body {
   background: #0f0f0f;
   color: #f1f1f1;
 }
+/* 没有底部信息栏（2026-12-18），视频铺满 header 以下 */
 #ytdc-local {
   position: fixed;
   top: 48px;
@@ -68,10 +69,6 @@ html.ytdc-html-fullscreen #ytdc-local {
   display: flex;
   gap: 12px;
 }
-.ytdc-local-msg .ytdc-local-btn {
-  border-color: rgba(255, 255, 255, 0.3);
-  color: #fff;
-}
 .ytdc-local-replay {
   position: absolute;
   left: 50%;
@@ -96,73 +93,23 @@ html.ytdc-html-fullscreen #ytdc-local {
   display: none !important;
 }
 
-/* 信息栏，64px */
-.ytdc-local-info {
-  flex: none;
-  height: 64px;
-  box-sizing: border-box;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
-}
-html[dark] .ytdc-local-info {
-  border-top-color: rgba(255, 255, 255, 0.08);
-}
-.ytdc-local-text {
-  flex: 1;
-  min-width: 0;
-}
-.ytdc-local-title {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 15px;
-  font-weight: 500;
-}
-.ytdc-local-meta {
-  margin-top: 2px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: #606060;
-  font-size: 12.5px;
-}
-html[dark] .ytdc-local-meta {
-  color: #aaaaaa;
-}
-.ytdc-local-actions {
-  flex: none;
-  display: flex;
-  gap: 8px;
-}
+/* 提示里的按钮（文件不在了、无法播放） */
 .ytdc-local-btn {
   height: 32px;
   padding: 0 14px;
-  border: 1px solid rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 16px;
   background: transparent;
-  color: inherit;
+  color: #fff;
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
-html[dark] .ytdc-local-btn {
-  border-color: rgba(255, 255, 255, 0.2);
-}
 .ytdc-local-btn:hover {
-  background: rgba(0, 0, 0, 0.05);
-}
-html[dark] .ytdc-local-btn:hover {
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* 小窗、悬浮窗：隐藏信息栏，舞台由 player.css 的 .ytdc-fill-player 铺满 */
-html.ytdc-mini .ytdc-local-info,
-html.ytdc-float .ytdc-local-info {
-  display: none !important;
-}
+/* 小窗、悬浮窗：舞台由 player.css 的 .ytdc-fill-player 铺满 */
 html.ytdc-mini .ytdc-local-stage,
 html.ytdc-float .ytdc-local-stage {
   background: #000;

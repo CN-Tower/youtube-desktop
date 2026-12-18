@@ -203,6 +203,15 @@ export type ComponentsStatus = 'missing' | 'installing' | 'ready' | 'unsupported
 /** network：上游访问不了；verify：SHA-256 和上游校验文件对不上；download：下载或解压失败；selftest：装好后运行不了 */
 export type ComponentsError = 'network' | 'verify' | 'download' | 'selftest'
 
+/** 设置"下载 → 组件"里每个组件的详情 */
+export interface ComponentDetail {
+  version?: string
+  /** 安装目录（显示用，macOS / Linux 的家目录写成 ~）；没装时为空 */
+  path?: string
+  /** 下载地址：已安装的是当时下载的文件，没装的是这次会下载的文件（解析过来源之后才有） */
+  urls: string[]
+}
+
 export interface ComponentsState {
   status: ComponentsStatus
   /** 首次安装要下载的总字节（向上游查询各文件的体积），还没查到时为空 */
@@ -217,4 +226,6 @@ export interface ComponentsState {
   lastCheck?: number
   /** 最近一次安装 / 更新失败的原因 */
   error?: ComponentsError
+  /** 每个组件的安装目录和下载地址 */
+  details: Partial<Record<ComponentName, ComponentDetail>>
 }

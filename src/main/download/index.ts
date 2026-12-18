@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
-import { access, readdir, rm, stat, statfs } from 'node:fs/promises'
+import { access, mkdir, readdir, rm, stat, statfs } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { app, dialog, Notification, powerSaveBlocker, shell, type BrowserWindow } from 'electron'
@@ -76,12 +76,12 @@ const BOT_RETRY_DELAYS = [5000, 15000]
 const SPACE_FACTOR = 2
 /** 退出时最多等 3s 让 yt-dlp 退出（download 7.8） */
 const QUIT_WAIT = 3000
+/** 默认保存目录：系统下载目录下的子目录，下载的视频不和别的下载文件混在一起（2026-12-18） */
+const DEFAULT_SUBDIR = 'youtube-desktop'
 
 export interface DownloadHooks {
   /** 推送到主页面和播放页 */
   push<C extends 'download:tasks' | 'download:components-state'>(channel: C, payload: PushChannels[C]): void
-  /** 推给主页面（download:focus） */
-  pushMain<C extends 'download:focus'>(channel: C, payload: PushChannels[C]): void
   /** 在播放页播放本地文件（download 11.1） */
   openLocal(id: string): void
   /** 当前播放页正在播放的本地记录 ID */
@@ -90,8 +90,7 @@ export interface DownloadHooks {
   /** 在播放页打开原视频 */
   openOnline(url: string): void
   openDownloadsPage(focus: string | undefined, entry: DownloadsPageEntry): void
-  closeDownloadsPage(): void
-  /** 主窗口当前是不是管理页 */
+  /** 下载管理 modal 打开着 */
   onDownloadsPage(): boolean
   playerTheme(): 'dark' | 'light'
   mainWindow(): BrowserWindow | null
@@ -120,6 +119,8 @@ export class DownloadService {
   private lastPush = 0
   private pushTimer: NodeJS.Timeout | null = null
   private quitConfirmed = false
+  /** 进行中的任务被"删除"：进程结束、中间文件删掉后，把记录也移除 */
+  private removeAfterCancel = new Set<string>()
   private quitDialog: Promise<boolean> | null = null
 
   constructor(private readonly hooks: DownloadHooks) {
@@ -152,9 +153,22 @@ export class DownloadService {
 
   // ---- 公共参数 ----
 
-  /** 保存目录：设置里的目录，空字符串为系统下载目录 */
+  /** 保存目录：设置里的目录；空字符串为默认目录，系统下载目录下的 youtube-desktop（如 ~/Downloads/youtube-desktop） */
   saveDir() {
-    return settings().get().download.dir || app.getPath('downloads')
+    return settings().get().download.dir || this.defaultDir()
+  }
+
+  private defaultDir() {
+    return join(app.getPath('downloads'), DEFAULT_SUBDIR)
+  }
+
+  /**
+   * 默认目录不存在时创建（第一次下载、打开保存位置时）。用户自己选的目录不存在时不自动创建：
+   * 开始下载时报 dir，提示重新选择（download 13）
+   */
+  private async ensureDir(dir: string) {
+    if (dir === this.defaultDir()) await mkdir(dir, { recursive: true }).catch((e: Error) => log.warn('[download] create default dir failed:', e.message))
+    return dir
   }
 
   /**
@@ -203,7 +217,7 @@ export class DownloadService {
     this.pushTimer = setTimeout(send, wait)
   }
 
-  /** 主窗口重新获得焦点：管理页上重新确认文件是否还在（download 10.4） */
+  /** 主窗口重新获得焦点、下载管理 modal 打开时：重新确认文件是否还在（download 10.4） */
   async onMainFocus() {
     if (!this.hooks.onDownloadsPage()) return
     if (await this.library.refreshFiles()) this.pushTasks(true)
@@ -234,7 +248,7 @@ export class DownloadService {
       if (existing.state === 'paused') this.control(existing.id, 'resume')
       return { ok: true, id: existing.id, existing: true }
     }
-    const dir = this.saveDir()
+    const dir = await this.ensureDir(this.saveDir())
     if (!(await writableDir(dir))) {
       log.warn('[download] save dir not writable')
       return { ok: false, error: 'dir' }
@@ -341,7 +355,7 @@ export class DownloadService {
   private async execute(rec: DownloadRecord, task: ActiveTask) {
     const paths = this.components.paths()
     if (!paths) return { state: 'failed' as const, error: 'components' as const }
-    const dir = rec.dir ?? this.saveDir()
+    const dir = await this.ensureDir(rec.dir ?? this.saveDir())
     if (!(await writableDir(dir))) return { state: 'failed' as const, error: 'dir' as const }
     for (let attempt = 0; ; attempt++) {
       if (task.stop) return { state: task.stop === 'cancel' ? ('canceled' as const) : ('paused' as const) }
@@ -435,8 +449,13 @@ export class DownloadService {
       this.notify(rec, true)
     } else if (o.state === 'canceled') {
       await this.removeTaskFiles(rec)
-      this.library.update(id, { state: 'canceled' })
-      log.info(`[download] canceled ${id}`)
+      if (this.removeAfterCancel.delete(id)) {
+        await this.library.remove(id)
+        log.info(`[download] deleted ${id}`)
+      } else {
+        this.library.update(id, { state: 'canceled' })
+        log.info(`[download] canceled ${id}`)
+      }
     } else if (o.state === 'paused') {
       this.library.update(id, { state: 'paused' })
       log.info(`[download] paused ${id}`)
@@ -506,6 +525,20 @@ export class DownloadService {
         break
       case 'retry':
         if (rec.state === 'failed' || rec.state === 'canceled') this.library.update(id, { state: 'queued', error: undefined, errorDetail: undefined })
+        break
+      case 'delete':
+        // 播放页弹层的删除：已完成的文件不在这里删（那是管理页的"删除文件"，要确认）
+        if (rec.state === 'done') return
+        if (task) {
+          this.removeAfterCancel.add(id)
+          this.stopTask(task, 'cancel')
+        } else {
+          void this.removeTaskFiles(rec).then(async () => {
+            await this.library.remove(id)
+            log.info(`[download] deleted ${id}`)
+            this.pushTasks(true)
+          })
+        }
         break
       case 'remove':
         // 从列表中移除：只删记录和缩略图，文件保留（download 10.3）。进行中的任务要先取消
@@ -612,7 +645,7 @@ export class DownloadService {
   async chooseDir(win: BrowserWindow | null): Promise<{ ok: true; dir: string } | { ok: false }> {
     const opts: Electron.OpenDialogOptions = {
       title: tr('downloadChooseDir'),
-      defaultPath: this.saveDir(),
+      defaultPath: await this.ensureDir(this.saveDir()),
       properties: ['openDirectory', 'createDirectory'],
     }
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
@@ -628,7 +661,7 @@ export class DownloadService {
   }
 
   async openDir() {
-    const error = await shell.openPath(this.saveDir())
+    const error = await shell.openPath(await this.ensureDir(this.saveDir()))
     if (error) log.warn(`[download] open save dir failed: ${error}`)
   }
 
@@ -813,6 +846,10 @@ export function registerDownloadIpc(svc: DownloadService, hooks: DownloadHooks) 
   })
   onInvoke('download:install-components', async () => ({ ok: await svc.components.install(false) }))
   onInvoke('download:check-components', (p) => svc.checkComponents(!!(p && typeof p === 'object' && p.force === true)))
+  onInvoke('download:open-component-dir', async (p) => {
+    const name = p?.name
+    if (name === 'yt-dlp' || name === 'ffmpeg') await svc.components.openDir(name)
+  })
   onInvoke('download:probe', (p) => svc.probe(p?.url))
   onInvoke('download:start', (p) => svc.start(p))
   onInvoke('download:list', async () => {
@@ -821,7 +858,7 @@ export function registerDownloadIpc(svc: DownloadService, hooks: DownloadHooks) 
   })
   onInvoke('download:control', (p) => {
     const action = p?.action
-    if (!isRecordId(p?.id) || !['pause', 'resume', 'cancel', 'retry', 'remove'].includes(String(action))) return
+    if (!isRecordId(p?.id) || !['pause', 'resume', 'cancel', 'retry', 'remove', 'delete'].includes(String(action))) return
     svc.control(p.id, action as DownloadControlAction)
   })
   onInvoke('download:reveal', (p) => svc.reveal(p?.id))
@@ -838,7 +875,6 @@ export function registerDownloadIpc(svc: DownloadService, hooks: DownloadHooks) 
     const entry = entries.includes(p?.entry as DownloadsPageEntry) ? (p!.entry as DownloadsPageEntry) : role === 'player' ? 'player' : 'bubble'
     hooks.openDownloadsPage(focus, entry)
   })
-  onSend('download:close-page', () => hooks.closeDownloadsPage())
   onInvoke('local:open', async (p, caller) => {
     if (!fromLocalPlayer(caller, 'local:open')) throw new Error('forbidden')
     return svc.localOpen(caller, p?.id)

@@ -35,7 +35,7 @@ export type DownloadConcurrency = 1 | 2 | 3
 
 /** 视频下载（specs/download-videos.md 第 13 节） */
 export interface DownloadSettings {
-  /** 保存目录，空字符串表示系统下载目录（app.getPath('downloads')）。只能通过 download:choose-dir 修改 */
+  /** 保存目录，空字符串表示默认目录：系统下载目录下的 youtube-desktop（如 ~/Downloads/youtube-desktop）。只能通过 download:choose-dir 修改 */
   dir: string
   /** 默认画质，开始下载时选了别的画质会写回这里 */
   quality: DownloadQuality

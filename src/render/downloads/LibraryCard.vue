@@ -10,7 +10,7 @@ import { t } from '../shared/i18n'
 /**
  * 管理页"已下载"网格里的一张卡片（download 10.3）：缩略图左下角画质、右下角时长，底部红线是播放进度，
  * 看完的显示"已看完"；文件不在了时卡片变灰，按钮换成"重新下载"。
- * 点击、Enter 播放，Delete 删除，由父组件处理（父组件统一管菜单和确认框）。
+ * 点击播放；Enter 播放、Delete 删除由父组件的按键处理（modal 打开期间按键在捕获阶段统一分发，见 downloads/index.ts）。
  */
 const props = defineProps<{ task: DownloadTask; flash: boolean; busy: boolean; message: string; lowSpace: boolean }>()
 const emit = defineEmits<{
@@ -32,17 +32,6 @@ const watchedRatio = computed(() => {
 const meta = computed(() => [props.task.channel, missing.value ? '' : formatBytes(props.task.fileSize)].filter(Boolean).join(' · '))
 const downloadedAt = computed(() => formatDownloadedAt(props.task.finishedAt ?? props.task.createdAt))
 
-function onKey(e: KeyboardEvent) {
-  if (e.target !== e.currentTarget) return
-  if (e.key === 'Enter') {
-    e.preventDefault()
-    if (!missing.value) emit('play')
-  } else if (e.key === 'Delete' || e.key === 'Backspace') {
-    // macOS 键盘上的 delete 键是 Backspace
-    e.preventDefault()
-    if (!missing.value) emit('delete')
-  }
-}
 </script>
 
 <template>
@@ -54,7 +43,6 @@ function onKey(e: KeyboardEvent) {
     role="button"
     :aria-label="task.title || task.videoId"
     @click="!missing && emit('play')"
-    @keydown="onKey"
   >
     <Thumb :task="task" :remote="false" large>
       <span v-if="quality" class="badge badge-quality">{{ quality }}</span>
@@ -84,7 +72,6 @@ function onKey(e: KeyboardEvent) {
         :aria-label="t('downloadsMore')"
         aria-haspopup="menu"
         @click.stop="emit('menu', $event.currentTarget as HTMLElement)"
-        @keydown.stop
       >
         <Icon :d="ICONS.more" />
       </button>

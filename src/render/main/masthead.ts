@@ -14,8 +14,8 @@ const NAV_BUTTONS: { id: NavAction; title: MessageKey; path: string }[] = [
   { id: 'reload', title: 'reload', path: ICONS.reload },
   { id: 'settings', title: 'clientSettings', path: ICONS.settingsOutline },
   { id: 'theme', title: 'switchToDarkTheme', path: ICONS.moon },
-  // 下载列表（specs/download-videos.md 9.2）：有任务记录时才显示，点击由 download/main-button.ts 处理
-  { id: 'downloads', title: 'downloads', path: ICONS.download },
+  // 下载管理（specs/download-videos.md 9.2）：一直显示，点击打开下载管理 modal，进度环由 download/main-button.ts 画
+  { id: 'downloads', title: 'downloadsShortcut', path: ICONS.downloadOutline },
 ]
 
 export interface NavBar {
@@ -25,6 +25,8 @@ export interface NavBar {
   setTheme(theme: Theme): void
   settingsButton(): HTMLButtonElement
   downloadsButton(): HTMLButtonElement
+  /** 下载按钮的按下态（下载管理 modal 打开着） */
+  setDownloadsPressed(pressed: boolean): void
 }
 
 /**
@@ -34,18 +36,20 @@ export interface NavBar {
  * 页面加载中、本地页面（启动页、网络错误提示页）、没有 masthead 的页面上按钮也一直可用。
  * dock 为 true 时（YouTube 页面）等 logo 出现后挪进 masthead，YouTube 重新渲染 masthead 后重挂载（docs 7.2 第 4、5 步）。
  */
-export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boolean }): NavBar {
+export function initNav(opts: { onSettings(): void; onTheme(): void; onDownloads(): void; dock: boolean }): NavBar {
   const buttons = new Map<NavAction, HTMLButtonElement>()
   const nav = h('div', { id: 'ytdc-nav', role: 'toolbar', 'aria-label': t('clientNavigation') })
   for (const def of NAV_BUTTONS) {
-    const btn = iconButton({ cls: 'ytdc-nav-btn', title: t(def.title), path: def.path, action: def.id })
-    if (def.id === 'downloads') btn.hidden = true
+    // 下载管理按钮的提示里带上快捷键（⌘⇧J / Ctrl+Shift+J，download 10.2）
+    const title = def.id === 'downloads' ? t(def.title, { keys: jsb.platform.isMacUi ? '⌘⇧J' : 'Ctrl+Shift+J' }) : t(def.title)
+    const btn = iconButton({ cls: 'ytdc-nav-btn', title, path: def.path, action: def.id })
     btn.addEventListener('click', (e) => {
       e.stopPropagation() // 不让 YouTube 的 masthead 处理这次点击
       e.preventDefault()
       if (def.id === 'settings') opts.onSettings()
       else if (def.id === 'theme') opts.onTheme()
-      else if (def.id !== 'downloads') jsb.send(`nav:${def.id}`)
+      else if (def.id === 'downloads') opts.onDownloads()
+      else jsb.send(`nav:${def.id}`)
     })
     buttons.set(def.id, btn)
     nav.append(btn)
@@ -138,6 +142,11 @@ export function initNav(opts: { onSettings(): void; onTheme(): void; dock: boole
     },
     settingsButton: () => buttons.get('settings')!,
     downloadsButton: () => buttons.get('downloads')!,
+    setDownloadsPressed(pressed) {
+      const btn = buttons.get('downloads')!
+      btn.classList.toggle('ytdc-pressed', pressed)
+      btn.setAttribute('aria-pressed', String(pressed))
+    },
   }
 }
 

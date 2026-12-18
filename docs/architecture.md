@@ -16,7 +16,7 @@ YouTube Desktop 是 YouTube 网页的桌面客户端。页面内容全部来自 
 - **窗口编排**：主窗口用于浏览，播放页用于播放，站外链接进内置浏览器，Google 登录进独立登录窗口。播放页和内置浏览器支持多窗口、单窗口两种承载方式。
 - **页面增强**：通过 preload 向 YouTube 页面注入客户端 UI，包括 header 适配、导航按钮、设置 modal、Windows 三键、播放页 header、小窗和悬浮窗；默认屏蔽广告（5.5）。
 - **会话与系统集成**：分区与 Cookie、代理、主题、语言、缩放、托盘、开机自启、日志和更新。
-- **视频下载**：yt-dlp 子进程下载、FFmpeg 合并，两者作为组件在首次使用时直接从上游（GitHub Release、ffmpeg.martin-riedl.de）下载，按上游的 SHA-256 校验，yt-dlp 自动跟随上游最新版；下载好的视频在主窗口的管理页里管理，在播放页里播放（6.9、6.10，[specs/download-videos.md](../specs/download-videos.md)）。
+- **视频下载**：yt-dlp 子进程下载、FFmpeg 合并，两者作为组件在首次使用时直接从上游（GitHub Release、ffmpeg.martin-riedl.de）下载，按上游的 SHA-256 校验，yt-dlp 自动跟随上游最新版；下载好的视频在主页面上的下载管理 modal 里管理，在播放页里播放（6.9、6.10，[specs/download-videos.md](../specs/download-videos.md)）。
 
 ### 1.1 架构原则
 
@@ -115,7 +115,7 @@ flowchart TB
 
 | webContents | 承载 | 加载内容 | preload | 分区 | IPC 角色 |
 | --- | --- | --- | --- | --- | --- |
-| 主页面 | 主窗口 `BrowserWindow` | youtube.com；启动页、网络错误页为 `resources/offline.html`；下载管理页为 `resources/downloads.html` | `main.cjs` | `persist:youtube` | `main` |
+| 主页面 | 主窗口 `BrowserWindow` | youtube.com；启动页、网络错误页为 `resources/offline.html`（下载管理是主页面上的 modal，不是单独的页面） | `main.cjs` | `persist:youtube` | `main` |
 | 播放页 | 多窗口：播放窗口；单窗口：主窗口上的 `WebContentsView` | `/watch`、`/live`、`/shorts`；已下载的视频为本地播放页 `resources/local-player.html?id=<记录 ID>` | `player.cjs` | `persist:youtube-player` | `player` |
 | 浏览器壳页 | 多窗口：浏览器窗口；单窗口：主窗口上的 `WebContentsView` | `resources/browser.html`（48px header） | `browser.cjs` | `persist:youtube` | `browser` |
 | 浏览器内容 | `WebContentsView`，位于壳页 header 下方 | 站外 http(s) 页面 | 无 | `persist:youtube` | 不登记，不能调用 IPC |
@@ -186,7 +186,7 @@ flowchart BT
 | `index.ts` | 组合根。负责启动顺序、单实例、应用生命周期、全部 IPC handler 注册、设置变更联动、启动参数分流 |
 | `ipc-router.ts` | webContents 角色登记（`registerContents`）、调用方校验、`onSend` / `onInvoke` / `push`、窗口状态广播 |
 | `nav-guard.ts` | 给主页面和播放页挂 `will-navigate`、`will-redirect`、`setWindowOpenHandler`，按 URL 分类分流；`openExternal` 协议白名单 |
-| `windows/main-window.ts` | 主窗口创建、启动页 → YouTube 的加载流程、网络错误页、主窗口兜底拦截、`setMainCovered` |
+| `windows/main-window.ts` | 主窗口创建、启动页 → YouTube 的加载流程、网络错误页、主窗口兜底拦截、`setMainCovered`；Windows / Linux 上主页面的 Ctrl+Shift+J（打开下载管理） |
 | `windows/player-host.ts` | `PlayerHost`（抽象）、`MultiWindowHost`、`SingleWindowHost`、`PlayerManager`（窗口模式切换） |
 | `windows/browser-host.ts` | `BrowserHost`（两种模式都在一个类里分支实现）、`BrowserManager` |
 | `windows/login-window.ts` | Google 登录窗口、登录完成判定、被拒绝时的兜底选项 |
@@ -202,7 +202,7 @@ flowchart BT
 | `download/cookies.ts` | "下载时使用登录信息"：导出 youtube.com 域的 Cookie 到临时文件（0600），任务结束删除，启动时清理残留 |
 | `download/library.ts` | 下载记录 `downloads.json`（校验、合并写入、退出前同步写）、文件是否还在、缩略图缩放与缓存 |
 | `download/media-protocol.ts` | `ytdc-media` 协议：令牌（绑定 webContents）、Range、扩展名白名单，只注册在播放页分区（6.10） |
-| `download/pages.ts` | 管理页、本地播放页的地址和 `allowLocalPage` 登记 |
+| `download/pages.ts` | 本地播放页的地址（生成、解析）和 `allowLocalPage` 登记 |
 | `account/` | 账号：登录状态、浏览器登录（本机 Chromium 内核浏览器 + DevTools 读 Cookie）、手动导入 Cookie、写入前验证、退出登录（方案 17.9） |
 | `windows/loading-view.ts` | 加载图视图（15s 超时自动收起） |
 | `windows/window-state.ts` | 位置、尺寸、最大化记忆（主窗口 / 播放窗口 / 浏览器窗口 / 小窗），500ms 防抖写入，恢复时校验屏幕可见性 |
@@ -216,7 +216,7 @@ flowchart BT
 | `update/` | 增量更新：拉取 update.json、命中规则、下载校验（[updater-patch.md](updater-patch.md)）；`archive.ts` 的 `extractZip`（整包）、`extractEntries`（流式取出指定文件）也给下载组件解压用 |
 | `menu.ts` · `tray.ts` · `autostart.ts` · `updater.ts` · `log.ts` · `env.ts` · `app-state.ts` | 应用菜单（仅 macOS）、托盘、开机自启、全量更新（[updater-app.md](updater-app.md)）、日志、环境开关、进程级状态 |
 
-**共享 `src/shared/`**：除了 `ipc`、`urls`、`settings`、`i18n`，下载功能的纯函数在 `download.ts`（下载地址规范化、yt-dlp 参数、输出解析与进度、错误分类、代理转换、Cookie 序列化、格式汇总、Range、管理页筛选排序、画质标签、续播位置、下载记录校验）、`components.ts`（组件来源表、重定向地址和校验文件的解析、组件状态）、`download-text.ts`（错误码、画质、阶段对应的词表 key）。
+**共享 `src/shared/`**：除了 `ipc`、`urls`、`settings`、`i18n`，下载功能的纯函数在 `download.ts`（下载地址规范化、yt-dlp 参数、输出解析与进度、错误分类、代理转换、Cookie 序列化、格式汇总、Range、下载管理的筛选排序、画质标签、续播位置、下载记录校验）、`components.ts`（组件来源表、重定向地址和校验文件的解析、组件状态）、`download-text.ts`（错误码、画质、阶段对应的词表 key）。
 
 **preload `src/preload/`**：`main.ts`、`player.ts`、`browser.ts` 各三行。调用 `installJsb(createJsb(role))` 后，再调用对应的 `startMainPage` / `startPlayerPage` / `startBrowserPage`。全部在顶层同步执行，主世界 hook 才能抢在 YouTube 脚本之前安装。
 
@@ -224,10 +224,10 @@ flowchart BT
 
 | 目录 | 内容 |
 | --- | --- |
-| `main/` | 主页面：注入流程（`index.ts`）、masthead 让位与五个按钮、首页网格列数（正式网格的主世界 hook、加载骨架的列数、隔离世界核对）、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
+| `main/` | 主页面：注入流程（`index.ts`，也创建设置 modal 和下载管理 modal）、masthead 让位与六个按钮（第六个是下载管理）、首页网格列数（正式网格的主世界 hook、加载骨架的列数、隔离世界核对）、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
 | `player/` | 播放页：`shell.ts` 是和页面内容无关的部分（状态、header、悬浮条、小窗 / 悬浮窗布局与握手、startPaused、covered / hidden 暂停、客户端快捷键），参数是媒体适配器；`index.ts` 是 YouTube 播放页（隐藏 masthead、站内跳转分流、标题同步、回到顶部、剧场模式、右下角小播放器、广告兜底 `ad-fallback.ts`）；`local.ts` 是本地播放页（6.10） |
-| `download/` | 下载的注入 UI：播放页 header 的下载按钮和画质弹层（`player-button.ts`、`PlayerPopover.vue`）、主界面的下载按钮和下载列表（`main-button.ts`、`Bubble.vue`）、共用的任务行、缩略图、进度环、格式化、任务和组件状态（`store.ts`）、closed Shadow DOM 挂载（`shadow.ts`） |
-| `downloads/` | 下载管理页（Vue，挂在 closed Shadow DOM 里）：搜索、筛选、排序、卡片网格、更多菜单、删除确认 |
+| `download/` | 下载的注入 UI：播放页 header 的下载按钮和画质弹层（`player-button.ts`、`PlayerPopover.vue`）、主界面 header 下载按钮上的进度环（`main-button.ts`）、共用的任务行、缩略图、进度环、格式化、任务和组件状态（`store.ts`）、closed Shadow DOM 挂载（`shadow.ts`） |
+| `downloads/` | 下载管理 modal（`createDownloadsModal()`，Vue，和设置 modal 一样挂在主页面的 closed Shadow DOM 里）：搜索、筛选、排序、下载中的任务、已下载的卡片网格、更多菜单、删除确认、保存位置 |
 | `browser/` | 内置浏览器壳页的 header |
 | `settings/` | Vue 3 设置 modal，挂在 closed Shadow DOM 里，分为通用、外观、网络、下载、账号、快捷键、开发、关于 |
 | `shared/` | `jsb` 代理、主世界 hook（导航、广告裁剪 `adblock-main-world.ts`）、按原因暂停 / 继续播放（`playback-hold.ts`：被浏览器页盖住、老板键）、DOM 工具（不用 `innerHTML`）、选择器、图标、主题监听、i18n、Windows 三键、缩放变量、样式（`?inline` 导入，含首页加载骨架的列数覆盖 `css/home-grid.css`、广告位隐藏 `css/adblock.css`） |
@@ -359,7 +359,7 @@ stateDiagram-v2
 | `PushChannels` | 主进程 → 页面 | `webContents.send` | `player:state`、`nav:state`、`settings:changed`、`zoom:changed`、`main:hidden` |
 | 同步通道 | preload → 主进程，加载时读取 | `ipcRenderer.sendSync` | `app:language`、`app:zoom`、`app:adblock` |
 
-每个 Send / Invoke 通道在 `SEND_ROLES` / `INVOKE_ROLES` 里声明允许的调用方角色。两张表的类型是 `Record<通道, Role[]>`，新增通道时漏写角色会编译失败。设置、账号、更新等 Invoke 通道只允许 `main`（设置 modal 只在主页面上）；播放页画质弹层要用的下载通道（`download:components`、`install-components`、`probe`、`start`、`list`、`play`、`storage`）同时开放给 `player`，本地播放页的 `local:open` 只开放给 `player`。
+每个 Send / Invoke 通道在 `SEND_ROLES` / `INVOKE_ROLES` 里声明允许的调用方角色。两张表的类型是 `Record<通道, Role[]>`，新增通道时漏写角色会编译失败。设置、账号、更新等 Invoke 通道只允许 `main`（设置 modal 只在主页面上）；播放页下载面板要用的下载通道（`download:components`、`install-components`、`probe`、`start`、`list`、`control`、`play`、`storage`、`thumb`、`delete-file`）同时开放给 `player`，本地播放页的 `local:open` 只开放给 `player`。
 
 ```mermaid
 flowchart TD
@@ -378,7 +378,7 @@ flowchart TD
     H --> I
 ```
 
-- 本地页面按页面登记角色（`allowLocalPage(fileUrl, roles)`）：网络错误页 `offline.html`、管理页 `downloads.html` 登记为 `main`，壳页 `browser.html` 为 `browser`，本地播放页 `local-player.html` 为 `player`。地址比较时去掉查询参数和 hash。调用方是本地页面时，`caller.localPage` 是它的登记地址。
+- 本地页面按页面登记角色（`allowLocalPage(fileUrl, roles)`）：网络错误页 `offline.html` 登记为 `main`，壳页 `browser.html` 为 `browser`，本地播放页 `local-player.html` 为 `player`。地址比较时去掉查询参数和 hash。调用方是本地页面时，`caller.localPage` 是它的登记地址。
 - `local:open`、`local:position`、`local:action` 除了角色，handler 里还要求 `caller.localPage` 是本地播放页：YouTube 播放页的角色同样是 `player`，调用会被拒绝并记 `[ipc] rejected … not local player page`。
 - `caller.host` 是调用方所在的原生窗口。单窗口模式下播放视图的 host 是主窗口，所以 `window:minimize` 等窗口操作对两种模式都成立。
 - `window:toggle-maximize`（Windows 三键的最大化按钮、主页面和播放页的 G 键）和内置浏览器 `before-input-event` 里的 G 键都调用 `toggleMaximize(host)`：窗口全屏、最小化，或者是播放页正处于小窗的窗口时不处理（方案 7.16）。
@@ -750,8 +750,12 @@ sequenceDiagram
 - **失败**：`classifyError()` 从 stderr 最后 50 行的 `ERROR:` 行归纳错误码。`bot-check`（"Sign in to confirm you're not a bot"）是间歇出现的，自动重试 2 次（间隔 5s、15s）后才算失败；`extractor`、`http-403` 失败后检查一次 yt-dlp 有没有新版本（10 分钟内最多一次）。
 - **并发与进程**：设置 `download.concurrency`（1~3，默认 2）。macOS / Linux 上 yt-dlp 单独成进程组，结束时对整个组 `SIGTERM`，3s 后 `SIGKILL`；Windows 用 `taskkill /T /F`。有任务进行中时 `powerSaveBlocker` 防止休眠。
 - **退出**：`before-quit` 时有任务进行中先弹框确认，选"退出"后把任务改为已暂停、结束进程（最多等 3s）再退出；`app:restart`（`app.exit` 不经过 `before-quit`）同样先确认。
-- **界面**：播放页 header 的下载按钮（固定按钮左边）弹出画质弹层；主界面 masthead 主题按钮后面的下载按钮（有任务记录时才显示）展开下载列表，有任务进行中时按钮上显示进度环和数量。弹层和列表是 `popover="auto"` 的顶层元素，内容是 closed Shadow DOM 里的 Vue。
-- **管理页**：主窗口自己的 webContents 加载 `resources/downloads.html`（方案 10.1 的方案 A），主窗口 preload 挂 header 和设置 modal，页面内容在 closed Shadow DOM 里。入口都调用 `openDownloadsPage(focus)`（`main-window.ts`）：已在管理页上时推 `download:focus` 定位，否则加载本地页面；单窗口模式下播放页铺满时先缩成悬浮窗。"返回首页"在上一条历史是 YouTube 页面时后退，否则打开 `targetUrl`。管理页的历史条目不被 `dropLocalEntries` 删除，后退回到 YouTube 页面（YouTube 会重新加载）。
+- **下载面板**：播放页 header 的下载按钮（固定按钮左边）弹出下载面板（`popover="auto"` 的顶层元素，内容是 closed Shadow DOM 里的 Vue）。YouTube 播放页和本地播放页都是这个按钮和面板。面板标题行右边是"下载管理"链接（跳转图标加文字，和"下载"同一行）。
+  - 没下载过：画质列表。点"下载"后面板不关，换成下载中的样子。
+  - 下载中：左边封面（YouTube 页面上是 i.ytimg.com），右边状态和进度条；按钮"删除"（红色描边）和"暂停" / "继续"（`download:control` 的 `delete`、`pause`、`resume`；`delete` 结束进程、删掉中间文件并移除记录，已完成的任务不能这样删）。
+  - 已下载、文件还在：同样是封面和（满的）进度条；按钮"删除"（第一次点变成"确认删除"并说明文件会移到废纸篓，第二次才调用 `download:delete-file`）、"再次下载"、"播放"。
+  - 本地播放页：只显示正在播放的这条记录（封面用 `download:thumb` 的 data URL），按钮只有"在线原视频"（`local:action` 的 `online`），不显示删除。
+- **下载管理**：主页面上的 modal（`src/render/downloads`），和设置 modal 一样挂在 closed Shadow DOM 里，YouTube 自己的 header 和页面状态不变，打开、关闭不导航。主界面 masthead 主题按钮后面的下载按钮（描边图标，一直显示，有任务进行中时显示进度环和数量）点击打开它，再点一次关闭。打开的入口（这个按钮、⌘⇧J / Ctrl+Shift+J、画质弹层的"下载管理"、系统通知、设置"下载"分组的"管理"、网络错误页的"观看已下载的视频"）都走 `download:open-page` → 主进程 `openDownloads(focus, entry)`（统计 `open_downloads_page`）：单窗口模式下播放页铺满时先缩成悬浮窗、收起盖在主窗口上的浏览器页，再推 `download:open { focus }` 让主页面打开 modal 并定位；推送可能丢失（主页面正在加载），和设置 modal 一样短时间重试几次，并在 dom-ready 时补发。主页面因主题、语言、代理、账号变化重新加载时，modal 开着的话重新打开（主进程按 `download:visible` 记录）。下载管理和设置 modal 不叠在一起，打开一个时关掉另一个；在 modal 里播放、在线观看时关闭 modal。打开期间按键在 window 的捕获阶段拦下（不交给 YouTube），B / G 在非文本输入位置照常切换窗口、最大化，Tab 限制在 modal 内，Esc 依次关菜单、删除确认、清搜索，最后关闭 modal。
 
 ### 6.10 本地播放
 
@@ -760,7 +764,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant M as 管理页 / 下载列表 / 画质弹层
+    participant M as 下载管理 / 画质弹层
     participant DS as DownloadService
     participant H as PlayerHost
     participant LP as 本地播放页
@@ -780,7 +784,7 @@ sequenceDiagram
 ```
 
 - **令牌**：16 字节随机数（base64url），绑定一个 webContents，每个 webContents 同时只有一个；主框架开始跨文档导航或 webContents 销毁时作废，删除文件前也作废。处理函数只返回令牌对应记录的文件，检查普通文件和扩展名（`mp4`、`m4a`、`mp3`、`webm`），自己按 `Range` 返回 206 / 416（`net.fetch('file://…')` 转发不支持 Range，不能拖动进度条）。
-- **页面**：本地播放页的 CSP 不允许任何脚本，内容直接放在 light DOM 里（主进程的 `readResume`、`waitPlayerLayout` 要在主世界里查到 `<video>` 和 html 类名）。用 Chromium 自带的 `<video controls>`；音频文件用封面作为 poster，小窗按 16:9。快捷键和 YouTube 播放页一致（空格 / K、J / L、← / →、↑ / ↓、M、F、0~9、`<` / `>`）。
+- **页面**：本地播放页的 CSP 不允许任何脚本，内容直接放在 light DOM 里（主进程的 `readResume`、`waitPlayerLayout` 要在主世界里查到 `<video>` 和 html 类名）。用 Chromium 自带的 `<video controls>`，视频铺满 header 以下（2026-12-18 起没有底部信息栏）；header 右侧是和 YouTube 播放页一样的下载按钮，面板里是这条记录和"在线原视频"。音频文件用封面作为 poster，小窗按 16:9。快捷键和 YouTube 播放页一致（空格 / K、J / L、← / →、↑ / ↓、M、F、0~9、`<` / `>`）。
 - **PlayerHost**：`openLocal(id)` 走 `open()` 的同一套流程，统计 `open_player` 的 `reason` 为 `local`；`sameVideo` 对本地播放页按记录 ID 比较；`readResume` 对本地播放页返回本地地址和 `<video>` 的进度，窗口模式切换、主题切换后按原进度重新打开；`localRecord()` 给"删除正在播放的文件"判断要不要先 `closePage()`。
 - **续播**：保存的进度在 10s 到结束前 10s 之间才续播，地址带 `t` 时以 `t` 为准；播放到 95% 以上记为看完，下次从头播放。
 
@@ -824,7 +828,7 @@ flowchart LR
 | Chromium 分区 | `userData/Partitions/…` | 两个分区的 Cookie、缓存、站点数据 |
 | 日志 | `userData/logs/main.log` | electron-log，单文件上限 5MB |
 | 下载记录 | `userData/downloads.json` | `{ version: 1, records: [...] }`，新的在前。读出后逐条校验（`normalizeRecord`），非法的丢掉；失败、已取消的最多保留 50 条。1s 内的修改合并写入（先写临时文件再改名），退出前同步写一次。`filePath`、`dir` 只在主进程里，推给页面时去掉 |
-| 下载缩略图 | `userData/downloads/thumbs/` | yt-dlp 写的 `<记录 ID>.jpg`，以及管理页用的缩放缓存 `<记录 ID>-480.jpg`；记录删除或移除时一起删掉 |
+| 下载缩略图 | `userData/downloads/thumbs/` | yt-dlp 写的 `<记录 ID>.jpg`，以及下载管理用的缩放缓存 `<记录 ID>-480.jpg`；记录删除或移除时一起删掉 |
 | 下载组件 | `userData/components/` | `current.json`、`yt-dlp/<版本>/`、`ffmpeg/<版本>/`、`cache/`（yt-dlp 的解算缓存）、`.tmp/`（[components.md](components.md) 第 3 节） |
 | 登录 Cookie 临时文件 | `os.tmpdir()/ytdc-ck-<进程号>-<随机>/cookies.txt` | 只在开启"下载时使用登录信息"的任务运行期间存在，目录 0700、文件 0600，任务结束删除；启动时清理已退出进程留下的 |
 
@@ -897,8 +901,8 @@ flowchart LR
 | 下载日志泄露 | 只记任务 ID、视频 ID、错误码和最后一条 `ERROR:` 行；命令行只在开发环境记录，并去掉 `--cookies`、`--proxy` 的值；`[media]` 只记记录 ID 和状态码，不记路径和令牌 |
 | 网页读取本地下载的文件 | `ytdc-media` 只注册在播放页分区；令牌 128 位随机、绑定一个 webContents、离开本地播放页即作废；处理函数只返回令牌对应记录的文件，检查普通文件和扩展名 |
 | 本地页面被当成别的角色调用 IPC | `allowLocalPage` 按页面登记角色；`local:*` 再检查 `caller.localPage` 是本地播放页 |
-| 管理页误删文件 | 页面内确认；`shell.trashItem` 移到废纸篓 / 回收站，可以恢复；主进程按记录 ID 查路径 |
-| 本地页面加载远程内容 | 管理页、本地播放页的 CSP 没有脚本来源，只放行 `data:` 图片和（本地播放页）`ytdc-media:` 媒体 |
+| 下载管理里误删文件 | modal 内确认；`shell.trashItem` 移到废纸篓 / 回收站，可以恢复；主进程按记录 ID 查路径 |
+| 本地页面加载远程内容 | 本地播放页的 CSP 没有脚本来源，只放行 `data:` 图片和 `ytdc-media:` 媒体；下载管理是主页面上的 modal，在启动页、网络错误页上打开时缩略图用 `download:thumb` 的 data URL |
 
 有意接受的取舍：内置浏览器的内容视图和主界面共用 `persist:youtube`，按需求共享登录态，没有做分区隔离（方案 17.8）。这和普通浏览器的 Cookie 行为一致。
 
@@ -920,9 +924,9 @@ flowchart LR
 | 老板键隐藏窗口 | `app.hide()`（同 ⌘H），全屏窗口也能隐藏，焦点交还给之前的应用 | 逐个 `hide()`，未实测 | 同 Windows；Wayland 下全局快捷键可能注册不上，未实测 |
 | 下载：JS 运行时 | `<App>.app/Contents/Frameworks/<Name> Helper.app/…/<Name> Helper`（没有 Dock 图标），找不到时用主可执行文件 | `process.execPath`，未实测 | `process.execPath`（AppImage 挂载路径），未实测 |
 | 下载：结束进程树 | 进程组 `SIGTERM`，3s 后 `SIGKILL` | `taskkill /PID <pid> /T /F`，`windowsHide`，未实测 | 同 macOS，未实测 |
-| 下载：默认保存目录 | `app.getPath('downloads')`（`~/Downloads`） | 同左（`%USERPROFILE%\Downloads`），未实测 | 同左，未实测 |
+| 下载：默认保存目录 | `app.getPath('downloads')` 下的 `youtube-desktop`（`~/Downloads/youtube-desktop`），第一次用到时创建 | 同左（`%USERPROFILE%\Downloads\youtube-desktop`），未实测 | 同左，未实测 |
 | 下载：删除文件 | `shell.trashItem` 移到废纸篓 | 移到回收站；正在播放时先关闭本地播放页，未实测 | 依赖桌面环境的回收站，失败时提示，未实测 |
-| 下载管理页快捷键 | 应用菜单"窗口 → 下载"，⌘⇧J | 主页面 `before-input-event` 处理 Ctrl+Shift+J，未实测 | 同 Windows，未实测 |
+| 下载管理快捷键 | 应用菜单"窗口 → 下载"，⌘⇧J | 主页面 `before-input-event` 处理 Ctrl+Shift+J，未实测 | 同 Windows，未实测 |
 | 安装包 | dmg + zip，arm64、x64 分别打包 | NSIS，x64、arm64 | AppImage + deb，x64 |
 | 实测状态 | 已实测（方案 17.5、17.6） | 未实测 | 未实测 |
 
@@ -1035,7 +1039,7 @@ flowchart LR
 | `YTDC_INACTIVE=1` | 窗口不抢前台、全部静音、被遮挡时不停止渲染，用于后台跑自动化验证 |
 | `YTDC_UI_PLATFORM=win32` | 在 Mac 上预览 Windows 的注入 UI |
 
-未打包时主进程还挂了 `globalThis.__ytdcDownloads`（`DownloadService`）、`__ytdcOpenDownloads`、`__ytdcPlayers`，给 `verify-download` skill 驱动：画质弹层和管理页在 closed Shadow DOM 里，Playwright 点不到里面的按钮。
+未打包时主进程还挂了 `globalThis.__ytdcDownloads`（`DownloadService`）、`__ytdcOpenDownloads(focus, entry)`（和 `download:open-page` 同一个入口，打开下载管理 modal）、`__ytdcPlayers`、`__ytdcSwitchMode`，给 `verify-download` skill 驱动：画质弹层和下载管理在 closed Shadow DOM 里，Playwright 点不到里面的按钮。
 
 ---
 
@@ -1047,7 +1051,7 @@ flowchart LR
 | 类型检查 | `pnpm typecheck`：tsc 检查主进程，vue-tsc 检查页面与 preload |
 | 固定页面 e2e、线上冒烟 | 方案 14.1 已有设计，尚未实现 |
 | 手工验证 | macOS 上按方案 14.3 的用例实测，记录在方案 17.6。需要真实指针的项和 Windows 项待测 |
-| 下载功能 | `.claude/skills/verify-download` 驱动真实应用跑组件安装、下载、暂停 / 继续 / 取消、管理页、本地播放和 `ytdc-media` 的访问控制，组件按真实上游安装 |
+| 下载功能 | `.claude/skills/verify-download` 驱动真实应用跑组件安装、下载、暂停 / 继续 / 取消 / 下载中删除、主界面下载按钮和下载管理 modal、本地播放和 `ytdc-media` 的访问控制，组件按真实上游安装 |
 
 `src/shared` 是纯函数，优先在这里补单元测试。
 

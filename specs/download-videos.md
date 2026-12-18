@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | 草案，2026-12-10，待评审。2026-12-15 补充下载管理页（第 10 节）和本地播放（第 11 节）。2026-12-17 实现 M1~M3，实现说明、和本文不同的地方、M0 结论见 [download-videos_changes.md](download-videos_changes.md)。同日组件分发改为客户端直接从上游（GitHub Release、ffmpeg.martin-riedl.de）下载、不验签名：6.3 的签名清单和 `on: false` 开关、6.6 的 `manifest.json` 不再采用，现行做法见 [docs/components.md](../docs/components.md) |
+| 状态 | 草案，2026-12-10，待评审。2026-12-15 补充下载管理页（第 10 节）和本地播放（第 11 节）。2026-12-17 实现 M1~M3，实现说明、和本文不同的地方、M0 结论见 [download-videos_changes.md](download-videos_changes.md)。同日组件分发改为客户端直接从上游（GitHub Release、ffmpeg.martin-riedl.de）下载、不验签名：6.3 的签名清单和 `on: false` 开关、6.6 的 `manifest.json` 不再采用，现行做法见 [docs/components.md](../docs/components.md)。同日下载管理改为主页面上的 modal（接近 10.1 的方案 C，不再导航到 `downloads.html`），9.2 的下载列表去掉，主界面下载按钮一直显示、点击直接打开下载管理，见 [download-videos_changes.md](download-videos_changes.md) 第 2 节第 2 条 |
 | 读者 | 参与开发、评审和维护本项目的工程师 |
 | 前置阅读 | [docs/architecture.md](../docs/architecture.md)（文中"架构 x.y"）、[docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"） |
 | 调研时间点 | 2026-12-10。版本号、体积、默认行为都按这一天的上游状态记录，第 20 节列出来源 |

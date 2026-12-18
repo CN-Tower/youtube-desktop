@@ -32,14 +32,11 @@ import { BrowserManager } from './windows/browser-host'
 import { openLoginWindow, setLoginBrowserHandler, setLoginFallback } from './windows/login-window'
 import {
   applyZoomToMainWindow,
-  closeDownloadsPage,
   createMainWindow,
   getMainWindow,
   type MainWindowHooks,
   loadInMain,
   mainContents,
-  mainOnDownloadsPage,
-  openDownloadsPage,
   reloadMain,
   showMainWindow,
 } from './windows/main-window'
@@ -90,16 +87,34 @@ let account: AccountService | null = null
 let downloads: DownloadService | null = null
 let mainHooks: MainWindowHooks | null = null
 
+/** 下载管理 modal 已经在主页面上打开着（download:visible） */
+let downloadsModalVisible = false
+/** 主页面重新加载时（主题、语言切换）要重新打开的下载管理 modal，dom-ready 时补发 */
+let reopenDownloads: { focus?: string } | null = null
+
 /**
- * 打开下载管理页（download 10.2）：单窗口模式下播放页铺满时先缩成悬浮窗，从播放页打开时多窗口把主窗口提到前面；
- * 盖在主窗口上的内置浏览器页先收起
+ * 打开下载管理（2026-12-17 起是主页面上的 modal，和设置 modal 一样挂在 YouTube 页面上，保留 YouTube 自己的 header）：
+ * 单窗口模式下播放页铺满时先缩成悬浮窗，从播放页打开时多窗口把主窗口提到前面；盖在主窗口上的内置浏览器页先收起。
+ * 主页面还在加载时推送可能丢失：和 openSettingsInMain 一样记下来，dom-ready 后补发，并短时间重试几次
  */
 function openDownloads(focus: string | undefined, entry: DownloadsPageEntry) {
   track('open_downloads_page', { entry })
   const player = players?.current
   if (player && (player.mode === 'single' ? player.state.shown : entry === 'player')) player.goMain()
   browsers?.current.hideFromMain()
-  openDownloadsPage(focus)
+  showMainWindow()
+  reopenDownloads = { focus }
+  let tries = 0
+  const send = () => {
+    push(mainContents(), 'download:open', { focus })
+    if (++tries < 3) {
+      setTimeout(() => {
+        if (!downloadsModalVisible) send()
+      }, 300)
+    }
+  }
+  send()
+  setTimeout(() => mainContents()?.invalidate(), 120)
 }
 
 /** 启动参数、第二个实例的参数里的 YouTube 地址：视频交给播放页，其它在主窗口打开（docs 13.5） */
@@ -259,6 +274,7 @@ async function applyMainTheme() {
   // 内置浏览器 header 使用播放窗口主题设置：跟随主窗口时跟着变，固定浅色 / 深色时不变
   browsers?.current.setTheme(effectivePlayerTheme())
   if (settingsModalVisible) reopenSettingsTab = 'window'
+  if (downloadsModalVisible) reopenDownloads = {}
   reloadMain()
   if (settings().get().playerTheme === 'follow') void players?.current.reloadForTheme()
 }
@@ -273,6 +289,7 @@ async function applyLanguage(language: Language) {
   buildMenu()
   refreshTray()
   if (settingsModalVisible) reopenSettingsTab = 'general'
+  if (downloadsModalVisible) reopenDownloads = {}
   reloadMain()
   if (players.current.state.opened) void players.current.reloadForTheme()
 }
@@ -284,6 +301,7 @@ async function applyLanguage(language: Language) {
 function applyAdblock(enabled: boolean) {
   applyAdblockNetwork(enabled)
   if (settingsModalVisible) reopenSettingsTab = 'general'
+  if (downloadsModalVisible) reopenDownloads = {}
   reloadMain()
   if (players.current.state.opened) void players.current.reloadForTheme()
 }
@@ -327,6 +345,16 @@ function registerIpc() {
     // modal 挂载后强制重绘一次：单窗口模式刚移除浏览器 / 播放视图，或主窗口刚从后台显示时，
     // 窗口可能停在旧画面 / 黑帧（docs 17.8）
     if (v) setTimeout(() => mainContents()?.invalidate(), 30)
+  })
+  // 下载管理 modal 打开 / 关闭：主页面因主题、语言等重新加载时重新打开它；打开时重新确认文件是否还在
+  onSend('download:visible', (v) => {
+    downloadsModalVisible = !!v
+    // 打开了就不用再补发；用户关掉了也不要在下次重新加载时又打开
+    reopenDownloads = null
+    if (v) {
+      void downloads?.onMainFocus()
+      setTimeout(() => mainContents()?.invalidate(), 30)
+    }
   })
 
   // ---- 主窗口导航 ----
@@ -497,7 +525,6 @@ const downloadHooks: import('./download').DownloadHooks = {
     push(mainContents(), channel, payload)
     push(players?.current.contents(), channel, payload)
   },
-  pushMain: (channel, payload) => push(mainContents(), channel, payload),
   openLocal: (id) => void players.current.openLocal(id),
   playingRecord: () => players?.current.localRecord() ?? null,
   closePlayer: async () => {
@@ -505,8 +532,7 @@ const downloadHooks: import('./download').DownloadHooks = {
   },
   openOnline: (url) => void players.current.open(url, { reason: 'local-online' }),
   openDownloadsPage: (focus, entry) => openDownloads(focus, entry),
-  closeDownloadsPage: () => closeDownloadsPage(),
-  onDownloadsPage: () => mainOnDownloadsPage(),
+  onDownloadsPage: () => downloadsModalVisible,
   playerTheme: () => effectivePlayerTheme(),
   mainWindow: () => getMainWindow(),
 }
@@ -584,6 +610,11 @@ app.whenReady().then(async () => {
     openInBrowser: (url) => browsers?.current.open(url, 'main-link'),
     mainCovered: () => !!browsers?.current.isShownInMain() || (players?.current.mode === 'single' && !!players.current.state.shown),
     onDomReady: () => {
+      if (reopenDownloads) {
+        const p = reopenDownloads
+        reopenDownloads = null
+        push(mainContents(), 'download:open', p)
+      }
       if (!reopenSettingsTab) return
       const tab = reopenSettingsTab
       reopenSettingsTab = null
@@ -625,6 +656,7 @@ app.whenReady().then(async () => {
     sessionChanged: async () => {
       // 登录态换了：播放页分区重新同步，已打开的页面重新加载；设置开着时重新加载后回到"账号"
       if (settingsModalVisible) reopenSettingsTab = 'account'
+      if (downloadsModalVisible) reopenDownloads = {}
       reloadMain()
       if (players.current.state.opened) await players.current.reloadForTheme()
       else await syncPlayerSession()

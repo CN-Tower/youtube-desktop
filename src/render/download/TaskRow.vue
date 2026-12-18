@@ -9,12 +9,11 @@ import Icon from './Icon.vue'
 import Thumb from './Thumb.vue'
 
 /**
- * 一个下载任务（download 9.2）：缩略图、标题、状态行、进度条和操作按钮。下载列表和管理页的"下载中"共用。
+ * 一个下载任务（download 10.3）：缩略图、标题、状态行、进度条和操作按钮。管理页的"下载中"用它。
  * - 进行中：暂停、取消；已暂停：继续、取消；失败：重试、从列表移除；
- * - 已完成：播放、在文件夹中显示；文件已移动或删除时换成"全部下载"（到管理页处理）。
+ * - 已完成：播放、在文件夹中显示。
  */
-const props = defineProps<{ task: DownloadTask; remoteThumb: boolean; flash?: boolean; showOpenAll?: boolean }>()
-const emit = defineEmits<{ openAll: [id: string] }>()
+const props = defineProps<{ task: DownloadTask; remoteThumb: boolean; flash?: boolean }>()
 
 const expanded = ref(false)
 const status = computed(() => taskStatus(props.task))
@@ -88,7 +87,6 @@ function reveal() {
           <Icon :d="ICONS.folder" />
         </button>
       </template>
-      <button v-else-if="showOpenAll" type="button" class="btn" @click="emit('openAll', task.id)">{{ t('downloadAll') }}</button>
     </div>
   </div>
 </template>

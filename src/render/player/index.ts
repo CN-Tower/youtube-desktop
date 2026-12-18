@@ -1,3 +1,4 @@
+import { downloadTarget } from '../../shared/download'
 import { isYouTubeHost } from '../../shared/urls'
 import { htmlClass, onReady } from '../shared/dom'
 import { installAdblock } from '../shared/adblock'
@@ -49,7 +50,7 @@ export function startPlayerPage() {
   if (platform.hasWindowControls) jsb.insertCSS(controlsCss)
   htmlClass(platform.isMacUi ? 'ytdc-mac' : 'ytdc-win', true)
   initZoom()
-  const showTip = initZoomTip()
+  initZoomTip()
   // 右下角"回到顶部"（docs 8.11）
   initPlayerToTop()
   // 播放器整块滚出可视区后的右下角小播放器（theater 4.2）
@@ -101,7 +102,7 @@ export function startPlayerPage() {
       return k === 'i' || k === 'I'
     },
     headerButtons: () => {
-      download = createPlayerDownloadButton({ showTip, title: () => title || cleanTitle(document.title) })
+      download = createPlayerDownloadButton({ title: () => title || cleanTitle(document.title), target: () => downloadTarget(location.href) })
       return [download.button]
     },
   })

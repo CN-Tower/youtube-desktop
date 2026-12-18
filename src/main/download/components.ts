@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { app, net } from 'electron'
+import { app, net, shell } from 'electron'
 import {
   COMPONENT_NAMES,
   ffmpegBuildsEntries,
@@ -20,6 +21,7 @@ import {
   ytdlpFileUrl,
   YTDLP_CHECKSUMS,
   YTDLP_LATEST,
+  type ComponentDetail,
   type ComponentName,
   type ComponentsError,
   type ComponentsState,
@@ -68,6 +70,15 @@ const currentFile = () => join(root(), 'current.json')
 const tmpDir = () => join(root(), '.tmp')
 export const componentsCacheDir = () => join(root(), 'cache')
 const versionDir = (name: ComponentName, version: string) => join(root(), name, version)
+/** 版本目录里记下当时的下载地址，设置里显示（2026-12-18） */
+const SOURCE_FILE = '.source.json'
+
+/** 显示用的路径：macOS / Linux 上家目录写成 ~ */
+function displayPath(p: string) {
+  const home = homedir()
+  if (process.platform === 'win32' || !home) return p
+  return p === home || p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p
+}
 
 export interface ComponentPaths {
   ytdlp: string
@@ -215,6 +226,8 @@ export class ComponentManager {
   private current: CurrentVersions = {}
   /** 已安装的可执行文件 */
   private entries: Partial<Record<ComponentName, string>> = {}
+  /** 已安装版本的下载地址（版本目录里的 .source.json） */
+  private sources: Partial<Record<ComponentName, string[]>> = {}
   private task: Promise<boolean> | null = null
   /** 这次安装的进度 0~1 */
   private progress: number | undefined
@@ -264,10 +277,11 @@ export class ComponentManager {
     return COMPONENT_NAMES.every((n) => !!this.entries[n])
   }
 
-  /** 按 current.json 和版本目录里的 .entry 找可执行文件，文件不在的算没装 */
+  /** 按 current.json 和版本目录里的 .entry 找可执行文件，文件不在的算没装；顺便读下载地址 */
   private async checkInstalled() {
     for (const name of COMPONENT_NAMES) {
       delete this.entries[name]
+      delete this.sources[name]
       const v = this.current[name]
       if (!v) continue
       try {
@@ -278,7 +292,47 @@ export class ComponentManager {
       } catch {
         // 没有 .entry：没装完或者被删了
       }
+      if (this.entries[name]) this.sources[name] = await this.readSource(name, v)
     }
+  }
+
+  /**
+   * 版本目录里记下的下载地址。没有记录的（2026-12-18 之前装的）按版本推出来：yt-dlp 和 FFmpeg-Builds 能推出，
+   * martin-riedl 的地址里有构建编号，推不出来就不显示
+   */
+  private async readSource(name: ComponentName, version: string): Promise<string[]> {
+    try {
+      const raw = JSON.parse(await readFile(join(versionDir(name, version), SOURCE_FILE), 'utf8')) as { urls?: unknown }
+      if (Array.isArray(raw.urls)) return raw.urls.filter((u): u is string => typeof u === 'string' && u.startsWith('https://')).slice(0, 4)
+    } catch {
+      // 没有记录
+    }
+    if (name === 'yt-dlp' && this.ytdlp) return [ytdlpFileUrl(version, this.ytdlp.asset)]
+    if (name === 'ffmpeg' && this.ffmpeg?.kind === 'ffmpeg-builds') return [`${FFMPEG_BUILDS}/${this.ffmpeg.asset}`]
+    return []
+  }
+
+  /** 设置里点安装目录：在系统文件管理器里打开（目录在主进程里决定，页面只传组件名） */
+  async openDir(name: ComponentName) {
+    const v = this.current[name]
+    if (!v || !this.entries[name]) return
+    const error = await shell.openPath(versionDir(name, v))
+    if (error) log.warn(`[component] open ${name} dir failed: ${error}`)
+  }
+
+  /** 每个组件的安装目录和下载地址 */
+  private details(): Partial<Record<ComponentName, ComponentDetail>> {
+    const out: Partial<Record<ComponentName, ComponentDetail>> = {}
+    for (const name of COMPONENT_NAMES) {
+      const v = this.current[name]
+      if (this.entries[name] && v) {
+        out[name] = { version: v, path: displayPath(versionDir(name, v)), urls: this.sources[name] ?? [] }
+        continue
+      }
+      const plan = this.plans.get(name)?.plan
+      if (plan) out[name] = { version: plan.version, urls: plan.files.map((f) => f.url) }
+    }
+    return out
   }
 
   /** 可以启动下载的组件路径；没装好时为 null */
@@ -292,7 +346,7 @@ export class ComponentManager {
   state(): ComponentsState {
     const versions: ComponentsState['versions'] = {}
     for (const name of COMPONENT_NAMES) if (this.entries[name]) versions[name] = this.current[name]
-    const base = { versions, lastCheck: this.lastCheck, error: this.lastError }
+    const base = { versions, lastCheck: this.lastCheck, error: this.lastError, details: this.details() }
     if (this.installed()) return { ...base, status: 'ready', updating: !!this.task, progress: this.task ? this.progress : undefined }
     if (this.task) return { ...base, status: 'installing', progress: this.progress, downloadSize: this.downloadSize() }
     if (!this.supported()) return { ...base, status: 'unsupported' }
@@ -532,6 +586,7 @@ export class ComponentManager {
       }
       if (!version) throw new InstallError('selftest', 'unknown version')
       await writeFile(join(stage, '.entry'), entry)
+      await writeFile(join(stage, SOURCE_FILE), JSON.stringify({ urls: plan.files.map((f) => f.url) }))
       // 同一个版本重新安装时替换原目录（设置里的"重新安装"，有任务在下载时不允许）
       const dest = versionDir(plan.name, version)
       await rm(dest, { recursive: true, force: true })

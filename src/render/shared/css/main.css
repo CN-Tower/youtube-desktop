@@ -237,6 +237,11 @@ html[dark] .ytdc-nav-btn.ytdc-pressed { background: rgba(255, 255, 255, 0.1); }
 /* 设置、主题是描边图标，外轮廓几乎占满 24px 画布，比后退、前进、刷新显大，缩小一点（按钮大小不变） */
 .ytdc-nav-btn[data-action='settings'] svg { width: 22px; height: 22px; }
 .ytdc-nav-btn[data-action='theme'] svg { width: 23px; height: 23px; }
+/*
+ * 下载是窄箭头，只占画布中间一块，比旁边的图标显小，放大一点（按钮大小不变；进度环另有尺寸，只改第一个 svg）。
+ * 按钮内容区只有 24px（40px 减去两边 8px 内边距），flex 子项默认会被压回 24px，要 flex: none 才放得大
+ */
+.ytdc-nav-btn[data-action='downloads'] > svg:first-child { flex: none; width: 27px; height: 27px; margin-bottom: -1px; }
 .ytdc-nav-btn.ytdc-loading svg { animation: ytdc-spin 0.9s linear infinite; }
 @keyframes ytdc-spin { to { transform: rotate(360deg); } }
 

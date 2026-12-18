@@ -1012,7 +1012,8 @@ export type DownloadStartResult =
   | { ok: true; id: string; existing?: boolean }
   | { ok: false; error: DownloadErrorCode | 'invalid' | 'low-space'; freeBytes?: number; needBytes?: number }
 
-export type DownloadControlAction = 'pause' | 'resume' | 'cancel' | 'retry' | 'remove'
+/** delete：取消下载（结束进程、删中间文件）并从列表里移除，播放页弹层"下载中"的删除按钮 */
+export type DownloadControlAction = 'pause' | 'resume' | 'cancel' | 'retry' | 'remove' | 'delete'
 
 /** local:open 的结果：不含文件路径（download 12） */
 export type LocalOpenResult =

@@ -149,3 +149,60 @@
   width: 80px;
   height: 45px;
 }
+
+/* 播放页弹层的"下载中"（download 9.1）：左边封面，右边状态和进度条 */
+.active {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pop .thumb.active-cover {
+  width: 112px;
+  height: 63px;
+  border-radius: 8px;
+}
+.active-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.active-status {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+/* 标题行："下载"和右边的"下载管理"（前面带跳转图标）在同一行，字号相同 */
+.pop-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 22px;
+}
+.link.manager {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.link.manager:hover {
+  text-decoration: underline;
+}
+.pop-title {
+  line-height: 22px;
+}
+/* 已下载：进度条满格 */
+.bar.done > i {
+  background: var(--accent);
+}
+/* 删除按钮放最左边，其它按钮靠右 */
+.pop-foot-gap {
+  flex: 1;
+}

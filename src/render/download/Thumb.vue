@@ -10,7 +10,8 @@ import Icon from './Icon.vue'
  * 任务缩略图（download 8、10.4）：
  * - YouTube 页面上，进行中的任务按视频 ID 拼 i.ytimg.com 的地址；
  * - 已完成的任务，以及本地页面上（CSP 只放行 data: 图片）用 download:thumb 返回的本地缩略图，
- *   IntersectionObserver 只请求可见的，结果缓存在内存里；没有缩略图时显示占位图标。
+ *   IntersectionObserver 只请求可见的，结果缓存在内存里；已完成但没有本地缩略图时，YouTube 页面上退回 i.ytimg.com，
+ *   本地页面上显示占位图标。
  */
 const props = defineProps<{ task: DownloadTask; remote: boolean; large?: boolean }>()
 
@@ -22,14 +23,14 @@ const failed = ref(false)
 const useLocal = computed(() => !props.remote || props.task.state === 'done')
 const src = computed(() => {
   if (failed.value) return null
-  if (useLocal.value) return local.value
+  if (useLocal.value) return local.value ?? (props.remote && !props.task.hasThumb ? remoteThumb(props.task.videoId) : null)
   return remoteThumb(props.task.videoId)
 })
 const missing = computed(() => props.task.state === 'done' && props.task.fileExists === false)
 
 let observer: IntersectionObserver | null = null
 function load() {
-  if (!useLocal.value || !visible.value || local.value || !props.task.hasThumb || !canInvokeThumb()) return
+  if (!useLocal.value || !visible.value || local.value || !props.task.hasThumb) return
   void jsb
     .invoke('download:thumb', { id: props.task.id })
     .then((url) => {
@@ -59,8 +60,6 @@ watch(
 <script lang="ts">
 /** 页面内存里的缩略图缓存（data URL） */
 const thumbCache = new Map<string, string>()
-/** download:thumb 只开放给主页面（管理页、下载列表），播放页的弹层不用本地缩略图。模块加载时 jsb 还没装上，用到时再判断 */
-const canInvokeThumb = () => jsb.role === 'main'
 </script>
 
 <template>

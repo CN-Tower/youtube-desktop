@@ -92,9 +92,9 @@ YouTube Desktop 直接載入 YouTube 官方網頁，不替換播放器，不更�
 
 ### 下載影片
 
-- **一鍵下載**：播放頁頂端列的下載按鈕可以選擇畫質（最高畫質、2160p ~ 360p、僅音訊 M4A / MP3），預設 1080p，儲存到系統的「下載」資料夾，可以在 設定 → 下載 裡變更。1440p 以上是 VP9 / AV1 編碼，部分系統播放器無法開啟，在用戶端裡可以正常播放。
+- **一鍵下載**：播放頁頂端列的下載按鈕可以選擇畫質（最高畫質、2160p ~ 360p、僅音訊 M4A / MP3），預設 1080p，預設儲存到系統「下載」資料夾裡的 `youtube-desktop` 子資料夾（如 `~/Downloads/youtube-desktop`），可以在 設定 → 下載 裡變更。1440p 以上是 VP9 / AV1 編碼，部分系統播放器無法開啟，在用戶端裡可以正常播放。
 - **第一次使用**：需要先下載元件 yt-dlp 和 FFmpeg（約 100~230 MB，視平台而定：macOS arm64 約 113 MB，Windows x64 約 230 MB）。它們直接從上游下載（yt-dlp 來自 GitHub，FFmpeg 在 macOS、Linux 來自 [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de)、在 Windows 來自 GitHub），依上游發布的 SHA-256 校驗；之後 yt-dlp 在背景自動更新到上游最新版。它們是獨立的開源程式（yt-dlp 執行檔依 GPLv3+ 授權，FFmpeg 為 GPL），在執行時下載、透過命令列呼叫，不包含在安裝檔裡，也不經過本專案的伺服器。
-- **下載清單與管理頁**：主畫面頂端列的下載按鈕顯示下載進度，可以暫停、繼續、取消、重試；按 <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd>（Windows / Linux 為 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd>）開啟下載管理頁，可以搜尋、篩選、排序，刪除的檔案會移到垃圾桶 / 資源回收筒。斷網時網路錯誤頁上有「觀看已下載的影片」，可以離線觀看。
+- **下載管理**：點主畫面頂端列的下載按鈕，或按 <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd>（Windows / Linux 為 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd>），在主畫面上開啟下載管理視窗：下載中的任務可以暫停、繼續、取消、重試，已下載的影片可以搜尋、篩選、排序，刪除的檔案會移到垃圾桶 / 資源回收筒。下載進行中時，頂端列的下載按鈕上顯示總進度；播放頁的下載彈出視窗裡也能暫停、繼續、刪除目前影片的下載。斷網時網路錯誤頁上有「觀看已下載的影片」，可以離線觀看。
 - **在用戶端裡播放**：已下載的影片在播放頁裡播放，置頂、小視窗、浮動視窗照常可用，並記住播放進度。
 - **下載時使用登入資訊**：預設關閉。開啟後可以下載有年齡限制、會員專屬的影片，但可能導致 Google 帳戶被暫時或永久限制。
 - 請只下載你有權保存的內容。不支援正在直播的影片、付費和 DRM 內容，也不支援播放清單批次下載。下載功能目前只在 macOS 上實測過。
@@ -170,7 +170,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 | 主畫面 | 上一頁 / 下一頁 | <kbd>⌘</kbd>+<kbd>[</kbd> / <kbd>⌘</kbd>+<kbd>]</kbd> | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> |
 | 主畫面 | 重新整理 | <kbd>⌘</kbd>+<kbd>R</kbd> | <kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd> |
 | 主畫面 | 開啟設定 | <kbd>⌘</kbd>+<kbd>,</kbd> | 頂端列的設定按鈕 |
-| 主畫面 | 開啟下載管理頁 | <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> |
+| 主畫面 | 開啟下載管理 | <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> |
 | 播放頁 | 回到主畫面 | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | <kbd>A</kbd> / <kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Tab</kbd> |
 | 播放頁 | 小視窗播放 / 還原 | <kbd>S</kbd> | <kbd>S</kbd> |
 | 播放頁 | 離開小視窗 | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
@@ -228,7 +228,7 @@ YouTube 有時會要求下載請求「確認你不是機器人」，和網路出
 <details>
 <summary><b>資料存在哪裡？要怎麼完全刪除？</b></summary>
 
-設定、視窗位置、Cookie 和快取都儲存在本機的資料夾中，記錄檔位於其中的 `logs/main.log`；下載紀錄在 `downloads.json`，下載元件在 `components/`。下載的影片本身在你選擇的儲存位置（預設是系統的「下載」資料夾），刪除資料夾不會刪除它們：
+設定、視窗位置、Cookie 和快取都儲存在本機的資料夾中，記錄檔位於其中的 `logs/main.log`；下載紀錄在 `downloads.json`，下載元件在 `components/`。下載的影片本身在你選擇的儲存位置（預設是系統「下載」資料夾裡的 `youtube-desktop` 子資料夾），刪除資料夾不會刪除它們：
 
 | 平台 | 資料夾 |
 | --- | --- |
@@ -321,7 +321,7 @@ YouTube 改版造成按鈕錯位、影片沒有被攔截時，通常要修改 `s
 - [x] macOS、Windows、Linux 安裝檔
 - [x] 繁體中文介面
 - [x] 增量更新：在背景下載新版本，重新啟動後生效
-- [x] 影片下載、下載管理頁、離線觀看
+- [x] 影片下載、下載管理、離線觀看
 - [ ] Windows、Linux 實機測試
 - [ ] macOS 簽署與公證、Windows 程式碼簽章
 - [ ] 安裝檔自動更新（全量更新）

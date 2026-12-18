@@ -5,6 +5,8 @@ import { isLanguage, LANGUAGES, type MessageKey } from '../../shared/i18n'
 import type { ComponentsState } from '../../shared/components'
 import { DOWNLOAD_QUALITIES, type DownloadQuality, type DownloadStorage } from '../../shared/download'
 import { formatBytes, qualityName } from '../download/format'
+import { ICONS } from '../shared/icons'
+import type { ComponentName } from '../../shared/components'
 import { DEFAULT_BOSS_KEY, displayAccelerator, primaryModifierHint } from '../../shared/accelerator'
 import type { AppFolder, AppInfo, BossKeyCapture, PatchStatus, UpdateStatus } from '../../shared/ipc'
 import {
@@ -28,10 +30,10 @@ const tabs: { id: Tab; label: MessageKey }[] = [
   { id: 'general', label: 'tabGeneral' },
   { id: 'window', label: 'tabAppearance' },
   { id: 'network', label: 'tabNetwork' },
-  { id: 'download', label: 'tabDownload' },
   { id: 'account', label: 'tabAccount' },
-  { id: 'shortcuts', label: 'tabShortcuts' },
+  { id: 'download', label: 'tabDownload' },
   { id: 'developer', label: 'tabDeveloper' },
+  { id: 'shortcuts', label: 'tabShortcuts' },
   { id: 'about', label: 'tabAbout' },
 ]
 const tab = ref<Tab>(api.requestedTab.value ?? 'general')
@@ -105,7 +107,7 @@ function applySettings(s: Settings) {
 
 /**
  * 网络错误提示页的"打开网络设置"要求预设选中"自定义"：只改界面上的选项，不写入设置，
- * 用户填好地址点"应用"后才保存（和直接点"自定义"单选框的行为一致）
+ * 用户填好地址点底部的"应用"后才保存
  */
 function takeRequestedProxyMode() {
   const mode = api.requestedProxyMode.value
@@ -426,14 +428,10 @@ async function setLanguage(v: string) {
 }
 
 // ---- 代理 ----
-async function setProxyMode(mode: ProxyMode) {
+function setProxyMode(mode: ProxyMode) {
   proxyMode.value = mode
   proxyError.value = ''
   proxySaved.value = false
-  if (mode === 'custom') {
-    if (!isValidProxyUrl(proxyUrl.value)) return // 填好地址后再保存
-  }
-  await saveProxy()
 }
 
 async function saveProxy() {
@@ -598,6 +596,20 @@ const componentsText = computed(() => {
   if (c.status === 'unsupported') return t('downloadUnsupported')
   return t('downloadComponentsNotInstalled')
 })
+/** 组件的安装目录和下载地址（download 9.3）：装好的显示安装目录（点击打开）和当时的下载地址，没装的显示这次会下载的地址 */
+const componentDetails = computed(() => {
+  const d = components.value?.details ?? {}
+  const rows: { name: ComponentName; label: string; version?: string; path?: string; urls: string[] }[] = []
+  for (const [name, label] of [['yt-dlp', 'yt-dlp'], ['ffmpeg', 'FFmpeg']] as const) {
+    const x = d[name]
+    if (x && (x.path || x.urls.length)) rows.push({ name, label, ...x })
+  }
+  return rows
+})
+function openComponentDir(name: ComponentName) {
+  void jsb.invoke('download:open-component-dir', { name })
+}
+
 const componentsChecked = computed(() => {
   const at = components.value?.lastCheck
   if (!at) return ''
@@ -1129,11 +1141,26 @@ const componentsChecked = computed(() => {
             <h3>{{ t('proxy') }}</h3>
             <label class="row radio-row">
               <span class="row-text">
-                <span class="row-title">{{ t('followSystem') }}</span>
-                <span class="row-desc">{{ t('useSystemProxy') }}</span>
+                <span class="row-title">{{ t('custom') }}</span>
+                <span class="row-desc">{{ t('manualProxy') }}</span>
               </span>
-              <input class="radio-input" type="radio" name="ytdc-proxy" :checked="proxyMode === 'system'" @change="setProxyMode('system')" />
+              <input class="radio-input" type="radio" name="ytdc-proxy" :checked="proxyMode === 'custom'" @change="setProxyMode('custom')" />
             </label>
+            <template v-if="proxyMode === 'custom'">
+              <p class="note proxy-note">{{ t('proxyNote') }}</p>
+              <div class="row row-sub">
+                <input
+                  v-model="proxyUrl"
+                  class="input"
+                  type="text"
+                  spellcheck="false"
+                  placeholder="http://127.0.0.1:7890"
+                  :aria-label="t('customProxyAddress')"
+                  @input="proxyError = ''"
+                />
+              </div>
+              <p v-if="proxyError" class="error proxy-error">{{ proxyError }}</p>
+            </template>
             <label class="row radio-row">
               <span class="row-text">
                 <span class="row-title">{{ t('noProxy') }}</span>
@@ -1143,26 +1170,15 @@ const componentsChecked = computed(() => {
             </label>
             <label class="row radio-row">
               <span class="row-text">
-                <span class="row-title">{{ t('custom') }}</span>
-                <span class="row-desc">{{ t('manualProxy') }}</span>
+                <span class="row-title">{{ t('followSystem') }}</span>
+                <span class="row-desc">{{ t('useSystemProxy') }}</span>
               </span>
-              <input class="radio-input" type="radio" name="ytdc-proxy" :checked="proxyMode === 'custom'" @change="setProxyMode('custom')" />
+              <input class="radio-input" type="radio" name="ytdc-proxy" :checked="proxyMode === 'system'" @change="setProxyMode('system')" />
             </label>
-            <div v-if="proxyMode === 'custom'" class="row row-sub">
-              <input
-                v-model="proxyUrl"
-                class="input"
-                type="text"
-                spellcheck="false"
-                placeholder="http://127.0.0.1:7890"
-                :aria-label="t('customProxyAddress')"
-                @input="proxyError = ''"
-              />
+            <p v-if="proxySaved" class="status">{{ t('applied') }}</p>
+            <div class="row-actions proxy-actions">
               <button type="button" class="btn secondary" @click="saveProxy()">{{ t('apply') }}</button>
             </div>
-            <p class="note">{{ t('proxyNote') }}</p>
-            <p v-if="proxyError" class="error">{{ proxyError }}</p>
-            <p v-else-if="proxySaved" class="status">{{ t('applied') }}</p>
           </section>
         </section>
 
@@ -1173,7 +1189,7 @@ const componentsChecked = computed(() => {
             <div class="row">
               <div class="row-text">
                 <span class="row-title">{{ t('downloadSaveLocation') }}</span>
-                <span class="row-desc path">{{ storage?.dirLabel ?? '' }}</span>
+                <span class="row-desc path"><bdi>{{ storage?.dirLabel ?? '' }}</bdi></span>
               </div>
               <span class="row-actions">
                 <button type="button" class="btn secondary" @click="jsb.invoke('download:open-dir')">{{ t('openFolder') }}</button>
@@ -1249,7 +1265,10 @@ const componentsChecked = computed(() => {
                 <span class="row-title">{{ t('downloadDownloadedVideos') }}</span>
                 <span class="row-desc">{{ t('downloadLibraryStats', { count: storage?.count ?? 0, size: formatBytes(storage?.usedBytes ?? 0) || '0 B' }) }}</span>
               </div>
-              <button type="button" class="btn secondary" @click="openDownloadsPage()">{{ t('downloadManage') }}</button>
+              <button type="button" class="btn secondary btn-icon" @click="openDownloadsPage()">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path :d="ICONS.openInNew" fill="currentColor" /></svg>
+                {{ t('downloadManager') }}
+              </button>
             </div>
           </section>
 
@@ -1279,6 +1298,22 @@ const componentsChecked = computed(() => {
                   {{ t('downloadReinstall') }}
                 </button>
               </span>
+            </div>
+            <!-- 每个组件的安装目录和下载地址；地址可以选中复制 -->
+            <div v-if="componentDetails.length" class="components">
+              <div v-for="c in componentDetails" :key="c.name" class="component">
+                <div class="component-name">
+                  {{ c.label }}<span v-if="c.version" class="component-version">{{ c.version }}</span>
+                </div>
+                <div v-if="c.path" class="component-line">
+                  <span class="component-key">{{ t('downloadComponentLocal') }}</span>
+                  <button type="button" class="component-value link-value" :title="t('openFolder')" @click="openComponentDir(c.name)">{{ c.path }}</button>
+                </div>
+                <div v-for="(u, i) in c.urls" :key="u" class="component-line">
+                  <span class="component-key">{{ i === 0 ? t('downloadComponentSource') : '' }}</span>
+                  <span class="component-value selectable">{{ u }}</span>
+                </div>
+              </div>
             </div>
             <!-- 第三方组件的许可（download 14）：独立程序，运行时下载，通过命令行调用 -->
             <p class="fineprint">{{ t('downloadComponentsLicense') }}</p>

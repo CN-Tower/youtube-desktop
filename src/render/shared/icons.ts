@@ -24,6 +24,9 @@ export const ICONS = {
   expand: 'M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z',
   // 视频下载（specs/download-videos.md 第 9 节）：实心的 file_download，和描边风格的按钮区分开
   download: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
+  // 主界面 header 用空心箭头，形状同原来 header 里更新按钮的图标（Material Icons Outlined: download）。
+  // 按钮里放大到 27px 显示，原图标 2 个单位的线宽会显粗（约 2.25px），这里改成 1.6 个单位（约 1.8px），和旁边几个图标一致
+  downloadOutline: 'M19 9h-4V3H9v6H5l7 7 7-7zm-8.4 1.6V4.6h2.8v6h1.737L12 13.737 8.863 10.6H10.6zM5 18.2h14v1.6H5z',
   pause: 'M6 19h4V5H6v14zm8-14v14h4V5h-4z',
   play: 'M8 5v14l11-7z',
   folder: 'M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z',

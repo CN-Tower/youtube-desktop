@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   filterLibrary,
   isRecordId,
@@ -20,12 +20,16 @@ import { ICONS } from '../shared/icons'
 import { t } from '../shared/i18n'
 import { jsb } from '../shared/jsb'
 import LibraryCard from './LibraryCard.vue'
+import { DOWNLOADS_API } from './api'
 
 /**
- * 下载管理页（specs/download-videos.md 10.3、10.4）：列出客户端下载过的视频，可以搜索、筛选、播放、删除，
+ * 下载管理（specs/download-videos.md 10.3、10.4）：主页面上的 modal，列出客户端下载过的视频，可以搜索、筛选、播放、删除，
  * 也显示进行中的任务。数据来自 download:list，之后跟随 download:tasks 推送；页面拿不到文件路径，所有操作只传任务 ID。
  */
+const api = inject(DOWNLOADS_API)!
 const tasks = useTasks()
+/** YouTube 页面上进行中的任务用 i.ytimg.com 的缩略图；启动页、网络错误页（CSP 只放行 data: 图片）用本地缩略图 */
+const remoteThumb = location.protocol === 'https:'
 
 const query = ref('')
 const kind = ref<LibraryKind>('all')
@@ -164,12 +168,16 @@ function menuAction(fn: (task: DownloadTask) => void) {
 
 // ---- 操作 ----
 
+/** 播放、在线观看都在播放页打开，关闭 modal：单窗口模式下回到主界面时不会还盖着 modal */
 function play(task: DownloadTask) {
-  void jsb.invoke('download:play', { id: task.id })
+  void jsb.invoke('download:play', { id: task.id }).then((r) => {
+    if (r.ok) api.close()
+  })
 }
 function watchOnline(task: DownloadTask) {
   // 交给主进程按视频地址分流，在播放页打开原视频
   jsb.send('video:open', { url: watchUrl(task.videoId) })
+  api.close()
 }
 function openFile(task: DownloadTask) {
   void jsb.invoke('download:open-file', { id: task.id })
@@ -254,6 +262,7 @@ const confirmText = computed(() => {
 // ---- 键盘与点击 ----
 
 const rootEl = ref<HTMLElement | null>(null)
+const bodyEl = ref<HTMLElement | null>(null)
 
 function shadowActive(): Element | null {
   return (rootEl.value?.getRootNode() as ShadowRoot | null)?.activeElement ?? null
@@ -263,18 +272,17 @@ function inTextInput() {
   return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement
 }
 
-function onWindowKey(e: KeyboardEvent) {
+/**
+ * modal 里的按键（由 index.ts 的捕获监听调用）：Esc 依次关确认框、菜单、清搜索，最后关闭 modal；"/" 聚焦搜索框；
+ * 焦点在卡片上时 Enter 播放、Delete 删除（download 10.3）
+ */
+function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') {
-    if (confirmTask.value) {
-      e.preventDefault()
-      cancelDelete()
-    } else if (menu.value) {
-      e.preventDefault()
-      closeMenu()
-    } else if (shadowActive() === searchEl.value && query.value) {
-      e.preventDefault()
-      query.value = ''
-    }
+    e.preventDefault()
+    if (confirmTask.value) cancelDelete()
+    else if (menu.value) closeMenu()
+    else if (shadowActive() === searchEl.value && query.value) query.value = ''
+    else api.close()
     return
   }
   // "/" 聚焦搜索框（download 10.3），输入框里照常输入
@@ -282,6 +290,17 @@ function onWindowKey(e: KeyboardEvent) {
     e.preventDefault()
     searchEl.value?.focus()
     searchEl.value?.select()
+    return
+  }
+  // macOS 键盘上的 delete 键是 Backspace
+  if (e.key === 'Enter' || e.key === 'Delete' || e.key === 'Backspace') {
+    const el = shadowActive()
+    if (!(el instanceof HTMLElement) || !el.classList.contains('card') || confirmTask.value) return
+    const task = done.value.find((x) => x.id === el.dataset.id)
+    if (!task || task.fileExists === false) return
+    e.preventDefault()
+    if (e.key === 'Enter') play(task)
+    else askDelete(task)
   }
 }
 
@@ -292,117 +311,122 @@ function onWindowPointerDown(e: PointerEvent) {
   closeMenu()
 }
 
-let offFocus: (() => void) | null = null
+// 打开时要定位的任务（通知、播放页弹层的"下载管理"）
+watch(
+  () => api.focus.value,
+  (f) => {
+    if (f && isRecordId(f.id)) requestFocus(f.id)
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
-  window.addEventListener('keydown', onWindowKey)
+  api.setKeyHandler(onKey)
   window.addEventListener('pointerdown', onWindowPointerDown, true)
   window.addEventListener('resize', closeMenu)
-  window.addEventListener('scroll', closeMenu, true)
-  offFocus = jsb.on('download:focus', (p) => {
-    if (isRecordId(p?.id)) requestFocus(p.id)
-  })
+  bodyEl.value?.addEventListener('scroll', closeMenu, { passive: true })
   refreshStorage(0)
-  const focus = new URLSearchParams(location.search).get('focus')
-  if (isRecordId(focus)) requestFocus(focus)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onWindowKey)
   window.removeEventListener('pointerdown', onWindowPointerDown, true)
   window.removeEventListener('resize', closeMenu)
-  window.removeEventListener('scroll', closeMenu, true)
-  offFocus?.()
   window.clearTimeout(storageTimer)
   window.clearTimeout(flashTimer)
 })
-
-function closePage() {
-  jsb.send('download:close-page')
-}
+// 每次打开时刷新保存位置和磁盘空间（文件可能在客户端外被删了，主进程同时会重新确认文件是否还在）
+watch(
+  () => tasks.value.length,
+  () => refreshStorage(),
+)
 </script>
 
 <template>
-  <div ref="rootEl" class="page">
-    <header class="top">
-      <div class="top-row">
-        <button type="button" class="btn back" @click="closePage()">
-          <Icon :d="ICONS.back" :size="18" />
-          {{ t('downloadsBackHome') }}
-        </button>
-        <h1 class="title">{{ t('downloads') }}</h1>
-        <label class="search">
-          <Icon :d="ICONS.search" :size="18" />
-          <input
-            ref="searchEl"
-            v-model="query"
-            type="search"
-            spellcheck="false"
-            autocomplete="off"
-            :placeholder="t('downloadsSearch')"
-            :aria-label="t('downloadsSearch')"
-          />
-        </label>
-      </div>
-      <div class="top-row sub">
-        <span class="stats">{{ stats }}</span>
-        <div class="controls">
-          <div class="segmented" role="radiogroup" :aria-label="t('downloadsFilterLabel')">
-            <button
-              v-for="k in KINDS"
-              :key="k.id"
-              type="button"
-              role="radio"
-              :aria-checked="kind === k.id"
-              :class="{ on: kind === k.id }"
-              @click="kind = k.id"
-            >
-              {{ t(k.label) }}
-            </button>
+  <div class="mask" @mousedown.self="api.close()">
+    <div ref="rootEl" class="dialog-main" role="dialog" aria-modal="true" aria-labelledby="ytdc-dl-title">
+      <header class="head">
+        <div class="head-row">
+          <h2 id="ytdc-dl-title" class="title">{{ t('downloads') }}</h2>
+          <label class="search">
+            <Icon :d="ICONS.search" :size="18" />
+            <input
+              ref="searchEl"
+              v-model="query"
+              type="search"
+              spellcheck="false"
+              autocomplete="off"
+              data-autofocus
+              :placeholder="t('downloadsSearch')"
+              :aria-label="t('downloadsSearch')"
+            />
+          </label>
+          <button type="button" class="icon-btn close" :title="t('close')" :aria-label="t('close')" @click="api.close()">
+            <Icon :d="ICONS.close" />
+          </button>
+        </div>
+        <div class="head-row sub">
+          <span class="stats">{{ stats }}</span>
+          <div class="controls">
+            <div class="segmented" role="radiogroup" :aria-label="t('downloadsFilterLabel')">
+              <button
+                v-for="k in KINDS"
+                :key="k.id"
+                type="button"
+                role="radio"
+                :aria-checked="kind === k.id"
+                :class="{ on: kind === k.id }"
+                @click="kind = k.id"
+              >
+                {{ t(k.label) }}
+              </button>
+            </div>
+            <select v-model="sort" class="select" :aria-label="t('downloadsSortLabel')">
+              <option v-for="s in SORTS" :key="s.id" :value="s.id">{{ t(s.label) }}</option>
+            </select>
           </div>
-          <select v-model="sort" class="select" :aria-label="t('downloadsSortLabel')">
-            <option v-for="s in SORTS" :key="s.id" :value="s.id">{{ t(s.label) }}</option>
-          </select>
         </div>
+      </header>
+
+      <div ref="bodyEl" class="body">
+        <p v-if="!hasAny" class="empty-state">{{ t('downloadsEmpty') }}</p>
+
+        <template v-else>
+          <section v-if="active.length" class="section">
+            <h3>{{ t('downloadsActive', { count: active.length }) }}</h3>
+            <div class="task-list">
+              <TaskRow v-for="task in active" :key="task.id" :task="task" :remote-thumb="remoteThumb" :flash="flashId === task.id" />
+            </div>
+          </section>
+
+          <section class="section">
+            <h3>{{ t('downloadsDone') }}</h3>
+            <p v-if="!done.length" class="empty-state small">
+              {{ filtering ? t('downloadsNoMatch') : t('downloadsEmpty') }}
+            </p>
+            <div v-else class="grid">
+              <LibraryCard
+                v-for="task in done"
+                :key="task.id"
+                :task="task"
+                :flash="flashId === task.id"
+                :busy="!!cardBusy[task.id]"
+                :message="cardMessage[task.id] ?? ''"
+                :low-space="!!cardLowSpace[task.id]"
+                @play="play(task)"
+                @menu="(anchor) => openMenu(task, anchor)"
+                @delete="askDelete(task)"
+                @redownload="(force) => redownload(task, force)"
+              />
+            </div>
+          </section>
+        </template>
       </div>
-    </header>
 
-    <p v-if="!hasAny" class="empty-state">{{ t('downloadsEmpty') }}</p>
-
-    <template v-else>
-      <section v-if="active.length" class="section">
-        <h2>{{ t('downloadsActive', { count: active.length }) }}</h2>
-        <div class="task-list">
-          <TaskRow v-for="task in active" :key="task.id" :task="task" :remote-thumb="false" :flash="flashId === task.id" />
-        </div>
-      </section>
-
-      <section class="section">
-        <h2>{{ t('downloadsDone') }}</h2>
-        <p v-if="!done.length" class="empty-state small">
-          {{ filtering ? t('downloadsNoMatch') : t('downloadsEmpty') }}
-        </p>
-        <div v-else class="grid">
-          <LibraryCard
-            v-for="task in done"
-            :key="task.id"
-            :task="task"
-            :flash="flashId === task.id"
-            :busy="!!cardBusy[task.id]"
-            :message="cardMessage[task.id] ?? ''"
-            :low-space="!!cardLowSpace[task.id]"
-            @play="play(task)"
-            @menu="(anchor) => openMenu(task, anchor)"
-            @delete="askDelete(task)"
-            @redownload="(force) => redownload(task, force)"
-          />
-        </div>
-      </section>
-    </template>
-
-    <footer v-if="storage" class="footer">
-      <span class="footer-dir" :title="storage.dirLabel">{{ t('downloadsSaveTo', { dir: storage.dirLabel }) }}</span>
-      <button type="button" class="btn" @click="openDir()">{{ t('downloadsOpenDir') }}</button>
-      <button type="button" class="btn" @click="changeDir()">{{ t('downloadsChangeDir') }}</button>
-    </footer>
+      <footer v-if="storage" class="footer">
+        <span class="footer-dir" :title="storage.dirLabel">{{ t('downloadsSaveTo', { dir: storage.dirLabel }) }}</span>
+        <button type="button" class="btn" @click="openDir()">{{ t('downloadsOpenDir') }}</button>
+        <button type="button" class="btn" @click="changeDir()">{{ t('downloadsChangeDir') }}</button>
+      </footer>
+    </div>
 
     <!-- 卡片的"更多"菜单；文件不在了时只剩"在线观看原视频"和"从列表中移除" -->
     <div v-if="menu" ref="menuEl" class="menu" role="menu" :style="{ top: `${menu.top}px`, left: `${menu.left}px` }">
@@ -437,8 +461,8 @@ function closePage() {
       </template>
     </div>
 
-    <!-- 删除确认（download 10.3）：页面内确认，文件移到废纸篓 / 回收站，可以恢复 -->
-    <div v-if="confirmTask" class="mask" @mousedown.self="cancelDelete()">
+    <!-- 删除确认（download 10.3）：文件移到废纸篓 / 回收站，可以恢复 -->
+    <div v-if="confirmTask" class="mask confirm-mask" @mousedown.self="cancelDelete()">
       <div ref="confirmEl" class="dialog" role="alertdialog" aria-modal="true" :aria-label="t('downloadsDeleteFile')">
         <p class="dialog-text">{{ confirmText }}</p>
         <p v-if="deleteError" class="dialog-error" role="alert">{{ deleteError }}</p>

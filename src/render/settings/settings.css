@@ -288,6 +288,11 @@
   gap: 10px;
   flex: none;
 }
+/* 网络设置底部单独一行的"应用" */
+.proxy-actions {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
 /* 窗口分组里与窗口模式卡片分隔 */
 .zoom-row {
   border-top: 1px solid var(--line);
@@ -598,6 +603,9 @@
   line-height: 1.5;
   color: var(--muted);
 }
+.proxy-note {
+  margin-top: 0;
+}
 /* 左侧强调条上下留出圆角区域，不覆盖 note 的圆角 */
 .note::before {
   content: '';
@@ -621,6 +629,9 @@
   margin: 10px 0 0;
   font-size: 11.5px;
   color: var(--danger);
+}
+.error.proxy-error {
+  margin: 0;
 }
 
 .confirm {
@@ -1083,11 +1094,82 @@ a:focus-visible {
 }
 
 /* ===== 下载（specs/download-videos.md 9.3）===== */
-/* 保存路径可能很长：一行显示，超出省略，鼠标悬停看不到全文时可以在"打开"里查看 */
+/*
+ * 保存路径可能很长：一行显示，超出时省略左边（direction: rtl），保留末尾的目录名。
+ * 路径本身放在 <bdi> 里按从左到右排，否则开头的 ~ 会被排到最后（~/Downloads 显示成 Downloads/~）
+ */
 .row-desc.path {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   direction: rtl;
   text-align: left;
+}
+.row-desc.path bdi {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* 按钮前面带图标（"下载管理"的跳转图标） */
+.btn.btn-icon {
+  gap: 6px;
+  padding-left: 12px;
+}
+
+/* 组件的安装目录和下载地址 */
+.components {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+.component-name {
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.component-version {
+  margin-left: 6px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.component-line {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+  line-height: 18px;
+}
+.component-key {
+  color: var(--muted);
+}
+.component-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--text);
+}
+.selectable {
+  user-select: text;
+  cursor: text;
+}
+.link-value {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.link-value:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.link-value:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

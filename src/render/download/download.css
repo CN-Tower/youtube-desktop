@@ -92,6 +92,14 @@ button {
   background: var(--danger);
   color: #fff;
 }
+/* 删除：红色边框和文字，不是实心按钮（播放页下载面板） */
+.btn.danger-line {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.btn.danger-line:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
 .btn:focus-visible,
 .icon-btn:focus-visible,
 .link:focus-visible {

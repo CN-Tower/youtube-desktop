@@ -1,12 +1,13 @@
-import { isWatched, LOCAL_PLAYER_PAGE, parseStartTime, qualityLabel, resumePosition, type LocalOpenResult } from '../../shared/download'
+import { isWatched, LOCAL_PLAYER_PAGE, parseStartTime, resumePosition, watchUrl, type LocalOpenResult } from '../../shared/download'
 import { languageDef } from '../../shared/i18n'
-import { formatBytes, formatDownloadedAt } from '../download/format'
-import { h, htmlClass, icon, iconButton, onReady, whenRoot } from '../shared/dom'
+import { createPlayerDownloadButton, type DownloadButtonTarget } from '../download/player-button'
+import { h, htmlClass, icon, onReady, whenRoot } from '../shared/dom'
 import { language, t } from '../shared/i18n'
 import { ICONS } from '../shared/icons'
 import { jsb } from '../shared/jsb'
 import { watchTheme } from '../shared/theme'
 import controlsCss from '../shared/css/controls.css?inline'
+import downloadButtonCss from '../shared/css/download-button.css?inline'
 import localCss from '../shared/css/local-player.css?inline'
 import playerCss from '../shared/css/player.css?inline'
 import zoomTipCss from '../shared/css/zoom-tip.css?inline'
@@ -25,7 +26,8 @@ export function isLocalPlayerPage() {
 /**
  * 本地播放页（specs/download-videos.md 11.3）：播放页 webContents 加载 resources/local-player.html?id=<记录 ID>，
  * preload 仍是 player.cjs。用 <video> 播放，文件通过 ytdc-media://play/<令牌> 读取，页面拿不到文件路径。
- * header、固定、小窗、悬浮窗、窗口模式切换都由 shell.ts 提供，和 YouTube 播放页一致。
+ * header、固定、小窗、悬浮窗、窗口模式切换都由 shell.ts 提供，和 YouTube 播放页一致；header 右侧也是下载按钮，
+ * 点开的下载面板显示这条记录（封面、进度、"在线原视频"），没有底部信息栏，视频铺满 header 以下。
  *
  * 页面是我们自己的本地文件，CSP 不允许任何脚本，所以内容直接放在 light DOM 里，不用 Shadow DOM：
  * 主进程读取续播进度（readResume）和等待布局（waitPlayerLayout）都要在主世界里查到 <video> 和 html 上的类名。
@@ -38,6 +40,7 @@ export function startLocalPlayerPage() {
 
   jsb.insertCSS(playerCss)
   jsb.insertCSS(localCss)
+  jsb.insertCSS(downloadButtonCss)
   jsb.insertCSS(zoomTipCss)
   jsb.insertCSS(platform.css)
   if (platform.hasWindowControls) jsb.insertCSS(controlsCss)
@@ -63,21 +66,9 @@ export function startLocalPlayerPage() {
   const message = h('div', { class: 'ytdc-local-msg', hidden: true })
   const replay = h('button', { class: 'ytdc-local-replay', type: 'button', hidden: true }, icon(ICONS.reload, 20), t('downloadReplay'))
   const stage = h('div', { class: 'ytdc-local-stage' }, video, message, replay)
-  const infoTitle = h('div', { class: 'ytdc-local-title' })
-  const infoMeta = h('div', { class: 'ytdc-local-meta' })
-  const revealBtn = h('button', { class: 'ytdc-local-btn', type: 'button' }, t('downloadReveal'))
-  const openBtn = h('button', { class: 'ytdc-local-btn', type: 'button' }, t('downloadsOpenWithSystem'))
-  const info = h(
-    'div',
-    { class: 'ytdc-local-info' },
-    h('div', { class: 'ytdc-local-text' }, infoTitle, infoMeta),
-    h('div', { class: 'ytdc-local-actions' }, revealBtn, openBtn),
-  )
-  const root = h('div', { id: 'ytdc-local' }, stage, info)
+  const root = h('div', { id: 'ytdc-local' }, stage)
 
   const send = (action: 'online' | 'reveal' | 'open-file' | 'remove') => jsb.send('local:action', { id, action })
-  revealBtn.addEventListener('click', () => send('reveal'))
-  openBtn.addEventListener('click', () => send('open-file'))
   replay.addEventListener('click', () => {
     replay.hidden = true
     video.currentTime = 0
@@ -101,19 +92,22 @@ export function startLocalPlayerPage() {
     message.hidden = false
   }
 
-  const online = iconButton({ cls: 'ytdc-ph-btn ytdc-ph-online', title: t('downloadsWatchOnline'), path: ICONS.openInNew, size: 20 })
-  online.addEventListener('click', (e) => {
-    e.stopPropagation()
-    send('online')
-  })
+  // header 的下载按钮：读到记录之后才显示，点开是这条记录的下载面板（download 9.1）
+  let target: DownloadButtonTarget | null = null
+  let recordTitle = ''
+  const download = createPlayerDownloadButton({ title: () => recordTitle, target: () => target })
 
   let duration = 0
   let ready = false
   const shell = startPlayerShell({
     video: () => video,
     fillTarget: () => stage,
+    // 小窗、悬浮窗里 header 隐藏，下载面板一起收起
+    beforeLayout: (s) => {
+      if (s.mini || s.float) download.close()
+    },
     onKey: (e) => mediaKey(e),
-    headerButtons: () => [online],
+    headerButtons: () => [download.button],
   })
 
   // ---- 播放进度（download 11.3）：每 5s、暂停、离开页面时保存；播放到 95% 以上记为看完，下次从头播放 ----
@@ -175,7 +169,6 @@ export function startLocalPlayerPage() {
     if (!r.ok) {
       document.title = r.title || t('downloads')
       shell.setTitle(r.title ?? '')
-      infoTitle.textContent = r.title ?? ''
       showMessage(t(r.error === 'missing' ? 'downloadFileMissing' : 'downloadRecordMissing'), [
         { label: t('downloadsWatchOnline'), fn: () => send('online') },
         { label: t('downloadRemove'), fn: () => send('remove') },
@@ -186,10 +179,9 @@ export function startLocalPlayerPage() {
     duration = r.durationSec
     document.title = r.title
     shell.setTitle(r.title)
-    infoTitle.textContent = r.title
-    infoTitle.title = r.title
-    const quality = qualityLabel(r)
-    infoMeta.textContent = [r.channel, quality, formatBytes(r.fileSize), formatDownloadedAt(r.finishedAt)].filter(Boolean).join(' · ')
+    recordTitle = r.title
+    target = { url: watchUrl(r.videoId), videoId: r.videoId, recordId: r.id }
+    download.refresh()
     root.classList.toggle('ytdc-local-audio', r.kind === 'audio')
     if (r.cover && r.kind === 'audio') video.poster = r.cover
     video.addEventListener(

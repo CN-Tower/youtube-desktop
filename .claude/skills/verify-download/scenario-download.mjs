@@ -13,6 +13,13 @@ export async function run(ctx) {
     if (opt.shots) await page.screenshot({ path: path.join(opt.shots, `${name}.png`) }).catch(() => {})
   }
 
+  // 0. 主界面 masthead 的下载按钮一直显示（还没有任何下载时也在），是描边图标
+  const mb0 = await ev(main, () => {
+    const b = document.querySelector('.ytdc-nav-btn[data-action="downloads"]')
+    return b && { hidden: b.hidden, display: getComputedStyle(b).display, title: b.title }
+  })
+  check('主界面下载按钮一直显示', !!mb0 && !mb0.hidden && mb0.display !== 'none', mb0)
+
   // 1. header 的下载按钮
   const btn = await ev(player, () => {
     const b = document.querySelector('.ytdc-ph-download')
@@ -58,6 +65,12 @@ export async function run(ctx) {
   // 5. 下载 360p
   const start = await svc((_e, u) => globalThis.__ytdcDownloads.start({ url: u, quality: '360' }), `https://www.youtube.com/watch?v=${VIDEO}&list=PLx&t=30`)
   check('download:start 360p', start.ok === true, start)
+  // 下载中打开弹层：左边封面、进度条、暂停按钮（弹层在 closed Shadow DOM 里，只截图看；暂停 / 继续 / 删除走同一个 download:control）
+  await sleep(3000)
+  await player.mouse.click(btn.x, btn.y)
+  await sleep(1500)
+  await shotOf(player, '03b-popover-active')
+  await player.keyboard.press('Escape')
   let sawRing = false
   let sawProgress = 0
   let last = null
@@ -89,20 +102,27 @@ export async function run(ctx) {
   })
   check('主界面 masthead 有下载按钮', !!mbtn && !mbtn.hidden, mbtn)
   if (mbtn) {
+    const before = await ev(main, () => location.href)
     await main.mouse.click(mbtn.x, mbtn.y)
     await sleep(1500)
-    const bubble = await ev(main, () => document.getElementById('ytdc-download-bubble')?.matches(':popover-open') ?? false)
-    check('下载列表打开', bubble === true)
-    await shotOf(main, '05-bubble')
+    const modal = await ev(main, () => {
+      const h = document.getElementById('ytdc-downloads-host')
+      return { open: !!h && h.style.display !== 'none', url: location.href, locked: document.documentElement.classList.contains('ytdc-modal-open'), pressed: document.querySelector('.ytdc-nav-btn[data-action="downloads"]')?.getAttribute('aria-pressed') }
+    })
+    check('点主界面下载按钮打开下载管理 modal，不离开 YouTube 页面', modal.open && modal.url === before && modal.locked, modal)
+    await shotOf(main, '06-downloads-modal')
     await main.keyboard.press('Escape')
+    await sleep(800)
+    const closed = await ev(main, () => document.getElementById('ytdc-downloads-host')?.style.display === 'none' && !document.documentElement.classList.contains('ytdc-modal-open'))
+    check('Esc 关闭下载管理 modal', closed === true)
   }
 
-  // 7. 管理页
+  // 7. 从别的入口打开（通知、播放页弹层的"下载管理"）：主进程推送 download:open，带定位
   await svc((_e, id) => globalThis.__ytdcOpenDownloads(id, 'bubble'), start.id)
-  await sleep(2500)
-  const onPage = await ev(main, () => ({ url: location.pathname, title: document.title, host: !!document.getElementById('ytdc-downloads-host'), nav: !!document.getElementById('ytdc-nav') }))
-  check('主窗口打开管理页', /downloads\.html$/.test(onPage.url ?? '') && onPage.host, onPage)
-  await shotOf(main, '06-downloads-page')
+  await sleep(2000)
+  const opened = await ev(main, () => document.getElementById('ytdc-downloads-host')?.style.display === 'block')
+  check('主进程推送打开下载管理 modal', opened === true)
+  await main.keyboard.press('Escape')
 
   // 8. 本地播放
   const play = await svc((_e, id) => globalThis.__ytdcDownloads.play(id), start.id)
