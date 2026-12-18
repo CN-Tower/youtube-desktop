@@ -845,6 +845,13 @@
   margin-top: 4px;
   color: var(--text);
 }
+.hero-link {
+  margin-left: 6px;
+  color: var(--accent);
+}
+.hero-link:hover {
+  text-decoration: underline;
+}
 /* 检查更新、立即重启：靠卡片右侧，窄窗口下按钮换行 */
 .hero-actions {
   display: flex;

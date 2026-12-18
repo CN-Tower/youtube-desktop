@@ -1246,12 +1246,12 @@ const componentsChecked = computed(() => {
                 <span class="row-desc path"><bdi>{{ storage?.dirLabel ?? '' }}</bdi></span>
               </div>
               <span class="row-actions">
-                <button type="button" class="btn secondary" @click="jsb.invoke('download:open-dir')">{{ t('openFolder') }}</button>
-                <button type="button" class="btn secondary" @click="chooseDownloadDir()">{{ t('downloadChange') }}</button>
                 <!-- 已经是默认目录（系统下载目录下的 youtube-desktop）时不显示 -->
                 <button v-if="storage && !storage.isDefaultDir" type="button" class="btn secondary" @click="resetDownloadDir()">
                   {{ t('downloadResetDir') }}
                 </button>
+                <button type="button" class="btn secondary" @click="jsb.invoke('download:open-dir')">{{ t('openFolder') }}</button>
+                <button type="button" class="btn secondary" @click="chooseDownloadDir()">{{ t('downloadChange') }}</button>
               </span>
             </div>
             <div class="row">
@@ -1480,7 +1480,10 @@ const componentsChecked = computed(() => {
             </span>
             <div class="hero-text">
               <h3>{{ info?.name ?? 'YouTube Desktop' }}</h3>
-              <p>{{ t('version') }} {{ info?.version ?? '-' }}</p>
+              <p>
+                {{ t('version') }} {{ info?.version ?? '-' }}
+                <a class="hero-link" href="#" @click.prevent="openLink('https://github.com/CN-Tower/youtube-desktop')">GitHub</a>
+              </p>
               <p v-if="updateText" class="hero-status">{{ updateText }}</p>
               <p v-if="patch.ready" class="hero-status">{{ t('patchReadyVersion', { version: patch.version ?? '' }) }}</p>
             </div>
