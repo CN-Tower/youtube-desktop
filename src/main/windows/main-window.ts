@@ -23,7 +23,7 @@ const OFFLINE_FILE = join(import.meta.dirname, '../../resources/offline.html')
 const OFFLINE_URL = pathToFileURL(OFFLINE_FILE).href
 allowLocalPage(OFFLINE_URL, ['main'])
 /** 主框架导航开始后这么久还没有收到响应（未提交），按连接失败处理 */
-const COMMIT_TIMEOUT = 20_000
+const COMMIT_TIMEOUT = 10_000
 
 function isOfflinePage(url: string) {
   return url.split(/[?#]/)[0] === OFFLINE_URL
@@ -139,7 +139,7 @@ export function reloadMain() {
  * 设置变化（主题、语言、广告屏蔽）后刷新主页面：
  * - YouTube 页面：重新加载当前页面，和 reloadMain 一样；
  * - 网络错误提示页：直接重新加载提示页本身（保留错误信息和查询参数），不重新请求 targetUrl。
- *   无网时重新请求 targetUrl 可能挂起 20s（或连接层的超时）才回到提示页，看起来像设置没生效。
+ *   无网时重新请求 targetUrl 可能挂起 10s（或连接层的超时）才回到提示页，看起来像设置没生效。
  *   新主题 / 语言由页面加载时 preload 的同步通道读取，所以 reload 后立即生效（11.3、17.4）；
  * - 启动页（YouTube 请求还在等）：重新加载启动页让新设置马上生效，加载完再请求一次 targetUrl。
  */
@@ -277,7 +277,7 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
     const kind = classify(details.url).kind
     if (kind !== 'site' && kind !== 'video') return
     clearCommitTimer()
-    // 直连被墙时 TCP 连接会一直挂着（实测 90s 仍未失败），20s 没有响应就停止并显示提示页
+    // 直连被墙时 TCP 连接会一直挂着（实测 90s 仍未失败），10s 没有响应就停止并显示提示页
     commitTimer = setTimeout(() => {
       commitTimer = null
       // 导航被取消时页面留在原地，不会有 did-navigate / did-fail-load，计时器清不掉。例如"频道状态和功能"

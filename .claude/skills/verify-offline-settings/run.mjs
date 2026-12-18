@@ -1,7 +1,7 @@
 // 验证无网 / 连不上 YouTube 时，启动页和网络错误页上切换主题、语言是否立即生效（用法见同目录 SKILL.md）
 // 三个场景各自使用独立的临时数据目录和代理服务：
 //   fast — 不存在的代理端口（ERR_PROXY_CONNECTION_FAILED），快速失败
-//   hang — 只接受连接、不响应的黑洞代理，启动页 20s 后超时显示错误页（docs 17.4 的无网场景）
+//   hang — 只接受连接、不响应的黑洞代理，启动页 10s 后超时显示错误页（docs 17.4 的无网场景）
 //   boot — 2.5s 后断开的代理：在启动页等待 YouTube 期间切换主题和语言
 import fs from 'node:fs'
 import net from 'node:net'
@@ -136,7 +136,7 @@ async function scenarioFast() {
 }
 
 async function scenarioHang() {
-  console.log('--- hang：连接挂起（20s 超时后才显示错误页）---')
+  console.log('--- hang：连接挂起（10s 超时后才显示错误页）---')
   const proxy = await startProxy()
   const ctx = await launch({ proxy: { mode: 'custom', url: proxy.url } })
   try {
@@ -148,15 +148,17 @@ async function scenarioHang() {
     }
     check('启动页出现', (await ctx.wcUrl()).includes('state=loading'))
 
-    const url = await ctx.waitOffline(30000)
-    check('20s 超时后显示网络错误页', url.includes('code=TIMEOUT'), url.slice(url.indexOf('?')))
+    const offlineStart = Date.now()
+    const url = await ctx.waitOffline(15000)
+    const offlineMs = Date.now() - offlineStart
+    check('约 10s 超时后显示网络错误页', url.includes('code=TIMEOUT'), { ms: offlineMs, query: url.slice(url.indexOf('?')) })
     let s = await ctx.state()
     check('错误页初始浅色中文', s.dark === false && s.lang === 'zh-CN', { dark: s.dark, lang: s.lang })
 
     const t0 = Date.now()
     await ctx.setSettings({ mainTheme: 'dark' })
     s = await ctx.waitFor((x) => x.dark === true, 2500)
-    check('挂起网络下错误页切深色（2.5s 内，不会重新等 20s）', s.dark === true, { ms: Date.now() - t0 })
+    check('挂起网络下错误页切深色（2.5s 内，不会重新等 10s）', s.dark === true, { ms: Date.now() - t0 })
 
     const tLang = Date.now()
     await ctx.setSettings({ language: 'en' })

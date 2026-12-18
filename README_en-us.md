@@ -201,7 +201,7 @@ Your sign-in is stored only on this computer, and you can sign out in Settings �
 <details>
 <summary><b>It keeps loading, or shows a network error page</b></summary>
 
-By default the client uses your system proxy settings. If the system proxy is off, or you need a specific proxy, open Settings → Network, choose "Custom" and enter an address such as `http://127.0.0.1:7890` or `socks5://127.0.0.1:7890`. If there is no response within 20 seconds, the client shows a network error page where you can open the network settings and retry.
+By default the client uses your system proxy settings. If the system proxy is off, or you need a specific proxy, open Settings → Network, choose "Custom" and enter an address such as `http://127.0.0.1:7890` or `socks5://127.0.0.1:7890`. If there is no response within 10 seconds, the client shows a network error page where you can open the network settings and retry.
 
 </details>
 

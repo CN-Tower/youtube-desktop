@@ -498,7 +498,7 @@ stateDiagram-v2
     [*] --> Boot: createMainWindow
     Boot --> Loading: 启动页加载完成
     Loading --> YT: 导航提交（did-navigate）
-    Loading --> Offline: did-fail-load，或 20s 内没有提交
+    Loading --> Offline: did-fail-load，或 10s 内没有提交
     YT --> Loading: 整页导航
     Offline --> Loading: 重试、刷新、代理变更（reloadMain）
     Offline --> Offline: 主题 / 语言 / 广告屏蔽变化（reloadMainForSettings）
@@ -507,7 +507,7 @@ stateDiagram-v2
 - 启动页和错误页是同一个本地文件，主页面 preload 在上面也挂 header、按钮和设置 modal。连不上 YouTube 时，用户仍然可以打开"网络"设置改代理。IPC 校验只对已登记的这个 `file://` 页面放行。
 - `targetUrl` 是停在本地页面时要打开的地址：启动时为首页（或启动参数里的地址），失败后为失败的地址。
 - YouTube 页面提交后，主进程从导航历史中删除本地页面，后退不会回到启动页或错误页。
-- 主题、语言、广告屏蔽变化走 `reloadMainForSettings()`：主页面是 YouTube 页面时重新加载当前页；是网络错误页时直接重新加载本地错误页（保留错误信息和查询参数），不再重新请求 `targetUrl`——无网时请求可能挂起 20s，用户会以为设置没生效；是启动页时先重新加载启动页，加载完再重新请求 `targetUrl`。重试、刷新、代理变更仍走 `reloadMain()`，会重新请求 `targetUrl`。
+- 主题、语言、广告屏蔽变化走 `reloadMainForSettings()`：主页面是 YouTube 页面时重新加载当前页；是网络错误页时直接重新加载本地错误页（保留错误信息和查询参数），不再重新请求 `targetUrl`——无网时请求可能挂起 10s，用户会以为设置没生效；是启动页时先重新加载启动页，加载完再重新请求 `targetUrl`。重试、刷新、代理变更仍走 `reloadMain()`，会重新请求 `targetUrl`。
 
 ### 6.3 打开视频（单窗口模式，主路径）
 
