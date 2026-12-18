@@ -3,6 +3,8 @@ import type { InjectionKey, Ref } from 'vue'
 export interface DownloadsApi {
   close(): void
   isOpen(): boolean
+  /** footer 右侧的"下载设置"：关掉下载管理，打开设置 modal 的"下载"分组 */
+  openSettings(): void
   /** 打开时要定位的任务（at 让同一个 ID 重复打开时也能再定位一次） */
   focus: Ref<{ id: string; at: number } | null>
   /**

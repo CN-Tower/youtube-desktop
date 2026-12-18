@@ -421,10 +421,16 @@ watch(
         </template>
       </div>
 
-      <footer v-if="storage" class="footer">
-        <span class="footer-dir" :title="storage.dirLabel">{{ t('downloadsSaveTo', { dir: storage.dirLabel }) }}</span>
-        <button type="button" class="btn" @click="openDir()">{{ t('downloadsOpenDir') }}</button>
-        <button type="button" class="btn" @click="changeDir()">{{ t('downloadsChangeDir') }}</button>
+      <footer class="footer">
+        <template v-if="storage">
+          <span class="footer-dir" :title="storage.dirLabel">{{ t('downloadsSaveTo', { dir: storage.dirLabel }) }}</span>
+          <button type="button" class="btn" @click="openDir()">{{ t('downloadsOpenDir') }}</button>
+          <button type="button" class="btn" @click="changeDir()">{{ t('downloadsChangeDir') }}</button>
+        </template>
+        <!-- 右侧：打开设置的"下载"分组（默认画质、同时下载数、通知、登录信息、组件） -->
+        <button type="button" class="btn footer-settings" @click="api.openSettings()">
+          <Icon :d="ICONS.settingsOutline" :size="16" />{{ t('downloadSettings') }}
+        </button>
       </footer>
     </div>
 

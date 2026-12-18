@@ -28,6 +28,8 @@ export function createDownloadsModal(opts: {
   onSwitchWindow(): void
   /** G：最大化 / 退出最大化（docs 7.16） */
   onToggleMaximize(): void
+  /** 打开设置 modal 的"下载"分组 */
+  onOpenSettings(): void
 }): DownloadsModal {
   let host: HTMLDivElement | null = null
   let root: ShadowRoot | null = null
@@ -102,7 +104,16 @@ export function createDownloadsModal(opts: {
       mountPoint.className = 'ytdc-root'
       root.append(mountPoint)
       app = createApp(App)
-      app.provide(DOWNLOADS_API, { close, focus, isOpen: () => opened, setKeyHandler: (fn) => (keyHandler = fn) })
+      app.provide(DOWNLOADS_API, {
+        close,
+        focus,
+        isOpen: () => opened,
+        setKeyHandler: (fn) => (keyHandler = fn),
+        openSettings: () => {
+          close()
+          opts.onOpenSettings()
+        },
+      })
       app.mount(mountPoint)
     }
     host!.setAttribute('data-theme', currentTheme())

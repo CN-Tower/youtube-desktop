@@ -94,6 +94,11 @@ export function startMainPage() {
     returnFocus: () => nav.downloadsButton(),
     onSwitchWindow: () => jsb.send('window:switch'),
     onToggleMaximize: () => jsb.send('window:toggle-maximize'),
+    // 下载管理 footer 的"下载设置"：设置 modal 直接打开到"下载"分组，关闭后焦点回到设置按钮
+    onOpenSettings: () => {
+      returnTo = null
+      modal.open('download')
+    },
   })
   const nav = initNav({
     dock: onYouTube,

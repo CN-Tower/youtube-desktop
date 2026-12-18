@@ -402,5 +402,6 @@
   "downloadWatchOriginal": "線上原影片",
   "downloadConfirmDelete": "確認刪除",
   "downloadComponentLocal": "本機位置",
-  "downloadComponentSource": "下載網址"
+  "downloadComponentSource": "下載網址",
+  "downloadSettings": "下載設定"
 }

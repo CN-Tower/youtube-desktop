@@ -58,8 +58,13 @@ html.ytdc-mac {
 html.ytdc-mac ytd-masthead #start {
   padding-left: var(--ytdc-tl-space) !important;
 }
-/* 抽屉 header 自带 16px 左内边距（masthead 的 16px 在 #container 上），所以多加 16px，菜单按钮与 masthead 对齐（M0 第 4 项实测） */
-html.ytdc-mac tp-yt-app-drawer#guide #header {
+/*
+ * 抽屉 header 自带 16px 左内边距（masthead 的 16px 在 #container 上），所以多加 16px，菜单按钮与 masthead 对齐（M0 第 4 项实测）。
+ * 排除菜单列表（ytd-guide-renderer）里的 #header：2026-12 YouTube 改版后，"我 / 订阅 / 更多"分组标题
+ * （ytd-guide-collapsible-section-entry-renderer）的 id 也是 header，不排除会被一起右移、文字被截断。
+ * 用排除而不是写死抽屉 header 的父节点，YouTube 回退旧版或灰度到别的层级时，抽屉 header 仍然让位。
+ */
+html.ytdc-mac tp-yt-app-drawer#guide #header:not(ytd-guide-renderer #header) {
   padding-left: calc(16px + var(--ytdc-tl-space)) !important;
 }
 
@@ -83,13 +88,24 @@ html.ytdc-mac tp-yt-app-drawer#guide:not([persistent]) ytd-guide-renderer#guide-
 html.ytdc-mac.ytdc-fullscreen ytd-masthead #start {
   padding-left: 0 !important;
 }
-html.ytdc-mac.ytdc-fullscreen tp-yt-app-drawer#guide #header {
+html.ytdc-mac.ytdc-fullscreen tp-yt-app-drawer#guide #header:not(ytd-guide-renderer #header) {
   padding-left: 16px !important;
 }
 
 html.ytdc-win { --ytdc-wc-space: 136px; } /* 三键 40 × 3 = 120px，加两个 4px 间距和 8px 右留白 */
 html.ytdc-win ytd-masthead #container {
   padding-right: calc(16px + var(--ytdc-wc-space)) !important;
+}
+
+/* ===== 左侧迷你导航 ===== */
+/*
+ * 左侧菜单收起时的迷你导航：2026-12 YouTube 改版为只有图标的窄栏（ytd-mini-guide-renderer 带 rail、no-labels 属性），
+ * 每项高 40px、上下只隔 2px，图标挤在一起，加大间距。
+ * 只匹配新版窄栏：旧版迷你导航（图标下带文字，每项高 76px）没有这两个属性。2026-12 实测新旧两版在灰度，
+ * 同一个新数据目录每次启动可能拿到不同版本，旧版保持 YouTube 原样。
+ */
+ytd-mini-guide-renderer[rail][no-labels] ytd-mini-guide-entry-renderer {
+  margin-bottom: 12px !important;
 }
 
 /* ===== 拖拽区域（docs 7.6）===== */

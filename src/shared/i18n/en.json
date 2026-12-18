@@ -402,5 +402,6 @@
   "downloadWatchOriginal": "Watch original online",
   "downloadConfirmDelete": "Confirm delete",
   "downloadComponentLocal": "Location",
-  "downloadComponentSource": "Source"
+  "downloadComponentSource": "Source",
+  "downloadSettings": "Download settings"
 }

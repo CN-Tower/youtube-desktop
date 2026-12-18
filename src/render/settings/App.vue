@@ -1184,6 +1184,21 @@ const componentsChecked = computed(() => {
 
         <!-- 下载（specs/download-videos.md 9.3） -->
         <section v-else-if="tab === 'download'" class="panel" role="tabpanel">
+          <!-- 已下载的视频放在最上面：从设置进下载管理是最常用的操作 -->
+          <section class="section">
+            <h3>{{ t('downloadLibrary') }}</h3>
+            <div class="row">
+              <div class="row-text">
+                <span class="row-title">{{ t('downloadDownloadedVideos') }}</span>
+                <span class="row-desc">{{ t('downloadLibraryStats', { count: storage?.count ?? 0, size: formatBytes(storage?.usedBytes ?? 0) || '0 B' }) }}</span>
+              </div>
+              <button type="button" class="btn secondary btn-icon" @click="openDownloadsPage()">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path :d="ICONS.openInNew" fill="currentColor" /></svg>
+                {{ t('downloadManager') }}
+              </button>
+            </div>
+          </section>
+
           <section class="section">
             <h3>{{ t('downloadSection') }}</h3>
             <div class="row">
@@ -1256,20 +1271,6 @@ const componentsChecked = computed(() => {
             </label>
             <!-- 用账号 Cookie 下载可能导致账号被临时或永久封禁（yt-dlp wiki），开关下方常驻显示（download 7.6） -->
             <p class="note">{{ t('downloadUseAccountRisk') }}</p>
-          </section>
-
-          <section class="section">
-            <h3>{{ t('downloadLibrary') }}</h3>
-            <div class="row">
-              <div class="row-text">
-                <span class="row-title">{{ t('downloadDownloadedVideos') }}</span>
-                <span class="row-desc">{{ t('downloadLibraryStats', { count: storage?.count ?? 0, size: formatBytes(storage?.usedBytes ?? 0) || '0 B' }) }}</span>
-              </div>
-              <button type="button" class="btn secondary btn-icon" @click="openDownloadsPage()">
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path :d="ICONS.openInNew" fill="currentColor" /></svg>
-                {{ t('downloadManager') }}
-              </button>
-            </div>
           </section>
 
           <section class="section">

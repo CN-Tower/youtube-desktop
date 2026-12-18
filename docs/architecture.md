@@ -227,7 +227,7 @@ flowchart BT
 | `main/` | 主页面：注入流程（`index.ts`，也创建设置 modal 和下载管理 modal）、masthead 让位与六个按钮（第六个是下载管理）、首页网格列数（正式网格的主世界 hook、加载骨架的列数、隔离世界核对）、视频拦截（隔离世界部分）、禁止播放、右下角悬浮按钮、左下角版本号与更新后的提示、Shorts 入口、启动页 / 错误页逻辑 |
 | `player/` | 播放页：`shell.ts` 是和页面内容无关的部分（状态、header、悬浮条、小窗 / 悬浮窗布局与握手、startPaused、covered / hidden 暂停、客户端快捷键），参数是媒体适配器；`index.ts` 是 YouTube 播放页（隐藏 masthead、站内跳转分流、标题同步、回到顶部、剧场模式、右下角小播放器、广告兜底 `ad-fallback.ts`）；`local.ts` 是本地播放页（6.10） |
 | `download/` | 下载的注入 UI：播放页 header 的下载按钮和画质弹层（`player-button.ts`、`PlayerPopover.vue`）、主界面 header 下载按钮上的进度环（`main-button.ts`）、共用的任务行、缩略图、进度环、格式化、任务和组件状态（`store.ts`）、closed Shadow DOM 挂载（`shadow.ts`） |
-| `downloads/` | 下载管理 modal（`createDownloadsModal()`，Vue，和设置 modal 一样挂在主页面的 closed Shadow DOM 里）：搜索、筛选、排序、下载中的任务、已下载的卡片网格、更多菜单、删除确认、保存位置 |
+| `downloads/` | 下载管理 modal（`createDownloadsModal()`，Vue，和设置 modal 一样挂在主页面的 closed Shadow DOM 里）：搜索、筛选、排序、下载中的任务、已下载的卡片网格、更多菜单、删除确认；底部是保存位置和右侧的"下载设置"（关掉下载管理，打开设置的"下载"分组） |
 | `browser/` | 内置浏览器壳页的 header |
 | `settings/` | Vue 3 设置 modal，挂在 closed Shadow DOM 里，分为通用、外观、网络、下载、账号、快捷键、开发、关于 |
 | `shared/` | `jsb` 代理、主世界 hook（导航、广告裁剪 `adblock-main-world.ts`）、按原因暂停 / 继续播放（`playback-hold.ts`：被浏览器页盖住、老板键）、DOM 工具（不用 `innerHTML`）、选择器、图标、主题监听、i18n、Windows 三键、缩放变量、样式（`?inline` 导入，含首页加载骨架的列数覆盖 `css/home-grid.css`、广告位隐藏 `css/adblock.css`） |

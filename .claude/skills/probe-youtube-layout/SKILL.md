@@ -102,4 +102,5 @@ YTDC_PROXY=<代理地址> node .claude/skills/probe-youtube-layout/probe.mjs \
 - **改尺寸后要等**：网格的 ResizeObserver 有节流，每次 `setSize` 后至少等 1.5s 再测。
 - **宽度单位**：`setSize` 用 DIP，测量结果的 `viewport` 是 CSS 像素，缩放 100% 时两者相等。`setSize` 可以超出屏幕宽度。
 - **骨架阶段 YouTube 的样式表已经生效**：外链样式表（如 `ytd-masthead { width: 100% }`）在主脚本之前加载，同样作用在骨架 masthead 上。给骨架加内边距时，要同时考虑它的 `position: fixed` 和这些规则。
+- **左侧菜单新旧版本在灰度**：2026-12 实测同一个新数据目录每次启动可能拿到不同版本的左侧菜单。新版迷你导航是只有图标的窄栏（`ytd-mini-guide-renderer` 带 `rail`、`no-labels` 属性，每项高 40px），旧版图标下带文字（每项高 76px）。测量结果先记下这两个属性再下结论；要验证某一版就重复启动，直到拿到它。新版展开的抽屉里"我 / 订阅 / 更多"分组标题的 id 也是 `header`，选抽屉 header 时要排除 `ytd-guide-renderer` 里的。
 - **左侧菜单阈值**：2026-12 实测窗口 1313px 起 YouTube 自动显示 240px 常驻菜单（`ytd-app[guide-persistent-and-visible]`），1312px 及以下是 72px 迷你导航。YouTube 改版后可能变化，以测量结果为准。

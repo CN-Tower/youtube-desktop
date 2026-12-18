@@ -402,5 +402,6 @@
   "downloadWatchOriginal": "在线原视频",
   "downloadConfirmDelete": "确认删除",
   "downloadComponentLocal": "本地位置",
-  "downloadComponentSource": "下载地址"
+  "downloadComponentSource": "下载地址",
+  "downloadSettings": "下载设置"
 }
