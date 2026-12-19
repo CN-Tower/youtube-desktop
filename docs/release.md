@@ -4,81 +4,127 @@
 
 YouTube Desktop 是仿 B 站客户端的 YouTube 第三方桌面客户端，直接加载 YouTube 官方网页，在上面补齐桌面应用的体验。
 
-### 主要功能
+YouTube Desktop is a third-party YouTube desktop client modeled after Bilibili's desktop app: it loads the official YouTube website directly and fills in the desktop-app experience.
 
-- **浏览和播放分开**：点开视频进入独立的播放页，主界面不会播放悬停预览。
-- **两种窗口模式**：单窗口模式下，播放页铺满主窗口，回到主界面后缩成右下角的悬浮窗继续播放；多窗口模式下，播放窗口独立。切换模式时保留播放进度。
-- **播放体验**：播放页可以置顶、缩成锁定比例的小窗；支持剧场模式和右下角小播放器。
-- **下载视频**：播放页顶栏可选画质下载视频（最高画质、2160p ~ 360p、仅音频 M4A / MP3），下载中的任务可以暂停、继续和取消；主界面提供下载管理，已下载的视频可以在客户端里播放，断网时也能观看。
-- **屏蔽广告**：默认不播放视频广告，隐藏首页、搜索、推荐里的广告卡片，可以在"设置 → 通用"关闭。
-- **账号登录**：可以在客户端内登录。被 Google 拒绝时，可以改用本机的 Chrome、Edge 等浏览器登录，或者导入 Cookie。
-- **个性化**：主题（主界面和播放页可以分别设置）、简体中文 / 繁體中文 / English、50% 到 200% 窗口缩放、网络代理。
-- **首页与导航**：首页视频列表按窗口宽度显示 3 / 4 / 5 列；顶栏提供后退、前进、刷新、设置和主题切换。
-- **系统集成**：原生标题栏、托盘、开机自启、快捷键（含隐藏所有窗口的老板键、最大化 / 还原窗口的 <kbd>G</kbd>）；新版本在后台下载，重启后生效。
+### 主要功能 / Key Features
+
+- **浏览和播放分开**：点开视频进入独立播放页，主界面不播放悬停预览。
+  **Separate browsing and playback:** Opening a video goes to a dedicated player page, and hover previews don't play in the main window.
+- **两种窗口模式**：单窗口时播放页铺满主窗口，返回主界面后缩成右下角悬浮窗继续播放；多窗口时播放窗口独立，切换模式保留进度。
+  **Two window modes:** In single-window mode the player fills the main window and shrinks to a bottom-right floating window when you go back; in multi-window mode it's a separate window, and progress is kept when switching.
+- **播放体验**：播放页可置顶或缩成锁定比例的小窗，并支持剧场模式和右下角小播放器。
+  **Playback experience:** The player can be pinned on top or shrunk into a fixed-aspect-ratio mini window, and supports theater mode and a bottom-right mini player.
+- **下载视频**：播放页可按画质下载视频（最高画质、2160p~360p、仅音频 M4A / MP3），支持暂停、继续、取消、下载管理与离线播放。
+  **Video downloads:** Download videos from the player in the highest quality, 2160p–360p, or audio-only M4A / MP3, with pause, resume, cancel, download management, and offline playback.
+- **屏蔽广告**：默认跳过视频广告并隐藏首页、搜索、推荐中的广告卡片，可在"设置 → 通用"关闭。
+  **Ad blocking:** Video ads are skipped and ad cards in Home, Search, and recommendations are hidden by default; you can turn this off in Settings → General.
+- **账号登录**：支持客户端内登录，被 Google 拒绝时可改用本机 Chrome、Edge 等浏览器登录或导入 Cookie。
+  **Account sign-in:** Sign in inside the client; if Google blocks it, sign in with a local browser such as Chrome or Edge, or import cookies.
+- **个性化**：可分别设置主界面和播放页主题，支持简体中文 / 繁體中文 / English、50% 到 200% 窗口缩放和网络代理。
+  **Personalization:** Set separate themes for the main interface and player, switch between Simplified Chinese / Traditional Chinese / English, and adjust window zoom from 50% to 200% and the network proxy.
+- **首页与导航**：首页视频列表按窗口宽度显示 3 / 4 / 5 列，顶栏提供后退、前进、刷新、设置和主题切换。
+  **Home and navigation:** The Home video grid shows 3 / 4 / 5 columns based on window width, and the top bar offers Back, Forward, Refresh, Settings, and a theme toggle.
+- **系统集成**：提供原生标题栏、托盘、开机自启和快捷键（含隐藏所有窗口的老板键、<kbd>G</kbd> 最大化 / 还原），新版本后台下载、重启生效。
+  **System integration:** Includes a native title bar, tray, launch at login, and shortcuts (including a boss key to hide all windows and <kbd>G</kbd> to maximize / restore), plus background updates that apply after restart.
 - **内置浏览器**：站外链接在客户端内打开。
+  **Built-in browser:** External links open inside the client.
 
-### 下载
+### 下载 / Downloads
 
-| 平台 | 文件 |
+| 平台 / Platform | 文件 / File |
 | --- | --- |
-| macOS（Apple 芯片） | [YouTubeDesktop-macos-v1.0.2-arm64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-macos-v1.0.2-arm64.dmg) |
-| macOS（Intel 芯片） | [YouTubeDesktop-macos-v1.0.2-x64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-macos-v1.0.2-x64.dmg) |
-| macOS（两种芯片通用，体积约为两倍） | [YouTubeDesktop-macos-v1.0.2-universal.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-macos-v1.0.2-universal.dmg) |
-| Windows（x64） | [YouTubeDesktop-windows-v1.0.2-x64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-windows-v1.0.2-x64.exe) |
-| Windows（ARM） | [YouTubeDesktop-windows-v1.0.2-arm64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-windows-v1.0.2-arm64.exe) |
-| Linux（x64，AppImage） | [YouTubeDesktop-linux-v1.0.2-x86_64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-x86_64.AppImage) |
-| Linux（x64，deb） | [YouTubeDesktop-linux-v1.0.2-amd64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-amd64.deb) |
-| Linux（arm64，AppImage） | [YouTubeDesktop-linux-v1.0.2-arm64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-arm64.AppImage) |
-| Linux（arm64，deb） | [YouTubeDesktop-linux-v1.0.2-arm64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-arm64.deb) |
+| macOS（Apple 芯片） / macOS (Apple silicon) | [YouTubeDesktop-macos-v1.0.2-arm64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-macos-v1.0.2-arm64.dmg) |
+| macOS（Intel 芯片） / macOS (Intel chip) | [YouTubeDesktop-macos-v1.0.2-x64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-macos-v1.0.2-x64.dmg) |
+| macOS（两种芯片通用，体积约为两倍） / macOS (universal, about twice the size) | [YouTubeDesktop-macos-v1.0.2-universal.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-macos-v1.0.2-universal.dmg) |
+| Windows（x64） / Windows (x64) | [YouTubeDesktop-windows-v1.0.2-x64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-windows-v1.0.2-x64.exe) |
+| Windows（ARM） / Windows (ARM) | [YouTubeDesktop-windows-v1.0.2-arm64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-windows-v1.0.2-arm64.exe) |
+| Linux（x64，AppImage） / Linux (x64, AppImage) | [YouTubeDesktop-linux-v1.0.2-x86_64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-x86_64.AppImage) |
+| Linux（x64，deb） / Linux (x64, deb) | [YouTubeDesktop-linux-v1.0.2-amd64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-amd64.deb) |
+| Linux（arm64，AppImage） / Linux (arm64, AppImage) | [YouTubeDesktop-linux-v1.0.2-arm64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-arm64.AppImage) |
+| Linux（arm64，deb） / Linux (arm64, deb) | [YouTubeDesktop-linux-v1.0.2-arm64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-arm64.deb) |
 
-### 使用前须知
+### 使用前须知 / Before You Use
 
 - 安装包没有签名。macOS 提示"已损坏"时，在终端执行 `xattr -dr com.apple.quarantine "/Applications/YouTube Desktop.app"`；Windows 出现 SmartScreen 提示时，点"更多信息 → 仍要运行"。
+  The installers are unsigned. If macOS says the app is damaged, run `xattr -dr com.apple.quarantine "/Applications/YouTube Desktop.app"` in Terminal; if Windows shows a SmartScreen warning, click "More info → Run anyway".
 - macOS、Windows 和 Linux x64 已测试；Linux arm64 未实机测试。
+  macOS, Windows, and Linux x64 have been tested; Linux arm64 has not been tested on real hardware.
 - 本版本新增的下载功能只在 macOS 上实测，Windows、Linux 未实测。
+  The download feature added in this version has only been tested on macOS, not on Windows or Linux.
 - 客户端会上报匿名使用统计，比如启动次数、打开播放页的次数，不包含视频、网址、搜索词和账号信息。目前没有关闭开关。
+  The client reports anonymous usage statistics, such as launches and player-page opens, without video, URL, search-term, or account information; there is currently no opt-out switch.
 - 默认屏蔽广告：不播放视频广告，隐藏首页、搜索、推荐里的广告卡片，可以在"设置 → 通用"关闭。YouTube 插在视频流里的广告目前屏蔽不了；YouTube 检测到广告屏蔽后可能限制播放，遇到无法播放或一直加载时可以关闭。本项目与 YouTube、Google 没有关联。
+  Ads are blocked by default: video ads are skipped and ad cards in Home, Search, and recommendations are hidden, and you can turn this off in Settings → General. Ads inserted into the video stream cannot be blocked yet, and YouTube may limit playback when it detects ad blocking; turn the feature off if playback fails or keeps loading. This project is not affiliated with YouTube or Google.
 - 老板键默认 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>（macOS 上是 Control 键），在其它应用里也生效，客户端运行期间会占用这个组合键；可以在"设置 → 快捷键"关闭或者换成别的组合键。
+  The boss key defaults to <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> (Control on macOS), works in other apps too, and is captured while the client is running; you can disable it or assign another shortcut in Settings → Shortcuts.
 - 下载功能首次使用需要从上游下载 yt-dlp 和 FFmpeg（约 100~230 MB，视平台而定，需要联网）。组件是独立的开源程序（yt-dlp GPLv3+、FFmpeg GPL），按上游发布的 SHA-256 校验，不打包在安装包里，也不经过本项目的服务器。下载中断会自动重试并从断点续传；一直失败时可以在"设置 → 下载 → 组件"里手动下载组件 zip，再从本地文件安装。请只下载你有权保存的内容，不支持直播、付费和 DRM 内容，也不支持播放列表批量下载。
+  The first use of downloads requires fetching yt-dlp and FFmpeg from upstream (about 100–230 MB depending on platform; internet required). The components are separate open-source programs (yt-dlp GPLv3+, FFmpeg GPL), verified against the upstream SHA-256, not bundled with the installer and not routed through this project's servers. Interrupted downloads retry automatically and resume where they left off; if they keep failing, download the component zip manually from Settings → Downloads → Components and install it from a local file. Only download content you have the right to save; live streams, paid and DRM-protected content, and playlist batch downloads are not supported.
 - 下载时使用登录信息默认关闭；开启后可以下载有年龄限制、会员专享的视频，但可能导致 Google 账号被限制。
+  Using sign-in info for downloads is off by default; enabling it allows downloading age-restricted and members-only videos but may result in restrictions on your Google account.
 - **从 v0.1.x 升级**：应用名、包名和 `appId` 都已变更，系统会把它当成新应用；请先退出旧版再安装。旧版的设置、登录状态和窗口布局不会自动迁移，需要时把旧数据目录 `Tube Desktop` 改名为 `YouTube Desktop`（macOS 在 `~/Library/Application Support/`，Windows 在 `%APPDATA%\`，Linux 在 `~/.config/`），装完可以卸载旧版。
+  **Upgrading from v0.1.x:** The app name, package name, and `appId` have changed, so the OS treats this as a new app; quit the old version before installing. Old settings, sign-in state, and window layout are not migrated automatically; if needed, rename the old data folder `Tube Desktop` to `YouTube Desktop` (macOS: `~/Library/Application Support/`, Windows: `%APPDATA%\`, Linux: `~/.config/`), and you can uninstall the old version afterwards.
 
-### 版本变更
+### 版本变更 / What's Changed
 
-#### 新增功能
+#### 新增功能 / New Features
 
-- 下载视频：播放页 header 右侧（固定按钮左边）新增下载按钮，点开后选画质（最高画质、2160p~360p、仅音频 M4A / MP3），各画质显示是否可用和大约体积，不等画质信息加载完也可以直接下载。1080p 及以下优先 H.264 + AAC 的 MP4；1440p 及以上是 VP9 / AV1，部分系统播放器放不了，在客户端里能正常播放。点"下载"后面板不关，正在下载和已下载都在左边显示封面、右边显示进度条：下载中可以暂停、继续或删除，已下载可以删除文件（确认后移到废纸篓）、再次下载或播放；面板右上角的"下载管理"打开下载管理
-- 第一次下载时先安装下载组件 yt-dlp 和 FFmpeg（约 100~230 MB，视平台而定，Windows 最大；界面显示体积和进度）。组件直接从上游下载：yt-dlp 来自 GitHub，FFmpeg 在 macOS、Linux 来自 ffmpeg.martin-riedl.de、在 Windows 来自 GitHub，每个文件按上游发布的 SHA-256 校验。yt-dlp 之后在后台自动跟随上游最新版，不用等客户端发版；FFmpeg 不自动更新，可以在设置里重新安装。组件是独立程序，许可和来源写在"设置 → 下载 → 组件"里
-- 主界面 header 主题按钮后面新增下载按钮（描边图标，一直显示）：点击打开下载管理，下载中时按钮上显示总进度和进行中的数量。下载完成或失败时发系统通知，点完成通知打开下载管理并定位到这一项
-- 下载走客户端的代理设置；YouTube 要求"确认你不是机器人"时自动重试两次。有下载进行中时退出或重启客户端会先确认，退出后任务暂停，下次打开可以继续，已下载的部分不会丢
-- 下载管理（主界面 header 的下载按钮，或 ⌘⇧J，Windows / Linux 为 Ctrl+Shift+J；也可以从画质弹层的"下载管理"、设置进入）：在主界面上以弹窗打开，YouTube 页面保持原样；"已下载"标题右侧的"全部删除"删掉当前列表里的全部视频（跟随搜索和筛选，先确认，文件移到废纸篓）；弹窗底部右侧的"下载设置"打开设置的"下载"分组。下载中的任务可以暂停、继续、取消、重试；已下载的视频按标题或频道搜索，按视频 / 音频筛选，按下载时间、播放时间、标题、大小、时长排序；卡片上显示画质、时长和播放进度。删除文件会移到废纸篓 / 回收站，可以恢复；"从列表中移除"只删记录、保留文件；文件被移走后显示"文件已移动或删除"，可以重新下载。断网时网络错误页上有"观看已下载的视频"，可以离线观看
-- 播放已下载的视频：在播放页里播放本地文件，固定、小窗、悬浮窗、窗口模式切换照常可用，记住播放进度，看完后下次从头播放；快捷键和 YouTube 播放页一致（空格 / K 播放暂停、J / L 后退 / 前进 10 秒、← / → 5 秒、↑ / ↓ 音量、M 静音、F 全屏、0~9 跳转、< / > 倍速），视频铺满 header 以下；header 上同样是下载按钮，点开显示这条下载记录，"在线原视频"打开原视频
-- 设置新增"下载"分组（在"账号"下面）：最上面"已下载"是已下载的视频条数和总大小（"下载管理"打开下载管理），然后是"下载设置"：保存位置（默认是系统"下载"文件夹里的 `youtube-desktop` 子目录，第一次下载时创建；可以打开、更改，改过之后可以恢复默认）、默认画质、同时下载数（1~3）、下载完成时通知、下载时使用登录信息（默认关闭，用于有年龄限制或会员专享的视频；开启可能导致 Google 账号被限制，开关下方常驻提示），组件版本、本地位置（点击打开）、下载地址、检查更新和重新安装
-- 设置 → 下载 → 组件新增"手动下载"：可以打开发布页用浏览器自行下载组件 zip，再点"从本地文件安装…"选择下载好的文件，客户端按上游 SHA-256 校验后安装（macOS / Linux 的 FFmpeg 需同时选 `ffmpeg.zip` 和 `ffprobe.zip`）
+- 播放页新增下载按钮，可选最高画质、2160p~360p 或仅音频（M4A / MP3）下载，并在面板中查看进度、暂停、继续或删除。
+  The player page now has a download button for the highest quality, 2160p–360p, or audio-only (M4A / MP3) downloads, with progress, pause, resume, and delete controls in the panel.
+- 首次下载会从上游自动下载并按 SHA-256 校验 yt-dlp 和 FFmpeg（约 100~230 MB），yt-dlp 自动跟随最新版，FFmpeg 可在设置中重新安装。
+  The first download fetches and SHA-256-verifies yt-dlp and FFmpeg from upstream (about 100–230 MB); yt-dlp then follows the latest release automatically, while FFmpeg can be reinstalled in Settings.
+- 主界面顶栏新增常驻下载按钮，显示总进度和进行中数量，点击打开下载管理，完成或失败时发系统通知。
+  A permanent download button in the main header shows overall progress and the number of active downloads, opens the download manager, and sends a system notification when a download finishes or fails.
+- 下载使用客户端代理，遇到"确认你不是机器人"时自动重试两次，退出前确认并暂停任务，下次可以继续。
+  Downloads use the app's proxy settings, retry twice on YouTube's "confirm you're not a robot" check, and ask before quitting with active downloads so they pause and can resume next time.
+- 下载管理弹窗支持暂停、继续、取消、重试，已下载视频可按标题或频道搜索、按视频 / 音频筛选、排序及全部删除，断网时可离线观看。
+  The Downloads dialog can pause, resume, cancel, and retry tasks; downloaded videos can be searched by title or channel, filtered by video or audio, sorted, deleted all at once, and watched offline.
+- 已下载视频可在播放页离线播放，支持固定、小窗、悬浮窗、窗口模式切换，并记住进度和使用与 YouTube 一致的快捷键。
+  Downloaded videos play from local files on the player page with pin, mini window, floating window, and window-mode switching, plus saved progress and YouTube-compatible shortcuts.
+- 设置新增"下载"分组，可设置保存位置、默认画质、同时下载数、完成通知和下载时使用登录信息，并查看、更新组件。
+  A new Downloads settings section covers save location, default quality, simultaneous downloads, completion notifications, and using sign-in info for downloads, and shows and updates the components.
+- 设置 → 下载 → 组件支持手动安装：可从发布页用浏览器下载组件 zip，再从本地文件安装并按 SHA-256 校验。
+  Settings → Downloads → Components now supports manual install: download a component zip from its release page in a browser, then install it from a local file with SHA-256 verification.
 
-#### 变更
+#### 变更 / Changes
 
-- 新版本提示改到设置按钮上：去掉 header 里单独的更新按钮，增量包下载好后设置按钮右上角显示小红点，并在设置按钮下方自动弹出"新版本(vx)已就绪，重启生效"（带"取消""重启"）；点其它位置或按 Esc 关闭，之后只保留小红点。设置弹窗左侧的"关于"旁边也显示小红点
-- 设置"关于"的"检查更新""立即重启"按钮移到顶部 YouTube Desktop 卡片右侧，更新状态显示在卡片里的版本号下面
-- 设置"关于"卡片里的版本号旁边新增 GitHub 链接，点击在浏览器打开项目仓库
-- 设置"下载"里保存位置的"恢复默认"按钮移到"打开"按钮左边
-- 设置"网络"里改了代理选项或地址、还没点"应用"时，"应用"按钮变成主按钮（高亮），应用后恢复
-- 主界面启动页的 logo 从 220px 缩到 160px
-- 连接 YouTube 的超时从 20 秒缩短为 10 秒，无响应时更快显示网络错误页
+- 去掉顶栏单独的更新按钮，增量包就绪后在设置按钮显示小红点，并弹出可重启的"新版本已就绪"提示。
+  The header's standalone update button is removed; when an incremental update is ready, a red dot appears on the Settings button and a prompt offers to restart and apply the new version.
+- 设置"关于"的"检查更新""立即重启"按钮移到顶部 YouTube Desktop 卡片右侧，更新状态显示在版本号下方。
+  The "Check for updates" and "Restart now" buttons in Settings → About moved to the right of the top YouTube Desktop card, with update status shown below the version number.
+- 设置"关于"卡片里的版本号旁边新增 GitHub 链接，点击后用浏览器打开项目仓库。
+  A GitHub link now sits next to the version number in the Settings → About card and opens the project repository in your browser.
+- 设置"下载"里保存位置的"恢复默认"按钮移到"打开"按钮左边。
+  In Settings → Downloads, the save location's "Restore default" button now sits to the left of the "Open" button.
+- 设置"网络"里修改代理选项或地址后，在点击"应用"前"应用"按钮会高亮为主按钮。
+  In Settings → Network, after changing the proxy option or address, the "Apply" button is highlighted as the primary button until clicked.
+- 主界面启动页的 logo 从 220px 缩小到 160px。
+  The main window's splash logo is reduced from 220px to 160px.
+- 连接 YouTube 的超时从 20 秒缩短为 10 秒，无响应时更快显示网络错误页。
+  The YouTube connection timeout has been shortened from 20 to 10 seconds, so the network error page shows sooner when YouTube doesn't respond.
 
-#### Bug 修复
+#### Bug 修复 / Bug Fixes
 
-- 网络错误页上，主界面 header 的后退、刷新、设置、主题、下载按钮获得焦点（如关闭下载管理或设置后）时出现蓝色描边，现在不再显示
-- macOS 上展开左侧菜单后，"我""订阅""更多"等分组标题被整体右移、文字被截断（YouTube 改版后分组标题和抽屉顶栏用了同一个 id），现在和网页端一样左对齐；YouTube 旧版菜单不受影响
-- 新版 YouTube 左侧菜单收起后只显示图标，图标之间几乎没有间隔，加大上下间距；旧版（图标下带文字）保持原样
-- 主界面 Shorts 页打开评论后，右上角的"在播放页中打开"挡住了评论面板的关闭按钮：评论、简介等面板打开时按钮只显示图标，移到面板右侧的空白里，鼠标悬停显示说明；按钮整体也往下挪了一些
-- 首页的"重大新闻"等视频栏目没有跟随窗口宽度调整列数（推荐视频已是 3 / 4 / 5 列时栏目仍固定 3 列）：现在栏目的列数和推荐视频一致，展开后也按新列数换行；Shorts 栏不受影响
-- 无网时（连不上 YouTube、显示网络错误页）切换主题、在设置里切换语言不生效、页面不刷新：主题改由页面加载时同步读取当前主题，不再用窗口创建时的旧值；设置变化时直接重新加载本地错误页（保留错误信息，新主题和语言马上生效），不再重新请求 YouTube 等最长 10s 超时；启动页期间切换会先刷新启动页再重新请求目标地址
-- Windows 下载 FFmpeg 整包到 99% 失败后要重新下载整个文件：组件下载现在支持断点续传（失败、退出后保留已下载的部分，重试带 Range 继续），每个文件自动重试最多 4 次；下载超时从 30 分钟总时长改为连续 60 秒没有数据；连接被截断、收到的字节少于 Content-Length 时按网络中断处理而不是报 SHA-256 不通过；服务器不支持 Range 或上游文件在下载期间被替换时从头重下，不会拼出坏文件
-- Windows 下载组件到 100% 后失败、重试又要重新下载：解压、自检通过后把版本目录改名时，刚运行过的 ffmpeg.exe / ffprobe.exe 会被短暂占用（EPERM，实测约 3 秒后释放），现在 Windows 上对目录改名、删除的 EPERM / EACCES / EBUSY 自动重试（最多约 11 秒）；配合保留 `.part` 和续传，不会再因为这一步失败重新下载
-- 组件下载失败时，设置 → 下载 → 组件和播放页画质弹层会显示具体原因（哪类错误、组件和文件、例如 HTTP 状态 / 连接中断 / 超时 / 校验不通过）以及已保留可续传的进度，不再只有一句通用提示
+- 网络错误页上，主界面顶栏按钮获得焦点（如关闭弹窗后）时不再出现蓝色描边。
+  On the network error page, header buttons no longer show a blue focus outline when they receive focus, such as after a dialog closes.
+- 修复 macOS 展开左侧菜单后"我""订阅""更多"等分组标题被右移、截断的问题，现与网页端一样左对齐。
+  On macOS, expanded left-menu section titles such as "You", "Subscriptions", and "More" are no longer shifted right and truncated, and now align left like on the web.
+- 修复新版 YouTube 左侧菜单收起后图标间距过小的问题，加大上下间距；旧版菜单保持原样。
+  Collapsed left-menu icons in the new YouTube layout now have more vertical spacing, while the old icon-plus-label layout is unchanged.
+- 修复 Shorts 页打开评论后"在播放页中打开"按钮遮挡关闭按钮的问题，面板打开时改为仅显示图标并移到右侧。
+  On Shorts, the "Open in player page" button no longer covers the close button when comments are open; with a panel open it shows only an icon and moves to the right.
+- 修复首页"重大新闻"等视频栏目未跟随窗口宽度调整列数的问题，现与推荐视频一样为 3 / 4 / 5 列。
+  Home shelves such as "Breaking news" now follow the window-width-based 3 / 4 / 5-column layout like recommended videos instead of staying at 3 columns.
+- 修复无网时切换主题或语言不生效的问题，网络错误页会立即重新加载并应用新设置。
+  Changing the theme or language while offline now takes effect: the network error page reloads immediately with the new settings instead of staying unchanged.
+- 修复 Windows 下载 FFmpeg 到 99% 失败后需重下整包的问题，组件下载改为支持断点续传和自动重试，超时按连续 60 秒无数据计算。
+  Windows FFmpeg downloads no longer restart from zero after failing at 99%: component downloads now resume, retry automatically, and time out after 60 seconds with no data.
+- 修复 Windows 下载组件到 100% 后因文件被占用导致安装失败并重下整包的问题，现在会自动重试目录改名和删除。
+  On Windows, a component download that reached 100% no longer re-downloads when a busy executable blocks installation; directory renames and deletions are now retried automatically.
+- 组件下载失败时，设置和画质弹层会显示具体原因（如 HTTP 状态、超时、校验失败）及已保留的可续传进度。
+  When a component download fails, Settings and the quality popup now show the specific reason (such as HTTP status, timeout, or verification failure) and how much progress was kept for resuming.
 
 遇到问题请到 [Issues](https://github.com/CN-Tower/youtube-desktop/issues) 反馈。
+If you run into problems, please report them on [Issues](https://github.com/CN-Tower/youtube-desktop/issues).
 
 
 ## YouTube Desktop v1.0.1
