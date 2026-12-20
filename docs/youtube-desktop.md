@@ -1411,6 +1411,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | 5 | macOS 下缩为悬浮窗时偶尔在左上角闪一帧 | 视图的位置和页面画面分别提交，不同步 | 先移除视图，50ms 后按悬浮窗尺寸重新挂载 |
 | 6 | 悬浮窗圆角外露出底色 | 视图背景在页面切换样式前被改回不透明 | 页面进入悬浮窗样式后，再设置一次视图透明背景 |
 | 7 | Windows 上单窗口小窗中点"回到主界面"后，主窗口变成最小尺寸（1000×640），而且被记成正常尺寸 | 同一轮 `goMain` 里，`exitMini()` 的异步恢复和 `coverMain(false)` 的 `nudgeMainWindowRepaint()` 并发：后者 60ms 后用 60ms 前记录的小窗内容尺寸 `setContentSize(478, 270)`，Windows 按刚恢复的最小尺寸 1000×640 夹住 | `nudgeMainWindowRepaint()` 的定时器只在当前内容区仍是自己加过 1px 的尺寸时才还原；尺寸已经变过（退出小窗恢复了正常尺寸）就跳过——窗口重新合成过了，这次还原不需要 |
+| 8 | Windows 上主页面偶尔停在加载到一半的画面：筛选条只剩骨架，左侧导航、通知等 header 元素和部分缩略图 / 元信息没画出来，缩略图和标题已经有了；切换别的程序窗口再回来才补全（2026-12 用户反馈） | Chromium 在 Windows 上通过原生窗口遮挡检测把被别的窗口完全盖住的窗口当成后台（渲染停止、JS 节流），窗口露出来后不保证马上重绘完整 | Windows 上启动时用命令行关闭遮挡检测和遮挡后台化：`CalculateNativeWinOcclusion`（追加到已有的 `disable-features` 里，不覆盖 Electron / Playwright 带进来的项）、`disable-backgrounding-occluded-windows`、`disable-renderer-backgrounding`，被盖住也保持渲染；主窗口重新获得焦点时 `webContents.invalidate()`，主页面 `did-finish-load` 后 800ms 调一次 `nudgeMainWindowRepaint()` 主动整窗重绘（`src/main/index.ts` 顶层、`windows/main-window.ts`） |
 
 ## 10. IPC 清单
 

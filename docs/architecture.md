@@ -482,6 +482,7 @@ flowchart TD
 顺序上有四处约束：
 
 - 禁用 GPU 必须在 app ready 之前。`protocol.registerSchemesAsPrivileged`（`ytdc-media`）也必须在 app ready 之前，而且整个应用只能调用一次，放在 `src/main/index.ts` 顶层。
+- Windows 上启动时（app ready 前）把 `CalculateNativeWinOcclusion` 追加到已有的 `disable-features` 里，并加上 `disable-backgrounding-occluded-windows`、`disable-renderer-backgrounding`：关闭 Chromium 的原生窗口遮挡检测和遮挡后的后台化，窗口被别的程序盖住也继续渲染完整页面。主窗口重新获得焦点时 `webContents.invalidate()`，主页面 `did-finish-load` 后 800ms 调一次 `nudgeMainWindowRepaint()` 主动整窗重绘（方案 9.7 第 8 条）。
 - `DownloadService.init()` 在 `registerIpc()` 之前：下载记录同步读出，页面加载时就能 `download:list`；组件状态在后台读，`download:components` 等它读完。
 - 缩放比例要在创建窗口之前确定，因为窗口最小尺寸和交通灯位置都要按比例换算。
 - 主题和语言 Cookie 要在主页面加载之前写好，YouTube 首屏才会用正确的主题和语言渲染。

@@ -336,6 +336,14 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
     push(wc, 'main:hidden', appState.hiddenByBossKey)
     hooks.onDomReady()
   })
+  // Windows 上页面偶尔停在只画了一半的状态（部分缩略图 / 侧栏 / 筛选条没出来），切到别的窗口再回来才补全。
+  // 页面加载完成后主动整窗重绘一次：nudge 会派发 resize 并做 1px 的尺寸变化，让 YouTube 重新排版 /
+  // 重新合成停在半路的画面。
+  wc.on('did-finish-load', () => {
+    setTimeout(() => {
+      if (!wc.isDestroyed()) nudgeMainWindowRepaint()
+    }, 800)
+  })
 
   // Ctrl+Tab：Chromium 把它当作浏览器级快捷键，页面收不到，在主进程处理（docs 7.11）。
   // defaultPrevented：设置页正在录制老板键的组合键，按键已被截获（boss-key 9.3），下同
@@ -380,6 +388,11 @@ export function createMainWindow(hooks: MainWindowHooks): BrowserWindow {
     win.on(evt as 'focus', () => pushWindowState(win))
   }
   win.on('focus', () => hooks.onFocus())
+  // 从别的程序窗口切回来时整窗重绘一次：Windows 上偶尔会出现部分内容停在加载到一半的画面，切走再切回来
+  // 才补全（2026-12 用户反馈），和用户手工切窗口的恢复效果一致。
+  win.on('focus', () => {
+    if (!wc.isDestroyed()) wc.invalidate()
+  })
 
   win.on('close', (e) => {
     if (hooks.onCloseRequest()) e.preventDefault()

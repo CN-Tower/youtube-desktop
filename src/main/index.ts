@@ -16,7 +16,7 @@ import { attachDevToolsShortcut, initDevMode, isDevModeApplied } from './devtool
 import { DownloadService, registerDownloadIpc } from './download'
 import { MEDIA_SCHEME_PRIVILEGES } from './download/media-protocol'
 import type { DownloadsPageEntry } from '../shared/download'
-import { INACTIVE, IS_DEV, IS_MAC, UI_PLATFORM } from './env'
+import { INACTIVE, IS_DEV, IS_MAC, IS_WIN, UI_PLATFORM } from './env'
 import { onInvoke, onSend, push, roleOf } from './ipc-router'
 import { initLog, log, logDir } from './log'
 import { buildMenu, setOpenDownloadsHandler } from './menu'
@@ -52,6 +52,22 @@ if (IS_DEV && process.env.YTDC_DEBUG_PORT) app.commandLine.appendSwitch('remote-
 if (INACTIVE) {
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
   app.commandLine.appendSwitch('disable-renderer-backgrounding')
+}
+// Windows 上 Chromium 的原生窗口遮挡检测会把被别的窗口完全盖住的窗口当成后台：渲染停止、JS 节流，
+// 页面停在只渲染了一半的状态（筛选条只剩骨架、左侧导航 / 通知等没画出来），窗口露出来也不一定马上
+// 补全，要切到别的窗口再回来才重绘（2026-12 用户反馈）。桌面客户端被盖住时也保持页面完整渲染，所以
+// Windows 上始终关掉遮挡检测和遮挡后的后台化（INACTIVE 对其它平台做的是同样两件事）。
+if (IS_WIN) {
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
+  app.commandLine.appendSwitch('disable-renderer-backgrounding')
+  appendDisabledFeatures(['CalculateNativeWinOcclusion'])
+}
+
+/** 追加 disable-features，保留 Electron / 启动参数里已有的项（appendSwitch 会整个覆盖原来的值） */
+function appendDisabledFeatures(features: string[]) {
+  const disabled = app.commandLine.getSwitchValue('disable-features').split(',').filter(Boolean)
+  for (const feature of features) if (!disabled.includes(feature)) disabled.push(feature)
+  app.commandLine.appendSwitch('disable-features', disabled.join(','))
 }
 
 initLog()

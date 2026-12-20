@@ -207,6 +207,7 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode s
 
 ## 已知的坑
 
+- **Playwright 的 `_electron.launch` 自带反节流参数**：它会给应用加 `disable-backgrounding-occluded-windows`、`disable-renderer-backgrounding` 和一长串 `disable-features`。所以"窗口被别的程序窗口盖住后渲染停在半路"这类问题在 Playwright 驱动的实例里复现不出来，`app.commandLine` 里能看到这些开关不是应用加的。要验证遮挡相关行为，直接 `electron .` 启动（带 `YTDC_DEBUG_PORT=<port>`），再用 `chromium.connectOverCDP('http://127.0.0.1:<port>')` 连上去操作；2026-12 排查 Windows 主页面半渲染时就是这样确认的。
 - **Esc 会退出 YouTube 的剧场模式**（2026-12 实测）。场景里关 YouTube 菜单不要按 Esc，点页面空白处。
 - **合成按键要派发在元素上**：YouTube 的快捷键监听挂在元素上，`document.dispatchEvent` 收不到；派发在 `body`、`ytd-app`、`#movie_player` 上都行。YouTube 不调用 `preventDefault()`，不能用返回值判断是否生效，要等一帧后看 `ytd-watch-flexy` 的 `theater` 属性。
 - **单窗口模式主窗口最小 1000×640**，`setSize` 更小也只到这个尺寸；测窄窗口用多窗口模式（播放窗口最小 640×400）。以场景里量到的 `innerWidth` / `innerHeight` 为准。
