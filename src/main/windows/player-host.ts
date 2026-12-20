@@ -3,7 +3,7 @@ import type { FloatDragPhase, ModeSwitchResult, PlayerPageState } from '../../sh
 import type { WindowMode } from '../../shared/settings'
 import { classify, withStartTime } from '../../shared/urls'
 import { appState } from '../app-state'
-import { IS_MAC, UI_MAC, presentWindow } from '../env'
+import { IS_MAC, IS_WIN, UI_MAC, presentWindow } from '../env'
 import { push, pushNavState, pushWindowState, registerContents } from '../ipc-router'
 import { log } from '../log'
 import { attachNavGuard } from '../nav-guard'
@@ -65,6 +65,13 @@ const FLOAT = { width: 368, height: 207, margin: 24, minTop: 64, background: '#0
  */
 const FLOAT_BUTTON = { width: 44, gap: 12, scrollbar: 16 }
 const BAR_HEIGHT = 48
+/**
+ * 置顶层级。macOS / Linux 用 floating。Electron 45.6.1 在 Windows 上把 floating 等层级当成
+ * "排在任务栏后面"（NativeWindowViews::MoveBehindTaskBarIfNeeded），SetWindowPos 之后窗口反而丢掉
+ * WS_EX_TOPMOST，退到普通窗口后面（2026-12 Windows 实测）。Windows 改用 normal：setAlwaysOnTop(true)
+ * 的 z-order 仍是 kFloatingWindow，只是不套用"任务栏后面"的处理，是真正的置顶窗口。
+ */
+const ALWAYS_ON_TOP_LEVEL: 'normal' | 'floating' = IS_WIN ? 'normal' : 'floating'
 
 /** 同一个视频（本地播放页按记录 ID 比较，download 11.4）：同一条正在播放时只显示播放页，不重新加载 */
 function sameVideo(a: string, b: string) {
@@ -431,7 +438,7 @@ export abstract class PlayerHost {
   setPinned(pinned: boolean, silent = false) {
     const win = this.hostWindow()
     if (!win) return
-    win.setAlwaysOnTop(pinned, 'floating')
+    win.setAlwaysOnTop(pinned, ALWAYS_ON_TOP_LEVEL)
     this.state.pinned = pinned
     if (!silent) this.pushState()
   }

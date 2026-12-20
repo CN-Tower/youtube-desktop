@@ -88,7 +88,12 @@ export function nudgeMainWindowRepaint() {
   win.setContentSize(width, height + delta)
   setTimeout(() => {
     if (win.isDestroyed()) return
-    win.setContentSize(width, height)
+    // 这 60ms 里窗口可能已经被别处恢复了正常尺寸（单窗口小窗里"回到主界面"：退出小窗的异步恢复
+    // 和这里的重绘兜底同时在跑）。尺寸变了就别再把自己记录的旧尺寸设回去：Windows 上小窗的
+    // 478×270 会被正常状态的最小尺寸 1000×640 夹住，主窗口变成最小尺寸，还会被窗口状态记忆写成
+    // 正常尺寸。尺寸已经变过，说明窗口重新合成过了，这里的还原可以跳过。
+    const now = win.getContentBounds()
+    if (Math.abs(now.width - width) <= 1 && Math.abs(now.height - (height + delta)) <= 1) win.setContentSize(width, height)
     if (!wc.isDestroyed()) wc.invalidate()
   }, 60)
 }

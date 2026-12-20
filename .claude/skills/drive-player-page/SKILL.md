@@ -1,6 +1,6 @@
 ---
 name: drive-player-page
-description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换），主界面 / 播放页页面滚动条下移到 header 以下的验证场景，G 键最大化 / 还原窗口的验证场景（主界面、播放页、悬浮窗、内置浏览器 header 和网页，小窗、全屏、输入框、长按不切换），以及老板键的验证场景（Ctrl+Shift+V 隐藏 / 显示窗口、隐藏时暂停播放、显示后继续，含主界面 Shorts、被浏览器页盖住时的叠加；设置里的开关、自定义组合键、在设置 modal 里录制组合键），以及手柄方案依赖的输入机制（Gamepad API 是否可用、合成事件与主进程 sendInputEvent 的用户激活、可信按键 / 点击 / 滚轮在播放页上的效果）。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
+description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换），主界面 / 播放页页面滚动条下移到 header 以下的验证场景，G 键最大化 / 还原窗口的验证场景（主界面、播放页、悬浮窗、内置浏览器 header 和网页，小窗、全屏、输入框、长按不切换），小窗置顶与"小窗中点回到主页面"后主窗口尺寸的回归场景，以及老板键的验证场景（Ctrl+Shift+V 隐藏 / 显示窗口、隐藏时暂停播放、显示后继续，含主界面 Shorts、被浏览器页盖住时的叠加；设置里的开关、自定义组合键、在设置 modal 里录制组合键），以及手柄方案依赖的输入机制（Gamepad API 是否可用、合成事件与主进程 sendInputEvent 的用户激活、可信按键 / 点击 / 滚轮在播放页上的效果）。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
 ---
 
 # 驱动播放页验证
@@ -141,6 +141,21 @@ done
 - 主页面、播放页用 `page.keyboard`；浏览器页的 G 在主进程 `before-input-event` 里处理，用 `webContents.sendInputEvent` 发键（`keyCode` 写小写 `g`，大写会带上 Shift）。
 - **全屏是模拟的**：把宿主窗口的 `isFullScreen` 换成返回 `true`，页面照常发 IPC，看主进程有没有拦下。真的进全屏会切换桌面空间，影响正在用电脑的人；播放器全屏（YouTube 的 F 键）下页面侧的 `document.fullscreenElement` 判断要手工验证。
 - 最大化后的 `bounds` 是屏幕可用区域（macOS 去掉菜单栏和 Dock），不同显示器数值不同，场景只看 `isMaximized()`。
+
+## 小窗置顶与回到主页面场景
+
+`scenario-mini-window.mjs` 对应 `docs/youtube-desktop.md` 8.5 / 8.6 / 9.5 / 9.7 第 7 条：按 S 进入小窗后窗口要真的置顶、最小尺寸按视频比例锁定；单窗口小窗里按 A 回主页面，主窗口要恢复进入小窗前的位置和尺寸（不能被变成 1000×640 的最小尺寸，窗口状态记忆也不能被改），再从悬浮窗恢复铺满、点固定 / 取消固定，最后验证从铺满播放页按 A 回主页面时主窗口尺寸不变。改了 `setPinned`、小窗进出、`nudgeMainWindowRepaint` 或窗口状态记忆之后，两种模式各跑一次：
+
+```bash
+for mode in single multi; do
+  YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode $mode \
+    --scenario .claude/skills/drive-player-page/scenario-mini-window.mjs | grep -v '^PASS'
+done
+```
+
+- 单窗口的场景会用 `run.mjs` 传进来的 `dataDir` 读 `config.json` 的 `windowState.main`，确认记忆的正常尺寸没有被写成最小尺寸；要保留结果就加 `--data`。
+- **Windows 置顶层级（Electron 45.6.1，2026-12-20 在 Windows 11 上实测）**：`win.setAlwaysOnTop(true, 'floating')`（也是不传 level 的默认）在 Windows 上反而会让窗口丢掉 `WS_EX_TOPMOST`——`floating` / `torn-off-menu` / `modal-panel` / `main-menu` / `status` 会被当成"排在任务栏后面"（`NativeWindowViews::MoveBehindTaskBarIfNeeded`），置顶变成排在普通窗口后面。Windows 要传 `'normal'`（z-order 仍是 `kFloatingWindow`，只是不套那一档处理）。`browserWindow.evaluate(bw => bw.isAlwaysOnTop())` 在 Windows 上读的就是真实的 `WS_EX_TOPMOST`（Electron 的 `DesktopWindowTreeHostWin::GetZOrderLevel` 读 `HWNDMessageHandler::IsAlwaysOnTop`），场景直接用它判断；用 Win32 `GetWindowLong(GWL_EXSTYLE)` 查到的结果一致。
+- **小窗中按 A 的时序**：单窗口 `goMain()` 先调 `yieldFront()`（`exitMini()` 是异步的），紧接着 `coverMain(false)` 会触发 `nudgeMainWindowRepaint()`。这个 1px 重绘兜底的 60ms 定时器如果还按小窗尺寸还原，就会和退出小窗的恢复打架：Windows 会把主窗口夹到 1000×640 并写进窗口状态记忆（2026-12 的 bug）。修复后只有当前内容区仍是它自己加过 1px 的时候才还原；场景里的"回主页面后主窗口恢复原尺寸"和"2s 后仍然正常"两项就是盯这个回归。
 
 ## 页面滚动条场景
 

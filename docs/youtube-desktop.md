@@ -1065,9 +1065,12 @@ function goMain() {
 ### 8.5 固定
 
 ```ts
+// Windows 必须用 normal，不能用 floating（见下）
+const ON_TOP_LEVEL = IS_WIN ? 'normal' : 'floating'
+
 function setPinned(pinned: boolean) {
   const win = playerHost.hostWindow()        // 多窗口为播放窗口，单窗口为主窗口
-  win.setAlwaysOnTop(pinned, 'floating')
+  win.setAlwaysOnTop(pinned, ON_TOP_LEVEL)
   state.pinned = pinned
   pushPlayerState()
 }
@@ -1075,6 +1078,7 @@ function setPinned(pinned: boolean) {
 
 - 只保存在内存，下次启动不恢复。
 - 进入小窗时自动固定，退出小窗时恢复进入前的固定状态。
+- 置顶层级（2026-12，Windows 11 实测）：macOS / Linux 用 `floating`。Windows 不能用 `floating`：Electron 45.6.1 把 `floating` / `torn-off-menu` / `modal-panel` / `main-menu` / `status` 当成 macOS 上"在 Dock 下面"的等价物，调用 `NativeWindowViews::MoveBehindTaskBarIfNeeded()` 把窗口插到任务栏后面；实测这条路径反而让窗口丢掉 `WS_EX_TOPMOST`，置顶完全失效、排到普通窗口后面。Windows 传 `normal`：`setAlwaysOnTop(true)` 的 z-order 仍是 `kFloatingWindow`，只是不套用"任务栏后面"的处理，窗口真正置顶；`setAlwaysOnTop(false)` 照常取消。
 
 ### 8.6 小窗
 
@@ -1380,6 +1384,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 - 退出：恢复主窗口的位置、尺寸、最大化状态和最小尺寸（1000×640）。
 - 小窗中点"回到主界面"：先退出小窗，再按 9.3 回到主界面（转为悬浮窗）。
 - 小窗期间被盖住的主页面会按小尺寸重新布局，退出后恢复，用户看不到。
+- 小窗中"回到主界面"时，退出小窗的异步恢复会和 `coverMain(false)` 触发的 `nudgeMainWindowRepaint()` 同时进行：后者的 60ms 定时器若还用 60ms 前记录的小窗内容尺寸 `setContentSize()`，Windows 会按刚恢复的 1000×640 最小尺寸夹住，主窗口变成最小尺寸并被窗口状态记忆记成正常尺寸。`nudgeMainWindowRepaint()` 只在当前内容区仍是它自己加过 1px 的尺寸时才还原；尺寸已被别处改掉就跳过（9.7 第 7 条）。
 
 ### 9.6 关闭
 
@@ -1405,6 +1410,7 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | 4 | 悬浮窗恢复铺满时，左上角闪一下悬浮窗画面 | 视图放大后、页面按新尺寸出第一帧之前，显示的仍是旧画面 | 页面加 `ytdc-float-exiting` 隐藏内容、背景透明，等两帧后把视图背景设为透明再放大；页面在完整布局下渲染两帧后发 `player:float-exit-ready`，主进程再移除隐藏类并恢复背景（9.4） |
 | 5 | macOS 下缩为悬浮窗时偶尔在左上角闪一帧 | 视图的位置和页面画面分别提交，不同步 | 先移除视图，50ms 后按悬浮窗尺寸重新挂载 |
 | 6 | 悬浮窗圆角外露出底色 | 视图背景在页面切换样式前被改回不透明 | 页面进入悬浮窗样式后，再设置一次视图透明背景 |
+| 7 | Windows 上单窗口小窗中点"回到主界面"后，主窗口变成最小尺寸（1000×640），而且被记成正常尺寸 | 同一轮 `goMain` 里，`exitMini()` 的异步恢复和 `coverMain(false)` 的 `nudgeMainWindowRepaint()` 并发：后者 60ms 后用 60ms 前记录的小窗内容尺寸 `setContentSize(478, 270)`，Windows 按刚恢复的最小尺寸 1000×640 夹住 | `nudgeMainWindowRepaint()` 的定时器只在当前内容区仍是自己加过 1px 的尺寸时才还原；尺寸已经变过（退出小窗恢复了正常尺寸）就跳过——窗口重新合成过了，这次还原不需要 |
 
 ## 10. IPC 清单
 
