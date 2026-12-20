@@ -2,7 +2,7 @@
   "name": "youtube-desktop",
   "productName": "YouTube Desktop",
   "desktopName": "youtube-desktop.desktop",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "YouTube 网页的第三方桌面客户端（YouTube Desktop）",
   "license": "MIT",
