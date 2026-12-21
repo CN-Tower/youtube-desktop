@@ -38,6 +38,7 @@ YouTube Desktop is a third-party YouTube desktop client modeled after Bilibili's
 | macOS（两种芯片通用，体积约为两倍） / macOS (universal, about twice the size) | [YouTubeDesktop-macos-v1.0.3-universal.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.3/YouTubeDesktop-macos-v1.0.3-universal.dmg) |
 | Windows（x64） / Windows (x64) | [YouTubeDesktop-windows-v1.0.3-x64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.3/YouTubeDesktop-windows-v1.0.3-x64.exe) |
 | Windows（ARM） / Windows (ARM) | [YouTubeDesktop-windows-v1.0.3-arm64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.3/YouTubeDesktop-windows-v1.0.3-arm64.exe) |
+| Windows（两种芯片通用，体积约为两倍） / Windows (combined, about twice the size) | [YouTubeDesktop-windows-v1.0.3.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.3/YouTubeDesktop-windows-v1.0.3.exe) |
 | Linux（x64，AppImage） / Linux (x64, AppImage) | [YouTubeDesktop-linux-v1.0.3-x86_64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.3/YouTubeDesktop-linux-v1.0.3-x86_64.AppImage) |
 | Linux（x64，deb） / Linux (x64, deb) | [YouTubeDesktop-linux-v1.0.3-amd64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.3/YouTubeDesktop-linux-v1.0.3-amd64.deb) |
 | Linux（arm64，AppImage） / Linux (arm64, AppImage) | [YouTubeDesktop-linux-v1.0.3-arm64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.3/YouTubeDesktop-linux-v1.0.3-arm64.AppImage) |
@@ -115,6 +116,7 @@ YouTube Desktop is a third-party YouTube desktop client modeled after Bilibili's
 | macOS（两种芯片通用，体积约为两倍） / macOS (universal, about twice the size) | [YouTubeDesktop-macos-v1.0.2-universal.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-macos-v1.0.2-universal.dmg) |
 | Windows（x64） / Windows (x64) | [YouTubeDesktop-windows-v1.0.2-x64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-windows-v1.0.2-x64.exe) |
 | Windows（ARM） / Windows (ARM) | [YouTubeDesktop-windows-v1.0.2-arm64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-windows-v1.0.2-arm64.exe) |
+| Windows（两种芯片通用，体积约为两倍） / Windows (combined, about twice the size) | [YouTubeDesktop-windows-v1.0.2.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-windows-v1.0.2.exe) |
 | Linux（x64，AppImage） / Linux (x64, AppImage) | [YouTubeDesktop-linux-v1.0.2-x86_64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-x86_64.AppImage) |
 | Linux（x64，deb） / Linux (x64, deb) | [YouTubeDesktop-linux-v1.0.2-amd64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-amd64.deb) |
 | Linux（arm64，AppImage） / Linux (arm64, AppImage) | [YouTubeDesktop-linux-v1.0.2-arm64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.2/YouTubeDesktop-linux-v1.0.2-arm64.AppImage) |
