@@ -23,7 +23,7 @@
 | `.claude/skills/drive-player-page/check-scrollbar-pixels.py`（新增） | 从截图右边缘量 thumb 可见上沿，断言主界面 64px、播放页 48px |
 | `.claude/skills/drive-player-page/scenario-theater.mjs` | 右下角小播放器的右边缘断言从 `innerWidth` 改为 `clientWidth`，适配经典滚动条 |
 | `.claude/skills/drive-player-page/SKILL.md` | 新增"页面滚动条场景"和滚动条的坑 |
-| `specs/2026-12-14-scrollbar-below-header.md`、`specs/2026-12-14-scrollbar-below-header_ipml.md`（本文件） | 方案和实现说明 |
+| `specs/2026-12-14-scrollbar-below-header.md`、`specs/2026-12-14-scrollbar-below-header_changes.md`（本文件） | 方案和实现说明 |
 | `CHANGELOG.md` | 未发布版本的 Bug 修复 |
 
 ## 2. 过程中的调整

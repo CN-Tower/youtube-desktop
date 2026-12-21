@@ -27,7 +27,7 @@
 | `CHANGELOG.md` | 新增功能：首页 3 / 4 / 5 列（含加载骨架） |
 | `README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 功能列表加一条 |
 | `.claude/skills/probe-youtube-layout/SKILL.md` | 补充"验证正式实现"的步骤，以及 `ELECTRON_RUN_AS_NODE`、启动后等窗口状态恢复再 `setSize`、缩放档位三个坑 |
-| `specs/2026-12-14-home-grid-columns_ipml.md`（本文件） | 实现说明、实测结果和限制 |
+| `specs/2026-12-14-home-grid-columns_changes.md`（本文件） | 实现说明、实测结果和限制 |
 
 ## 2. 和方案的差异
 
@@ -181,7 +181,7 @@ YouTube 首页在推荐视频之间插入了"重大新闻"栏目（`ytd-rich-sec
 | `docs/youtube-desktop.md` | 附录 A 增加首页栏目选择器 |
 | `CHANGELOG.md` | Bug 修复加一条 |
 | `README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 首页多列网格说明补充视频栏目 |
-| `specs/2026-12-14-home-grid-columns_ipml.md`（本文件） | 本节 |
+| `specs/2026-12-14-home-grid-columns_changes.md`（本文件） | 本节 |
 | `.claude/skills/probe-youtube-layout/` | 新增 `measure-home-shelves.mjs` 和测量说明 |
 
 没有改共享列数规则、单元测试、主进程、IPC、设置和文案；`homeGridColumns()` 继续是唯一的断点来源。

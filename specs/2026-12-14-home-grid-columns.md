@@ -591,7 +591,7 @@ Windows、Linux 未实测。逻辑只依赖页面宽度，没有平台分支，�
 1. `src/shared/home-grid.ts` 和单元测试。
 2. `src/render/main/home-grid.ts`：主世界 hook 和隔离世界核对；`index.ts` 接入；`selectors.ts` 加选择器。
 3. `pnpm typecheck`、`pnpm test`，再按 8.2 在真实应用里复测，确认 5.3 的字号阈值。
-4. 同步文档（第 11 节），把改动说明写到 `specs/2026-12-14-home-grid-columns_ipml.md`。
+4. 同步文档（第 11 节），把改动说明写到 `specs/2026-12-14-home-grid-columns_changes.md`。
 
 ---
 
@@ -603,7 +603,7 @@ Windows、Linux 未实测。逻辑只依赖页面宽度，没有平台分支，�
 | [docs/youtube-desktop.md](../docs/youtube-desktop.md) 附录 A | 加 `ytd-browse[page-subtype="home"] ytd-rich-grid-renderer`、`ytd-app[guide-persistent-and-visible]`、`#home-page-skeleton` / `#home-container-media`、首页栏目 `ytd-rich-shelf-renderer` |
 | `CHANGELOG.md` | 新增功能：首页视频列表按窗口宽度显示 3 / 4 / 5 列（含加载骨架） |
 | `README.md`、`README_zh-tw.md`、`README_en-us.md`，必要时 `app/README.md` | 功能列表加一条 |
-| `specs/2026-12-14-home-grid-columns_ipml.md`（新增） | 实现后的改动说明和清单 |
+| `specs/2026-12-14-home-grid-columns_changes.md`（新增） | 实现后的改动说明和清单 |
 
 ---
 

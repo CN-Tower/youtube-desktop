@@ -28,7 +28,7 @@
 | `docs/architecture.md` | 4.2 模块地图（`boss-key.ts`、`playback-hold.ts`）；5.2 `PlayerPageState` 的两个暂停原因；5.3 推送通道示例；6.1 启动流程；新增 6.8 老板键；第 9 节平台差异；第 11 节 `[boss]` 日志 |
 | `docs/youtube-desktop.md` | 7.15 快捷键加"全局" |
 | `CHANGELOG.md`、`README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 新功能、快捷键表、组合键占用说明 |
-| `specs/2026-12-15-boss-key.md`、`specs/2026-12-15-boss-key_ipml.md`（本文件） | 方案和实现说明 |
+| `specs/2026-12-15-boss-key.md`、`specs/2026-12-15-boss-key_changes.md`（本文件） | 方案和实现说明 |
 
 ## 2. 过程中的决定
 

@@ -1990,7 +1990,7 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 
 ### 17.11 屏蔽广告（2026-12-15）
 
-推翻 2.4 的"不去广告"：设置"通用"分组新增"广告 → 屏蔽广告"（`adBlock`，默认打开）。技术方案、调研和实测结论见 [specs/2026-12-15-ad-block.md](../specs/2026-12-15-ad-block.md)，改动清单见 [specs/2026-12-15-ad-block_ipml.md](../specs/2026-12-15-ad-block_ipml.md)。
+推翻 2.4 的"不去广告"：设置"通用"分组新增"广告 → 屏蔽广告"（`adBlock`，默认打开）。技术方案、调研和实测结论见 [specs/2026-12-15-ad-block.md](../specs/2026-12-15-ad-block.md)，改动清单见 [specs/2026-12-15-ad-block_changes.md](../specs/2026-12-15-ad-block_changes.md)。
 
 - 做法和 uBlock Origin、AdGuard 的主线一致：preload 顶层用 `executeInMainWorld` 在 YouTube 脚本之前包装主世界的 `JSON.parse` 等函数，删掉 player 响应里的 `adPlacements`、`adSlots`、`playerAds`、`adBreakHeartbeatParams`；CSS 隐藏信息流广告位；播放器仍进入 `ad-showing` 时把广告拖到结尾并写日志；主进程拦掉广告上报请求。
 - 不伪造请求参数、不伪装 UA 和指纹（16.1 的原则不变），所以插在视频流里的广告（SSAP）和播放前的假缓冲屏蔽不了。

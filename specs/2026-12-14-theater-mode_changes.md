@@ -24,7 +24,7 @@
 | `docs/architecture.md` | 4.2 `player/` 模块说明；第 11 节 `[theater]` 日志；第 15 节依赖的 YouTube 非公开实现、自动化测试现状 |
 | `docs/youtube-desktop.md` | 8.9 快捷键表加 X、Esc 说明；8.11 回到顶部和小播放器的位置关系；附录 A 加剧场容器、剧场按钮 |
 | `CHANGELOG.md`、`README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 新功能和快捷键 |
-| `specs/2026-12-14-theater-mode.md`、`specs/2026-12-14-theater-mode_ipml.md`（本文件） | 方案和实现说明 |
+| `specs/2026-12-14-theater-mode.md`、`specs/2026-12-14-theater-mode_changes.md`（本文件） | 方案和实现说明 |
 
 ## 2. 过程中的调整
 

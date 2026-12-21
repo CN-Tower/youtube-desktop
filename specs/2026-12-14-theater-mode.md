@@ -4,7 +4,7 @@
 | --- | --- |
 | 状态 | 已实现，2026-12-14。YouTube 侧的结构和行为来自在应用里的实测（macOS，Electron 45.6.1，未登录）。右下角小播放器最初只做剧场模式，按需求补充后默认模式也显示 |
 | 读者 | YouTube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
-| 关联文档 | [docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"）、[2026-12-14-theater-mode_ipml.md](2026-12-14-theater-mode_ipml.md)（改动清单和实测结果） |
+| 关联文档 | [docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"）、[2026-12-14-theater-mode_changes.md](2026-12-14-theater-mode_changes.md)（改动清单和实测结果） |
 | 本文编号 | 代码注释引用本文时写"theater x.y" |
 
 **结论**：剧场模式下，播放器高度改为窗口减去 48px header，第一屏只有视频，标题、简介、评论在下面，向下滚动查看。默认模式和剧场模式下，播放器整块滚到 header 下面之后，把 `#movie_player` 本身用 `position: fixed` 移到右下角"回到顶部"按钮的上方继续播放，滚回来时恢复。X 键在原按键的目标元素上派发一个 `t` 键，交给 YouTube 自己切换，所以 X 和 T 的行为完全一样。全部改动都在 `src/render/player/` 和 `player.css` 里，不改主进程、IPC 和设置。
@@ -324,7 +324,7 @@ flowchart LR
 5. 小播放器状态下进入客户端小窗（S）由铺满接管，退出（Esc）后布局正常。
 6. 窄窗口按 40vw 收窄；页内切换视频后回到铺满。
 
-单窗口、多窗口两种模式，缩放 125% + 深色主题都要跑一遍。结果记录在 [2026-12-14-theater-mode_ipml.md](2026-12-14-theater-mode_ipml.md)。
+单窗口、多窗口两种模式，缩放 125% + 深色主题都要跑一遍。结果记录在 [2026-12-14-theater-mode_changes.md](2026-12-14-theater-mode_changes.md)。
 
 ---
 

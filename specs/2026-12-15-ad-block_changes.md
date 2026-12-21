@@ -33,7 +33,7 @@
 | `docs/architecture.md` | 1、4.2、5.3、新增 5.5、6.6、7.3、8、11、12、14、15 |
 | `docs/youtube-desktop.md` | 2.4 非目标、11.1 设置结构、16.1 风险表、新增 17.11 |
 | `CHANGELOG.md`、`README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 新功能、FAQ "会去广告吗"、设置一览、遇到问题 |
-| `specs/2026-12-15-ad-block.md`、`specs/2026-12-15-ad-block_ipml.md`（本文件） | 方案按实现修订、附录 D 填 P0 结论；实现说明 |
+| `specs/2026-12-15-ad-block.md`、`specs/2026-12-15-ad-block_changes.md`（本文件） | 方案按实现修订、附录 D 填 P0 结论；实现说明 |
 
 没有改：`docs/release-notes.md`（已发布版本的说明，"不去广告"在当时属实）、`docs/starts-width-ai.md`（开发过程的文章，方案第 13 节建议由负责人决定）。
 
