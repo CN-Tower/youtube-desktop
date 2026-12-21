@@ -17,7 +17,7 @@ export interface DownloadsModal {
 const NON_TEXT_INPUTS = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'])
 
 /**
- * 下载管理（specs/download-videos.md 10.3，2026-12-17 起改成主页面上的 modal）：和设置 modal 一样挂在 document.body 下的
+ * 下载管理（specs/2026-12-17-download-videos.md 10.3，2026-12-17 起改成主页面上的 modal）：和设置 modal 一样挂在 document.body 下的
  * closed Shadow DOM 里，YouTube 自己的 header 和页面保持原样，打开、关闭不导航，后退不会让 YouTube 重新加载。
  * 首次打开时才挂载 Vue 应用。打开期间拦截键盘事件，不让 YouTube 快捷键（/ 聚焦搜索、k 暂停等）响应。
  */

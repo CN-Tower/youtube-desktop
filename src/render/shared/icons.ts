@@ -22,7 +22,7 @@ export const ICONS = {
   pin: 'M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z',
   mini: 'M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z',
   expand: 'M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z',
-  // 视频下载（specs/download-videos.md 第 9 节）：实心的 file_download，和描边风格的按钮区分开
+  // 视频下载（specs/2026-12-17-download-videos.md 第 9 节）：实心的 file_download，和描边风格的按钮区分开
   download: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
   // 主界面 header 用空心箭头，形状同原来 header 里更新按钮的图标（Material Icons Outlined: download）。
   // 按钮里放大到 27px 显示，原图标 2 个单位的线宽会显粗（约 2.25px），这里改成 1.6 个单位（约 1.8px），和旁边几个图标一致

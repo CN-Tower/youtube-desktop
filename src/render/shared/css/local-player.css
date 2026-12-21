@@ -1,4 +1,4 @@
-/* ===== 本地播放页（specs/download-videos.md 11.3）===== */
+/* ===== 本地播放页（specs/2026-12-17-download-videos.md 11.3）===== */
 /* header（48px）、悬浮条、小窗 / 悬浮窗的铺满样式来自 player.css，这里只排本地页面的内容 */
 html.ytdc-local-player,
 html.ytdc-local-player body {

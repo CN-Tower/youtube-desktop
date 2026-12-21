@@ -106,7 +106,7 @@ test('normalizeSettings resets the broken half of bossKey only', () => {
   expect(normalizeSettings({ bossKey: 'x' }).fixed).toEqual(['bossKey'])
 })
 
-// ---- 视频下载（specs/download-videos.md 第 13 节）----
+// ---- 视频下载（specs/2026-12-17-download-videos.md 第 13 节）----
 
 test('download settings default to system downloads dir, 1080p, 2 at a time, no account, notify on', () => {
   expect(DEFAULT_SETTINGS.download).toEqual({ dir: '', quality: '1080', concurrency: 2, useAccount: false, notify: true })

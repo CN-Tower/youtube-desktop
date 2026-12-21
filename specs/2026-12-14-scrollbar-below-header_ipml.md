@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 状态 | 已实现，2026-12-14。macOS + Electron 45.6.1 直接验证（改用经典滚动条）；Windows 用 `YTDC_UI_PLATFORM=win32` 预览验证；Windows 真机、Linux 未测 |
-| 对应方案 | [scrollbar-below-header.md](scrollbar-below-header.md)（下文"方案 x.y"） |
+| 对应方案 | [2026-12-14-scrollbar-below-header.md](2026-12-14-scrollbar-below-header.md)（下文"方案 x.y"） |
 | 代码编号 | 注释里的"scrollbar x.y"指方案章节 |
 
 实现和方案一致：只覆盖 YouTube 的 `scrollbar-color`，给页面滚动条的 `body` / `html` 伪元素轨道加 `margin-top`（主界面 64px、播放页 48px），轨道上方铺 header 底色；thumb 的颜色、hover、拖动仍用 YouTube / Chromium，只把上下 4px 透明边框改成 0（方案 4.7）。没有改主进程、IPC 和设置。
@@ -23,7 +23,7 @@
 | `.claude/skills/drive-player-page/check-scrollbar-pixels.py`（新增） | 从截图右边缘量 thumb 可见上沿，断言主界面 64px、播放页 48px |
 | `.claude/skills/drive-player-page/scenario-theater.mjs` | 右下角小播放器的右边缘断言从 `innerWidth` 改为 `clientWidth`，适配经典滚动条 |
 | `.claude/skills/drive-player-page/SKILL.md` | 新增"页面滚动条场景"和滚动条的坑 |
-| `specs/scrollbar-below-header.md`、`specs/scrollbar-below-header_changes.md`（本文件） | 方案和实现说明 |
+| `specs/2026-12-14-scrollbar-below-header.md`、`specs/2026-12-14-scrollbar-below-header_ipml.md`（本文件） | 方案和实现说明 |
 | `CHANGELOG.md` | 未发布版本的 Bug 修复 |
 
 ## 2. 过程中的调整

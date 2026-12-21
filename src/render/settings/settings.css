@@ -1066,7 +1066,7 @@ a:focus-visible {
   margin-top: 10px;
 }
 
-/* ===== 老板键（specs/boss-key.md 9.5）===== */
+/* ===== 老板键（specs/2026-12-15-boss-key.md 9.5）===== */
 /* 开关关闭时组合键一行变淡，按钮已经禁用 */
 .row-off .row-text,
 .row-off .hotkey {
@@ -1100,7 +1100,7 @@ a:focus-visible {
   color: var(--danger);
 }
 
-/* ===== 下载（specs/download-videos.md 9.3）===== */
+/* ===== 下载（specs/2026-12-17-download-videos.md 9.3）===== */
 /*
  * 保存路径可能很长：一行显示，超出时省略左边（direction: rtl），保留末尾的目录名。
  * 路径本身放在 <bdi> 里按从左到右排，否则开头的 ~ 会被排到最后（~/Downloads 显示成 Downloads/~）

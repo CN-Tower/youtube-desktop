@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 状态 | 已实现，2026-12-14。macOS、Electron 45.6.1、缩放 100% 下按方案 8.2 复测；未登录；Windows / Linux 和登录状态未测。同日补上了首屏加载骨架的列数（5.6）；2026-12-18 补了首页视频栏目（"重大新闻"等）的列数（方案 5.7，见第 6 节） |
-| 对应方案 | [home-grid-columns.md](home-grid-columns.md)（下文"方案 x.y"） |
+| 对应方案 | [2026-12-14-home-grid-columns.md](2026-12-14-home-grid-columns.md)（下文"方案 x.y"） |
 | 代码编号 | 注释里的"home-grid x.y"指方案章节 |
 
 正式网格：共享层算列数，主世界改写 `ytd-rich-grid-renderer` 控制器的 `refreshGridLayout`，隔离世界只读 `elements-per-row` 属性核对并告警。
@@ -27,7 +27,7 @@
 | `CHANGELOG.md` | 新增功能：首页 3 / 4 / 5 列（含加载骨架） |
 | `README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 功能列表加一条 |
 | `.claude/skills/probe-youtube-layout/SKILL.md` | 补充"验证正式实现"的步骤，以及 `ELECTRON_RUN_AS_NODE`、启动后等窗口状态恢复再 `setSize`、缩放档位三个坑 |
-| `specs/home-grid-columns_changes.md`（本文件） | 实现说明、实测结果和限制 |
+| `specs/2026-12-14-home-grid-columns_ipml.md`（本文件） | 实现说明、实测结果和限制 |
 
 ## 2. 和方案的差异
 
@@ -176,12 +176,12 @@ YouTube 首页在推荐视频之间插入了"重大新闻"栏目（`ytd-rich-sec
 | --- | --- |
 | `src/render/main/home-grid.ts` | 主世界 hook 增加 `ytd-rich-shelf-renderer`：改写 `refreshGridLayoutNew`，首页的 `STANDARD` 栏目按 5.1 规则改 `elementsPerRow`、`itemWidth`、`typographyBump` 和 `--ytd-rich-grid-items-per-row`，跳过 Shorts（`is-shorts` / `EXTRA_COMPACT`）和 `useResponsiveGrid` 为假的栏目；隔离世界核对增加 `[grid] 首页栏目列数未生效…` 告警 |
 | `src/render/shared/selectors.ts` | 新增 `homeShelf` 选择器（首页带展开按钮、非 Shorts 的 rich shelf） |
-| `specs/home-grid-columns.md` | 新增 5.7，补充 5.4、5.5、8.2、9.1、11 |
+| `specs/2026-12-14-home-grid-columns.md` | 新增 5.7，补充 5.4、5.5、8.2、9.1、11 |
 | `docs/architecture.md` | 主页面模块说明、主世界 hook 和 `[grid]` 日志补充首页栏目 |
 | `docs/youtube-desktop.md` | 附录 A 增加首页栏目选择器 |
 | `CHANGELOG.md` | Bug 修复加一条 |
 | `README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 首页多列网格说明补充视频栏目 |
-| `specs/home-grid-columns_changes.md`（本文件） | 本节 |
+| `specs/2026-12-14-home-grid-columns_ipml.md`（本文件） | 本节 |
 | `.claude/skills/probe-youtube-layout/` | 新增 `measure-home-shelves.mjs` 和测量说明 |
 
 没有改共享列数规则、单元测试、主进程、IPC、设置和文案；`homeGridColumns()` 继续是唯一的断点来源。

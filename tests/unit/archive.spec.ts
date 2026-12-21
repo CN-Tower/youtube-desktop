@@ -5,7 +5,7 @@ import { crc32, deflateRawSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import { extractEntries, extractZip, unzipFile } from '../../src/main/update/archive'
 
-/** 测试用的最小 zip：deflate 或 store，Unix 权限位写进外部属性（specs/download-videos.md 6.5） */
+/** 测试用的最小 zip：deflate 或 store，Unix 权限位写进外部属性（specs/2026-12-17-download-videos.md 6.5） */
 interface Entry {
   name: string
   data?: Buffer | string

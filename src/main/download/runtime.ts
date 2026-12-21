@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path'
 import { IS_MAC } from '../env'
 
 /**
- * yt-dlp 需要的 JS 运行时（specs/download-videos.md 7.2）：直接用客户端自带的 Electron，以 Node 模式运行
+ * yt-dlp 需要的 JS 运行时（specs/2026-12-17-download-videos.md 7.2）：直接用客户端自带的 Electron，以 Node 模式运行
  * （ELECTRON_RUN_AS_NODE）。Electron 45.6.1 内置 Node 24.23.0，满足 yt-dlp 对 Node ≥ 22 的要求。
  *
  * macOS 用 `<App> Helper` 可执行文件：Helper 没有 Dock 图标，子进程不会在 Dock 上多出一个图标（VidBee 的做法）；

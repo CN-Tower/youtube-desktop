@@ -62,7 +62,7 @@ import { ProcessRun } from './runner'
 import { jsRuntimePath } from './runtime'
 
 /**
- * 视频下载（specs/download-videos.md，下文"download x.y"）：DownloadService 管任务队列、并发、持久化、推送、
+ * 视频下载（specs/2026-12-17-download-videos.md，下文"download x.y"）：DownloadService 管任务队列、并发、持久化、推送、
  * 防休眠和退出处理；一个任务一个 yt-dlp 进程（runner.ts）；组件在 components.ts；下载记录和缩略图在 library.ts；
  * 本地播放的 ytdc-media 协议在 media-protocol.ts。日志前缀 [download]、[component]、[media]。
  * 日志只记任务 ID、视频 ID、错误码和最后一条 ERROR 行；命令行去掉 --cookies 和 --proxy 的值（download 15）。

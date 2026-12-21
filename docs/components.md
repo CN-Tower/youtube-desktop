@@ -4,7 +4,7 @@
 | --- | --- |
 | 适用代码 | 2026-12-18 的 `master` |
 | 读者 | 维护下载功能、排查组件安装问题的工程师 |
-| 相关文档 | 方案 [specs/download-videos.md](../specs/download-videos.md) 第 6 节（下文"download x.y"，其中"组件清单"和"签名"两部分已不再采用，见第 1 节）；客户端实现 `src/main/download/components.ts`，来源表和地址解析在 `src/shared/components.ts` |
+| 相关文档 | 方案 [specs/2026-12-17-download-videos.md](../specs/2026-12-17-download-videos.md) 第 6 节（下文"download x.y"，其中"组件清单"和"签名"两部分已不再采用，见第 1 节）；客户端实现 `src/main/download/components.ts`，来源表和地址解析在 `src/shared/components.ts` |
 
 视频下载用到两个组件：yt-dlp（onedir 包）和 FFmpeg（`ffmpeg` + `ffprobe`）。它们不打进安装包，用户第一次下载时由客户端下载安装。
 

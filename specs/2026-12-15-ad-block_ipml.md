@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 状态 | 已实现，2026-12-15。macOS、Electron 45.6.1 下实测；未登录，代理出口地区 `gl=US`；Windows / Linux 未测 |
-| 对应方案 | [ad-block.md](ad-block.md)（下文"方案 x.y"） |
+| 对应方案 | [2026-12-15-ad-block.md](2026-12-15-ad-block.md)（下文"方案 x.y"） |
 | 代码编号 | 注释里的"ad-block x.y"指方案章节 |
 
 设置"通用"分组新增"广告 → 屏蔽广告"，**默认打开**（方案第 0 节的决定）。实现按方案的四层：L1 主世界响应裁剪、L2 样式隐藏、L3 播放兜底、L4 网络拦截。和方案草案相比，最大的变化是 player 响应的裁剪规则加了 guard（第 2 节第 1 条），否则开关打开时正片不起播。
@@ -33,7 +33,7 @@
 | `docs/architecture.md` | 1、4.2、5.3、新增 5.5、6.6、7.3、8、11、12、14、15 |
 | `docs/youtube-desktop.md` | 2.4 非目标、11.1 设置结构、16.1 风险表、新增 17.11 |
 | `CHANGELOG.md`、`README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 新功能、FAQ "会去广告吗"、设置一览、遇到问题 |
-| `specs/ad-block.md`、`specs/ad-block_changes.md`（本文件） | 方案按实现修订、附录 D 填 P0 结论；实现说明 |
+| `specs/2026-12-15-ad-block.md`、`specs/2026-12-15-ad-block_ipml.md`（本文件） | 方案按实现修订、附录 D 填 P0 结论；实现说明 |
 
 没有改：`docs/release-notes.md`（已发布版本的说明，"不去广告"在当时属实）、`docs/starts-width-ai.md`（开发过程的文章，方案第 13 节建议由负责人决定）。
 

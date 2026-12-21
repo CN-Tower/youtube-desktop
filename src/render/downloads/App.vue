@@ -23,7 +23,7 @@ import LibraryCard from './LibraryCard.vue'
 import { DOWNLOADS_API } from './api'
 
 /**
- * 下载管理（specs/download-videos.md 10.3、10.4）：主页面上的 modal，列出客户端下载过的视频，可以搜索、筛选、播放、删除，
+ * 下载管理（specs/2026-12-17-download-videos.md 10.3、10.4）：主页面上的 modal，列出客户端下载过的视频，可以搜索、筛选、播放、删除，
  * 也显示进行中的任务。数据来自 download:list，之后跟随 download:tasks 推送；页面拿不到文件路径，所有操作只传任务 ID。
  */
 const api = inject(DOWNLOADS_API)!

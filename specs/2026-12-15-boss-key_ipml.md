@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 状态 | 已实现，2026-12-15。同日追加开关和自定义组合键（第 4 节）。macOS、Electron 45.6.1 下按方案 6.2、9.7 实测；未登录；Windows / Linux 未测 |
-| 对应方案 | [boss-key.md](boss-key.md)（下文"方案 x.y"） |
+| 对应方案 | [2026-12-15-boss-key.md](2026-12-15-boss-key.md)（下文"方案 x.y"） |
 | 代码编号 | 注释里的"boss-key x.y"指方案章节 |
 
 实现和方案一致：主进程 `boss-key.ts` 注册 `Control+Shift+V`，macOS 用 `app.hide()` / `app.show()`，其它平台逐个隐藏、显示窗口；页面侧把原来"被浏览器页盖住时暂停"的逻辑抽成按原因计数的 `playback-hold.ts`，老板键作为第二个原因接进播放页和主页面（Shorts）。第二轮加了设置项 `bossKey`（开关和组合键）和录制组合键用的两个通道，见第 4 节。
@@ -28,7 +28,7 @@
 | `docs/architecture.md` | 4.2 模块地图（`boss-key.ts`、`playback-hold.ts`）；5.2 `PlayerPageState` 的两个暂停原因；5.3 推送通道示例；6.1 启动流程；新增 6.8 老板键；第 9 节平台差异；第 11 节 `[boss]` 日志 |
 | `docs/youtube-desktop.md` | 7.15 快捷键加"全局" |
 | `CHANGELOG.md`、`README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 新功能、快捷键表、组合键占用说明 |
-| `specs/boss-key.md`、`specs/boss-key_changes.md`（本文件） | 方案和实现说明 |
+| `specs/2026-12-15-boss-key.md`、`specs/2026-12-15-boss-key_ipml.md`（本文件） | 方案和实现说明 |
 
 ## 2. 过程中的决定
 
@@ -78,7 +78,7 @@
 
 ## 4. 第二轮：开关与自定义组合键
 
-需求：设置 → 快捷键里，老板键支持自定义组合键，另外加一个老板键开关。方案见 [boss-key.md](boss-key.md) 第 9 节。
+需求：设置 → 快捷键里，老板键支持自定义组合键，另外加一个老板键开关。方案见 [2026-12-15-boss-key.md](2026-12-15-boss-key.md) 第 9 节。
 
 ### 4.1 改动清单
 
@@ -94,7 +94,7 @@
 | `src/shared/i18n/{zh,zh-TW,en}.json` | 去掉只读展示用的 `shortcutBossKey`，加 `bossKey*` 共 14 个和 `settingsErrorBossKey` |
 | `tests/unit/accelerator.spec.ts`（新增）、`tests/unit/settings.spec.ts` | 组合键解析、规则、录制、显示；`bossKey` 默认值、部分修改、错误原因、读取时重置 |
 | `.claude/skills/drive-player-page/scenario-boss-key-settings.mjs`（新增）、`SKILL.md` | 方案 9.7 的验证场景 |
-| `specs/boss-key.md` | 新增第 9 节；更新结论、目标、3.4、3.5、第 4 节实测、第 5 节、6.1、第 7、8 节 |
+| `specs/2026-12-15-boss-key.md` | 新增第 9 节；更新结论、目标、3.4、3.5、第 4 节实测、第 5 节、6.1、第 7、8 节 |
 | `docs/architecture.md`、`docs/youtube-desktop.md`、`CHANGELOG.md`、三份 README、`app/README.md` | 设置项、通道、可自定义 |
 
 ### 4.2 过程中的决定

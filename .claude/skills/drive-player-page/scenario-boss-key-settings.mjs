@@ -1,4 +1,4 @@
-// 老板键设置的验证场景（specs/boss-key.md 9.7）：开关、自定义组合键、不能用的组合键、被占用、
+// 老板键设置的验证场景（specs/2026-12-15-boss-key.md 9.7）：开关、自定义组合键、不能用的组合键、被占用、
 // 在设置 modal 里录制组合键（Esc 取消、拒绝后重试、录到后保存）。
 // 改设置用未打包时才有的 globalThis.__ytdcSetSettings（和 settings:set 同一个函数，含注册前检查）；
 // 录制用 __ytdcBossKeyRecord（相当于点"修改"），按键用 webContents.sendInputEvent，会经过 before-input-event。

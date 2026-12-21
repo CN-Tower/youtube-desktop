@@ -51,7 +51,7 @@ export type AnalyticsEvent =
   | 'sign_in_failed'
   | 'sign_in_rejected'
   | 'sign_out'
-  // 视频下载（specs/download-videos.md 第 14 节）：不上报视频 ID、标题、文件路径
+  // 视频下载（specs/2026-12-17-download-videos.md 第 14 节）：不上报视频 ID、标题、文件路径
   | 'download_start'
   | 'download_done'
   | 'download_failed'

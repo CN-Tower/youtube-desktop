@@ -1,5 +1,5 @@
 /**
- * 视频下载的纯函数（specs/download-videos.md，下文"download x.y"）：类型、下载地址规范化、yt-dlp 参数、输出解析、
+ * 视频下载的纯函数（specs/2026-12-17-download-videos.md，下文"download x.y"）：类型、下载地址规范化、yt-dlp 参数、输出解析、
  * 错误分类、代理转换、Cookie 序列化、格式汇总，以及管理页和本地播放用到的 Range 解析、筛选排序、画质标签、续播位置、
  * 本地播放页地址、下载记录校验。
  * 主进程、页面和单元测试共用，不依赖 Node、Electron 和 DOM。

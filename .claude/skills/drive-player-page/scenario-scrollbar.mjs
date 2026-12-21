@@ -1,4 +1,4 @@
-// 主界面 / 播放页页面滚动条下移到 header 以下（specs/scrollbar-below-header.md 6.2）：
+// 主界面 / 播放页页面滚动条下移到 header 以下（specs/2026-12-14-scrollbar-below-header.md 6.2）：
 // 确认两条页面滚动条都是经典滚动条，截图留给 check-scrollbar-pixels.py 量 thumb 上沿。
 import path from 'node:path'
 

@@ -1,5 +1,5 @@
 /*
- * 下载功能注入 UI 的公共样式（specs/download-videos.md 第 9、10 节）：画质弹层、下载列表、管理页共用。
+ * 下载功能注入 UI 的公共样式（specs/2026-12-17-download-videos.md 第 9、10 节）：画质弹层、下载列表、管理页共用。
  * 都挂在 closed Shadow DOM 里，颜色和设置 modal（src/render/settings/settings.css）保持一致，主题跟随宿主的 data-theme。
  */
 :host {

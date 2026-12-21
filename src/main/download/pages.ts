@@ -4,7 +4,7 @@ import { LOCAL_PLAYER_PAGE, localPlayerQuery, parseLocalPlayerUrl } from '../../
 import { allowLocalPage } from '../ipc-router'
 
 /**
- * 本地播放页（specs/download-videos.md 11.3）：播放页 webContents 加载，preload 仍是 player.cjs（角色 player）。
+ * 本地播放页（specs/2026-12-17-download-videos.md 11.3）：播放页 webContents 加载，preload 仍是 player.cjs（角色 player）。
  * 主进程代码打包成 app/main/index.js 一个文件，import.meta.dirname 是 app/main，resources/ 在它的上两级。
  * IPC 授权按页面登记角色（10.5）：本地播放页只能以播放页身份调用。
  * 下载管理是主页面上的 modal（2026-12-17 起），不是本地页面，不用登记。

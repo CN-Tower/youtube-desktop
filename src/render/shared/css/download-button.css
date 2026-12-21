@@ -1,4 +1,4 @@
-/* ===== header 的下载按钮（specs/download-videos.md 9.1、9.2）：进度环和进行中的数量 ===== */
+/* ===== header 的下载按钮（specs/2026-12-17-download-videos.md 9.1、9.2）：进度环和进行中的数量 ===== */
 .ytdc-nav-btn[hidden],
 .ytdc-ph-btn[hidden] {
   display: none !important;

@@ -532,7 +532,7 @@ function registerIpc() {
   onInvoke('account:import-cookies', (p) => acc.importCookies(p?.header))
   onInvoke('account:sign-out', () => acc.signOut())
 
-  // ---- 视频下载（specs/download-videos.md 第 12 节）----
+  // ---- 视频下载（specs/2026-12-17-download-videos.md 第 12 节）----
   if (downloads) registerDownloadIpc(downloads, downloadHooks)
 }
 
@@ -738,7 +738,7 @@ app.whenReady().then(async () => {
 
   registerIpc()
   buildMenu()
-  // 老板键 Ctrl+Shift+V（specs/boss-key.md）：隐藏 / 显示窗口，播放页和主页面的 Shorts 跟着暂停 / 继续
+  // 老板键 Ctrl+Shift+V（specs/2026-12-15-boss-key.md）：隐藏 / 显示窗口，播放页和主页面的 Shorts 跟着暂停 / 继续
   initBossKey(
     {
       onHiddenChange: (hidden) => {

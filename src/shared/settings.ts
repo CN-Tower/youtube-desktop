@@ -23,7 +23,7 @@ export interface ProxySettings {
   url: string
 }
 
-/** 老板键（specs/boss-key.md）：全局快捷键隐藏 / 显示所有窗口 */
+/** 老板键（specs/2026-12-15-boss-key.md）：全局快捷键隐藏 / 显示所有窗口 */
 export interface BossKeySettings {
   enabled: boolean
   /** Electron accelerator 规范写法（src/shared/accelerator.ts），如 Control+Shift+V */
@@ -33,7 +33,7 @@ export interface BossKeySettings {
 /** 同时下载的任务数 */
 export type DownloadConcurrency = 1 | 2 | 3
 
-/** 视频下载（specs/download-videos.md 第 13 节） */
+/** 视频下载（specs/2026-12-17-download-videos.md 第 13 节） */
 export interface DownloadSettings {
   /** 保存目录，空字符串表示默认目录：系统下载目录下的 youtube-desktop（如 ~/Downloads/youtube-desktop）。只能通过 download:choose-dir 修改 */
   dir: string
@@ -66,7 +66,7 @@ export interface Settings {
   devMode: boolean
   /** 客户端语言（重启后生效） */
   language: Language
-  /** 屏蔽广告（specs/ad-block.md），默认打开；切换后重新加载页面 */
+  /** 屏蔽广告（specs/2026-12-15-ad-block.md），默认打开；切换后重新加载页面 */
   adBlock: boolean
   /** 老板键，默认打开，组合键默认 Control+Shift+V */
   bossKey: BossKeySettings

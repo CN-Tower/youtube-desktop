@@ -88,7 +88,7 @@ export function startMainPage() {
     onSwitchWindow: () => jsb.send('window:switch'),
     onToggleMaximize: () => jsb.send('window:toggle-maximize'),
   })
-  // 下载管理（specs/download-videos.md 10.3）：和设置 modal 一样挂在主页面上，YouTube 自己的 header 保持原样
+  // 下载管理（specs/2026-12-17-download-videos.md 10.3）：和设置 modal 一样挂在主页面上，YouTube 自己的 header 保持原样
   const downloads = createDownloadsModal({
     onOpenChange: (open) => nav.setDownloadsPressed(open),
     returnFocus: () => nav.downloadsButton(),
@@ -119,7 +119,7 @@ export function startMainPage() {
       void jsb.invoke('settings:set', { mainTheme: next })
     },
   })
-  // 下载按钮上的进度环（specs/download-videos.md 9.2）
+  // 下载按钮上的进度环（specs/2026-12-17-download-videos.md 9.2）
   attachMainDownloadProgress(nav.downloadsButton())
   // 快捷键 ⌘⇧J / Ctrl+Shift+J、播放页弹层的"下载管理"、通知、设置里的"管理"：主进程推送打开
   jsb.on('download:open', (p) => {

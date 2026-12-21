@@ -18,7 +18,7 @@
 | `sign_out` | 在设置里退出登录 | - |
 | `download_start` | 新建下载任务（同一视频同一画质已在排队或进行中时不算） | `quality`：`best` / `2160` / `1440` / `1080` / `720` / `480` / `360` / `audio-m4a` / `audio-mp3` |
 | `download_done` | 下载完成 | `quality` |
-| `download_failed` | 下载失败（机器人验证自动重试后仍失败才算一次） | `quality`、`code`（错误码，见 [specs/download-videos.md](../specs/download-videos.md) 7.7，如 `bot-check`、`network`、`extractor`） |
+| `download_failed` | 下载失败（机器人验证自动重试后仍失败才算一次） | `quality`、`code`（错误码，见 [specs/2026-12-17-download-videos.md](../specs/2026-12-17-download-videos.md) 7.7，如 `bot-check`、`network`、`extractor`） |
 | `component_install` | 安装或更新下载组件（yt-dlp、FFmpeg）的结果 | `result`：`ok` / `verify`（下载的文件和上游校验文件的 SHA-256 对不上）/ `download`（下载、解压失败，或首次安装时上游访问不了）/ `selftest`（自检失败） |
 | `open_downloads_page` | 打开下载管理（主页面上的 modal） | `entry`：`bubble`（主界面 header 的下载按钮）/ `player`（播放页画质弹层）/ `offline`（网络错误页）/ `settings`（设置"下载"分组）/ `shortcut`（⌘⇧J、Ctrl+Shift+J）/ `notification`（系统通知） |
 

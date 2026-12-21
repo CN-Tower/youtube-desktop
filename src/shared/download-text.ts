@@ -1,5 +1,5 @@
 /**
- * 下载功能的文案 key（specs/download-videos.md 9.5）：错误码、画质、阶段对应的词表 key，主进程（系统通知）和页面共用。
+ * 下载功能的文案 key（specs/2026-12-17-download-videos.md 9.5）：错误码、画质、阶段对应的词表 key，主进程（系统通知）和页面共用。
  * 文案在 src/shared/i18n/*.json，key 用 download 前缀。
  */
 import type { DownloadErrorCode, DownloadPhase, DownloadQuality, DownloadState } from './download'

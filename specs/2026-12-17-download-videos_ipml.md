@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 状态 | 已实现 M1~M3，2026-12-17。macOS（arm64，Electron 45.6.1 开发版）上用真实应用实测，单窗口、多窗口各跑一次；未登录；Windows / Linux 未测。同日改为组件直接从上游下载、不验签名（第 2 节第 1 条）；按用户要求把下载管理改成主页面上的 modal、去掉主界面的下载列表（第 2 节第 2 条） |
-| 对应方案 | [download-videos.md](download-videos.md)（下文"方案 x.y"） |
+| 对应方案 | [2026-12-17-download-videos.md](2026-12-17-download-videos.md)（下文"方案 x.y"） |
 | 代码编号 | 注释里的"download x.y"指方案章节 |
 | 未完成 | Windows / Linux 真机验证、macOS 打包版验证（第 5 节）。方案 M4 里的正式清单、签名密钥和 FFmpeg 包上传不再需要 |
 

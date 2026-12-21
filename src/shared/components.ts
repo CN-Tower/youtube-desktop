@@ -1,5 +1,5 @@
 /**
- * 下载组件（yt-dlp、FFmpeg）的来源和组件状态（docs/components.md，specs/download-videos.md 第 6 节）。
+ * 下载组件（yt-dlp、FFmpeg）的来源和组件状态（docs/components.md，specs/2026-12-17-download-videos.md 第 6 节）。
  *
  * 客户端直接从上游下载，不经过我们自己的服务器，也不校验签名（2026-12-17 决定）：
  * - yt-dlp：GitHub Release（yt-dlp/yt-dlp），onedir 包；

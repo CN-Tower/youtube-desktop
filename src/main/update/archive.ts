@@ -9,7 +9,7 @@ import { crc32, createInflateRaw, inflateRaw } from 'node:zlib'
 /**
  * 增量包和下载组件用到的两个文件格式，只实现用得到的部分：
  * - zip：scripts/after-build.js 生成的 update-<平台>-v<版本>.zip（里面只有 update.asar）；下载组件的 yt-dlp onedir 包和
- *   FFmpeg 包（extractZip，specs/download-videos.md 6.5）。支持 store、deflate，不支持 ZIP64 和加密
+ *   FFmpeg 包（extractZip，specs/2026-12-17-download-videos.md 6.5）。支持 store、deflate，不支持 ZIP64 和加密
  * - asar：读出 package.json、确认主进程入口存在，下载后先校验再落盘
  */
 
@@ -94,7 +94,7 @@ async function readEntry(zip: Buffer, e: CentralEntry): Promise<Buffer> {
 }
 
 /**
- * 从 zip 文件里流式取出几个文件到指定位置（下载组件，specs/download-videos.md 6.5）：只读中央目录和要取的条目，
+ * 从 zip 文件里流式取出几个文件到指定位置（下载组件，specs/2026-12-17-download-videos.md 6.5）：只读中央目录和要取的条目，
  * 不把整个 zip 读进内存（Windows 的 FFmpeg 整包约 206 MB，ffmpeg.exe 解压后约 173 MB）。逐个校验大小和 CRC32。
  * wanted 是 zip 内路径 → 输出文件，输出路径由调用方决定，不使用 zip 里的路径。可执行位按 mode 设置
  */

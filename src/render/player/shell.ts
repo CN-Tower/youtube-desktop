@@ -6,7 +6,7 @@ import { initBar } from './bar'
 import { initPlayerHeader } from './header'
 
 /**
- * 播放页里和页面内容无关的部分（specs/download-videos.md 11.3，从 player/index.ts 拆出）：
+ * 播放页里和页面内容无关的部分（specs/2026-12-17-download-videos.md 11.3，从 player/index.ts 拆出）：
  * 状态、header、悬浮条、小窗和悬浮窗布局、悬浮窗恢复和退出小窗的握手、startPaused、covered / hidden 暂停、客户端快捷键。
  * YouTube 播放页（player/index.ts）和本地播放页（player/local.ts）各提供一个媒体适配器。
  */

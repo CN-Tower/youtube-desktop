@@ -14,7 +14,7 @@ const NAV_BUTTONS: { id: NavAction; title: MessageKey; path: string }[] = [
   { id: 'reload', title: 'reload', path: ICONS.reload },
   { id: 'settings', title: 'clientSettings', path: ICONS.settingsOutline },
   { id: 'theme', title: 'switchToDarkTheme', path: ICONS.moon },
-  // 下载管理（specs/download-videos.md 9.2）：一直显示，点击打开下载管理 modal，进度环由 download/main-button.ts 画
+  // 下载管理（specs/2026-12-17-download-videos.md 9.2）：一直显示，点击打开下载管理 modal，进度环由 download/main-button.ts 画
   { id: 'downloads', title: 'downloadsShortcut', path: ICONS.downloadOutline },
 ]
 
@@ -30,7 +30,7 @@ export interface NavBar {
 }
 
 /**
- * 后退、前进、刷新、设置、主题五个按钮（docs 7.5），以及有下载记录时显示的下载按钮（specs/download-videos.md 9.2），增量包下载好之后设置按钮带小红点，并弹出更新提示。
+ * 后退、前进、刷新、设置、主题五个按钮（docs 7.5），以及有下载记录时显示的下载按钮（specs/2026-12-17-download-videos.md 9.2），增量包下载好之后设置按钮带小红点，并弹出更新提示。
  *
  * preload 顶层创建，`<html>` 一出现就放进浮动 header（#ytdc-header，位置与正式 header 里的按钮组相同），
  * 页面加载中、本地页面（启动页、网络错误提示页）、没有 masthead 的页面上按钮也一直可用。

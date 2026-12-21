@@ -1,5 +1,5 @@
 /**
- * 广告屏蔽的规则数据（specs/ad-block.md，代码注释里的"ad-block x.y"）。
+ * 广告屏蔽的规则数据（specs/2026-12-15-ad-block.md，代码注释里的"ad-block x.y"）。
  * 只放数据和纯函数：主世界 hook 读裁剪路径，主进程读网络规则，单元测试直接测这里。
  * 规则对照 uBlock Origin（uAssets）和 AdGuard 的 YouTube 规则整理，快照版本见 ad-block 附录 A。
  */

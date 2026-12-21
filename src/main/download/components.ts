@@ -42,7 +42,7 @@ import { ProcessRun } from './runner'
 import { describeError, downloadResumable, sha256File, TransferError } from './transfer'
 
 /**
- * 下载组件（docs/components.md，specs/download-videos.md 第 6 节，下文"download x.y"）：yt-dlp（onedir 包）和 FFmpeg（ffmpeg + ffprobe）。
+ * 下载组件（docs/components.md，specs/2026-12-17-download-videos.md 第 6 节，下文"download x.y"）：yt-dlp（onedir 包）和 FFmpeg（ffmpeg + ffprobe）。
  * 首次使用时下载，不打进安装包。直接从上游下载（yt-dlp 和 Windows 的 FFmpeg 来自 GitHub Release，macOS、Linux 的 FFmpeg
  * 来自 ffmpeg.martin-riedl.de），不经过我们自己的服务器，也不校验签名；每个文件按上游同一处发布的 SHA-256 校验，先校验后解压。
  * 来源表和地址解析在 src/shared/components.ts。

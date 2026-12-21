@@ -13,7 +13,7 @@ import Thumb from './Thumb.vue'
 import { isActive, refreshComponents, useComponents, useTasks } from './store'
 
 /**
- * 播放页的下载面板（specs/download-videos.md 9.1）。下载动作只由这里的按钮点击触发（隔离世界），
+ * 播放页的下载面板（specs/2026-12-17-download-videos.md 9.1）。下载动作只由这里的按钮点击触发（隔离世界），
  * 不经过主世界的 postMessage，页面脚本没有办法触发下载。
  * - 没下载过：画质列表。探测不阻塞下载：打开时立即显示所有画质，探测结果回来后再把不可用的画质置灰、补上体积；
  *   点"下载"后面板不关，换成下载中的样子；

@@ -318,14 +318,14 @@ async function setLaunchAtLogin(v: boolean) {
   if (r.ok) applySettings(r.settings)
 }
 
-// ---- 屏蔽广告（specs/ad-block.md）：切换后主进程重新加载页面，设置 modal 自动重新打开 ----
+// ---- 屏蔽广告（specs/2026-12-15-ad-block.md）：切换后主进程重新加载页面，设置 modal 自动重新打开 ----
 async function setAdBlock(v: boolean) {
   if (!settings.value || settings.value.adBlock === v) return
   const r = await jsb.invoke('settings:set', { adBlock: v })
   if (r.ok) applySettings(r.settings)
 }
 
-// ---- 老板键（specs/boss-key.md 第 9 节）----
+// ---- 老板键（specs/2026-12-15-boss-key.md 第 9 节）----
 const bossKey = computed<BossKeySettings>(() => settings.value?.bossKey ?? { enabled: true, accelerator: DEFAULT_BOSS_KEY })
 /** 正在录制组合键：按键由主进程截获，结果用 boss-key:capture 推过来 */
 const bossKeyRecording = ref(false)
@@ -540,7 +540,7 @@ function openLink(url: string) {
   void jsb.invoke('app:open-external', { url })
 }
 
-// ---- 下载（specs/download-videos.md 9.3）----
+// ---- 下载（specs/2026-12-17-download-videos.md 9.3）----
 const storage = ref<DownloadStorage | null>(null)
 const components = ref<ComponentsState | null>(null)
 const componentsBusy = ref(false)
@@ -1221,7 +1221,7 @@ const componentsChecked = computed(() => {
           </section>
         </section>
 
-        <!-- 下载（specs/download-videos.md 9.3） -->
+        <!-- 下载（specs/2026-12-17-download-videos.md 9.3） -->
         <section v-else-if="tab === 'download'" class="panel" role="tabpanel">
           <!-- 已下载的视频放在最上面：从设置进下载管理是最常用的操作 -->
           <section class="section">

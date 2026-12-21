@@ -16,7 +16,7 @@ export interface DownloadButtonTarget {
 }
 
 /**
- * 播放页 header 的下载按钮（specs/download-videos.md 9.1）：在固定、小窗、设置的左边，小窗和悬浮窗里不显示（header 整个隐藏）。
+ * 播放页 header 的下载按钮（specs/2026-12-17-download-videos.md 9.1）：在固定、小窗、设置的左边，小窗和悬浮窗里不显示（header 整个隐藏）。
  * 点击弹出下载面板；当前视频有任务进行中时按钮上显示进度环。YouTube 播放页和本地播放页（已下载的视频）都用它。
  * target 为空时不显示（只有播放列表、没有 v 的地址；本地播放页还没读到记录）。
  */

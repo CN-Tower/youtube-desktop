@@ -10,7 +10,7 @@ import { log } from './log'
 import { getMainWindow, mainContents } from './windows/main-window'
 
 /**
- * 老板键（specs/boss-key.md）：全局快捷键，隐藏当前显示着的全部窗口，再按一次恢复。
+ * 老板键（specs/2026-12-15-boss-key.md）：全局快捷键，隐藏当前显示着的全部窗口，再按一次恢复。
  * 开关和组合键在设置里改（boss-key 第 9 节），默认打开、Control+Shift+V（macOS 上是 ⌃，不是 ⌘）。
  */
 

@@ -26,7 +26,7 @@ import { initPlayerToTop } from './to-top'
 
 /**
  * 播放页（docs 8）。由 src/preload/player.ts 在 jsb 安装后调用。
- * 本地播放页（已下载的视频，specs/download-videos.md 11.3）交给 startLocalPlayerPage；
+ * 本地播放页（已下载的视频，specs/2026-12-17-download-videos.md 11.3）交给 startLocalPlayerPage；
  * about:blank（关闭后的播放页）和非 YouTube 页面不注入。
  * 状态、header、小窗 / 悬浮窗、客户端快捷键这些和页面内容无关的部分在 shell.ts，这里只放 YouTube 相关的部分。
  */
@@ -67,7 +67,7 @@ export function startPlayerPage() {
       ? (document.querySelector<HTMLVideoElement>(SEL.shortsVideo) ?? document.querySelector<HTMLVideoElement>(SEL.playerVideo))
       : (document.querySelector<HTMLVideoElement>(SEL.playerVideo) ?? document.querySelector<HTMLVideoElement>(SEL.shortsVideo))
 
-  // header 的下载按钮（specs/download-videos.md 9.1）
+  // header 的下载按钮（specs/2026-12-17-download-videos.md 9.1）
   let download: ReturnType<typeof createPlayerDownloadButton> | null = null
   let title = ''
 

@@ -224,7 +224,7 @@ export interface InvokeChannels {
   /** 兜底：手动导入 Cookie 请求头 */
   'account:import-cookies': { args: { header: string }; result: AccountTask }
   'account:sign-out': { args: void; result: void }
-  // ---- 视频下载（specs/download-videos.md 第 12 节）----
+  // ---- 视频下载（specs/2026-12-17-download-videos.md 第 12 节）----
   'download:components': { args: void; result: ComponentsState }
   /** 首次安装组件，进度通过 download:components-state 推送 */
   'download:install-components': { args: void; result: { ok: boolean } }

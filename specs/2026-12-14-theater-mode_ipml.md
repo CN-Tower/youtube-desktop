@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 状态 | 已实现，2026-12-14。macOS、Electron 45.6.1 下按方案第 7 节实测；未登录；Windows / Linux 未测 |
-| 对应方案 | [theater-mode.md](theater-mode.md)（下文"方案 x.y"） |
+| 对应方案 | [2026-12-14-theater-mode.md](2026-12-14-theater-mode.md)（下文"方案 x.y"） |
 | 代码编号 | 注释里的"theater x.y"指方案章节 |
 
 实现和方案一致：剧场模式铺满只改一条 CSS；右下角小播放器把 `#movie_player` fixed 到右下角，默认模式和剧场模式共用一条判断规则；X 键在原按键目标上派发 `t` 键。没有改主进程、IPC 契约和设置。
@@ -24,7 +24,7 @@
 | `docs/architecture.md` | 4.2 `player/` 模块说明；第 11 节 `[theater]` 日志；第 15 节依赖的 YouTube 非公开实现、自动化测试现状 |
 | `docs/youtube-desktop.md` | 8.9 快捷键表加 X、Esc 说明；8.11 回到顶部和小播放器的位置关系；附录 A 加剧场容器、剧场按钮 |
 | `CHANGELOG.md`、`README.md`、`README_zh-tw.md`、`README_en-us.md`、`app/README.md` | 新功能和快捷键 |
-| `specs/theater-mode.md`、`specs/theater-mode_changes.md`（本文件） | 方案和实现说明 |
+| `specs/2026-12-14-theater-mode.md`、`specs/2026-12-14-theater-mode_ipml.md`（本文件） | 方案和实现说明 |
 
 ## 2. 过程中的调整
 

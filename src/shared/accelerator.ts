@@ -2,7 +2,7 @@ import type { MessageKey } from './i18n'
 import type { Platform } from './ipc'
 
 /**
- * 全局快捷键的组合键（specs/boss-key.md 第 9 节）：Electron accelerator 字符串的解析、校验、录制和显示。
+ * 全局快捷键的组合键（specs/2026-12-15-boss-key.md 第 9 节）：Electron accelerator 字符串的解析、校验、录制和显示。
  * 只支持"修饰键 + 一个主键"。规范写法是 Control、Alt、Shift、Super 按固定顺序再接主键，如 Control+Shift+V。
  * Super 在 macOS 上是 ⌘，在 Windows / Linux 上是 Win 键（Electron 的约定），存一种写法三端都能注册。
  */

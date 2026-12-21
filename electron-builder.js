@@ -10,7 +10,7 @@
 
 // Electron fuses：有意不配置 electronFuses，runAsNode 保持默认的开启状态。
 // 视频下载把客户端自己的可执行文件（macOS 是 "<App> Helper"）带 ELECTRON_RUN_AS_NODE=1 交给 yt-dlp 当 JS 运行时，
-// 用来执行 YouTube 播放器脚本求签名（specs/download-videos.md 7.2，src/main/download/runtime.ts）。
+// 用来执行 YouTube 播放器脚本求签名（specs/2026-12-17-download-videos.md 7.2，src/main/download/runtime.ts）。
 // 关闭 runAsNode fuse 后下载会失效；真要加固，要先多加一个 QuickJS-ng 下载来源，改用它当 JS 运行时。
 
 // 产物文件名不带空格（productName 有空格）；mac 的 arm64、x64 分别打包，文件名要带 ${arch} 才不会互相覆盖。

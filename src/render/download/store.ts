@@ -4,7 +4,7 @@ import type { DownloadTask } from '../../shared/download'
 import { jsb } from '../shared/jsb'
 
 /**
- * 下载任务和组件状态（specs/download-videos.md 12）：同一个页面里的画质弹层、下载列表、管理页、header 按钮共用一份，
+ * 下载任务和组件状态（specs/2026-12-17-download-videos.md 12）：同一个页面里的画质弹层、下载列表、管理页、header 按钮共用一份，
  * 页面加载时读一次，之后跟随主进程推送。
  */
 const tasks = ref<DownloadTask[]>([])

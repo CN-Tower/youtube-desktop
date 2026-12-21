@@ -3,7 +3,7 @@ import { attachProgressRing } from './progress-ring'
 import { isActive, useTasks } from './store'
 
 /**
- * 主界面 masthead 的下载按钮（specs/download-videos.md 9.2）：在主题按钮后面，一直显示，点击打开下载管理 modal
+ * 主界面 masthead 的下载按钮（specs/2026-12-17-download-videos.md 9.2）：在主题按钮后面，一直显示，点击打开下载管理 modal
  * （点击由 masthead.ts 交给 index.ts）。有任务进行中时按钮上显示总进度环和进行中的数量。
  */
 export function attachMainDownloadProgress(button: HTMLButtonElement) {

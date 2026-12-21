@@ -1,4 +1,4 @@
-// 手柄方案的输入机制实测（specs/gamepad.md 3.1）：不需要真实手柄。
+// 手柄方案的输入机制实测（specs/2026-12-17-gamepad.md 3.1）：不需要真实手柄。
 // 检查 Gamepad API 在 youtube.com 上可用；页面内合成事件不产生用户激活、requestFullscreen 被拒；
 // 主进程 sendInputEvent 的按键 / 点击产生用户激活，k、j、l、←→、↑↓、mouseWheel 在播放页上的效果；首页卡片结构。
 // 用户激活只能用主进程的 executeJavaScript（userGesture 默认 false）测：Playwright 的 page.evaluate 带用户手势，

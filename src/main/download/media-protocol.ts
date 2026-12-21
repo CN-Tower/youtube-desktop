@@ -8,7 +8,7 @@ import { log } from '../log'
 import { playerSession } from '../session'
 
 /**
- * ytdc-media 协议（specs/download-videos.md 11.2）：本地播放页的 <video> 通过它读取已下载的文件，页面拿不到文件路径。
+ * ytdc-media 协议（specs/2026-12-17-download-videos.md 11.2）：本地播放页的 <video> 通过它读取已下载的文件，页面拿不到文件路径。
  *
  * - 协议在 app ready 之前登记为特权协议（MEDIA_SCHEME_PRIVILEGES，由 src/main/index.ts 统一调用
  *   protocol.registerSchemesAsPrivileged，整个应用只能调用一次）；

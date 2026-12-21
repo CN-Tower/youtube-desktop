@@ -24,7 +24,7 @@ export function isLocalPlayerPage() {
 }
 
 /**
- * 本地播放页（specs/download-videos.md 11.3）：播放页 webContents 加载 resources/local-player.html?id=<记录 ID>，
+ * 本地播放页（specs/2026-12-17-download-videos.md 11.3）：播放页 webContents 加载 resources/local-player.html?id=<记录 ID>，
  * preload 仍是 player.cjs。用 <video> 播放，文件通过 ytdc-media://play/<令牌> 读取，页面拿不到文件路径。
  * header、固定、小窗、悬浮窗、窗口模式切换都由 shell.ts 提供，和 YouTube 播放页一致；header 右侧也是下载按钮，
  * 点开的下载面板显示这条记录（封面、进度、"在线原视频"），没有底部信息栏，视频铺满 header 以下。

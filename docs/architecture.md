@@ -16,7 +16,7 @@ YouTube Desktop 是 YouTube 网页的桌面客户端。页面内容全部来自 
 - **窗口编排**：主窗口用于浏览，播放页用于播放，站外链接进内置浏览器，Google 登录进独立登录窗口。播放页和内置浏览器支持多窗口、单窗口两种承载方式。
 - **页面增强**：通过 preload 向 YouTube 页面注入客户端 UI，包括 header 适配、导航按钮、设置 modal、Windows 三键、播放页 header、小窗和悬浮窗；默认屏蔽广告（5.5）。
 - **会话与系统集成**：分区与 Cookie、代理、主题、语言、缩放、托盘、开机自启、日志和更新。
-- **视频下载**：yt-dlp 子进程下载、FFmpeg 合并，两者作为组件在首次使用时直接从上游（GitHub Release、ffmpeg.martin-riedl.de）下载，按上游的 SHA-256 校验，yt-dlp 自动跟随上游最新版；下载好的视频在主页面上的下载管理 modal 里管理，在播放页里播放（6.9、6.10，[specs/download-videos.md](../specs/download-videos.md)）。
+- **视频下载**：yt-dlp 子进程下载、FFmpeg 合并，两者作为组件在首次使用时直接从上游（GitHub Release、ffmpeg.martin-riedl.de）下载，按上游的 SHA-256 校验，yt-dlp 自动跟随上游最新版；下载好的视频在主页面上的下载管理 modal 里管理，在播放页里播放（6.9、6.10，[specs/2026-12-17-download-videos.md](../specs/2026-12-17-download-videos.md)）。
 
 ### 1.1 架构原则
 
@@ -191,7 +191,7 @@ flowchart BT
 | `windows/browser-host.ts` | `BrowserHost`（两种模式都在一个类里分支实现）、`BrowserManager` |
 | `windows/login-window.ts` | Google 登录窗口、登录完成判定、被拒绝时的兜底选项 |
 | `devtools.ts` | 开发模式：启动时读取、开发者工具快捷键和菜单项（方案 17.10） |
-| `boss-key.ts` | 老板键：按设置注册全局快捷键（默认 `Control+Shift+V`，可关闭、可自定义），隐藏 / 显示窗口，通知页面暂停 / 继续播放，设置页录制组合键（6.8，[specs/boss-key.md](../specs/boss-key.md)） |
+| `boss-key.ts` | 老板键：按设置注册全局快捷键（默认 `Control+Shift+V`，可关闭、可自定义），隐藏 / 显示窗口，通知页面暂停 / 继续播放，设置页录制组合键（6.8，[specs/2026-12-15-boss-key.md](../specs/2026-12-15-boss-key.md)） |
 | `adblock.ts` | 广告屏蔽的网络层：两个 YouTube 分区的 `webRequest.onBeforeRequest`，只拦 `main`、`player` 角色发出的广告上报（5.5） |
 | `analytics.ts` | 使用统计：隐藏的 GTM 页面（独立分区、虚构的 https 来源）、事件缓存与上报（[ga-analytics.md](ga-analytics.md)） |
 | `download/index.ts` | 视频下载的 `DownloadService`：任务队列、并发、去重、磁盘空间检查、进度推送节流、防休眠、系统通知、退出确认；`registerDownloadIpc()` 注册全部下载通道（6.9） |
@@ -414,7 +414,7 @@ flowchart TD
 
 ### 5.5 广告屏蔽
 
-设置 `adBlock`（默认打开）控制，方案见 [specs/ad-block.md](../specs/ad-block.md)（代码注释里的"ad-block x.y"）。广告数据在页面里删，不在主进程改响应：`webRequest` 改不了响应体，`protocol.handle` 接管 https 会让视频分片也经过主进程 JS。
+设置 `adBlock`（默认打开）控制，方案见 [specs/2026-12-15-ad-block.md](../specs/2026-12-15-ad-block.md)（代码注释里的"ad-block x.y"）。广告数据在页面里删，不在主进程改响应：`webRequest` 改不了响应体，`protocol.handle` 接管 https 会让视频分片也经过主进程 JS。
 
 ```mermaid
 flowchart TB
@@ -689,7 +689,7 @@ flowchart LR
 
 ### 6.8 老板键
 
-`boss-key.ts` 在 app ready 后按设置 `bossKey` 注册全局快捷键，默认打开、`Control+Shift+V`（三端都是 Control 键），设置 → 快捷键里可以关闭或换组合键。方案和取舍见 [specs/boss-key.md](../specs/boss-key.md)（代码注释里的"boss-key x.y"）。
+`boss-key.ts` 在 app ready 后按设置 `bossKey` 注册全局快捷键，默认打开、`Control+Shift+V`（三端都是 Control 键），设置 → 快捷键里可以关闭或换组合键。方案和取舍见 [specs/2026-12-15-boss-key.md](../specs/2026-12-15-boss-key.md)（代码注释里的"boss-key x.y"）。
 
 ```mermaid
 sequenceDiagram
@@ -720,7 +720,7 @@ sequenceDiagram
 
 ### 6.9 视频下载
 
-方案见 [specs/download-videos.md](../specs/download-videos.md)（代码注释里的"download x.y"），组件的来源、安装和更新见 [components.md](components.md)。下载引擎是 yt-dlp 子进程，FFmpeg 合并；页面不接触文件路径和子进程。
+方案见 [specs/2026-12-17-download-videos.md](../specs/2026-12-17-download-videos.md)（代码注释里的"download x.y"），组件的来源、安装和更新见 [components.md](components.md)。下载引擎是 yt-dlp 子进程，FFmpeg 合并；页面不接触文件路径和子进程。
 
 ```mermaid
 sequenceDiagram

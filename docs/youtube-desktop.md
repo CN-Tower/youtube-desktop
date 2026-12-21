@@ -63,8 +63,8 @@
 
 - 不重写 YouTube 页面，不替换播放器，不调用 YouTube Data API。
 - 不处理付费 / DRM 内容（见第 15 节）。
-- ~~不提供视频下载~~：2026-12-17 起支持下载视频（yt-dlp 子进程，组件在首次使用时下载），付费 / DRM 内容仍不处理，见 [specs/download-videos.md](../specs/download-videos.md)。
-- ~~不去广告~~：2026-12-15 起默认屏蔽广告，设置里可以关闭（17.11、[specs/ad-block.md](../specs/ad-block.md)）。
+- ~~不提供视频下载~~：2026-12-17 起支持下载视频（yt-dlp 子进程，组件在首次使用时下载），付费 / DRM 内容仍不处理，见 [specs/2026-12-17-download-videos.md](../specs/2026-12-17-download-videos.md)。
+- ~~不去广告~~：2026-12-15 起默认屏蔽广告，设置里可以关闭（17.11、[specs/2026-12-15-ad-block.md](../specs/2026-12-15-ad-block.md)）。
 - 不支持 Linux（技术上可行，一期不测试、不发布）。
 
 ## 3. 已验证的关键事实
@@ -501,7 +501,7 @@ html.ytdc-win ytd-masthead #container {
 - 三键所在区域必须从 masthead 的 `-webkit-app-region: drag` 拖拽区域里减掉，否则会被当成标题栏（没有 hover、按下变拖动窗口）。Chromium 不会减掉画在 masthead 图层之外的 fixed 元素的 no-drag，所以 `controls.css` 在 `ytd-masthead #container` 和本地页面的 `#ytdc-header` 上用 `::after` 挖了一块同尺寸的 no-drag 洞（`pointer-events: none`），三键挂载位置改为 `document.body`。
 - 最大化状态由主进程在 `maximize` / `unmaximize` 时通过 `window:state` 推送，用于切换最大化 / 还原图标。
 - 点击关闭按钮调用 `window:close`，按设置"关闭主窗口时"处理（11.1）。
-- 页面滚动条（2026-12-14）：macOS / Windows / Linux 统一改为经典滚动条，页面滚动条轨道从 header 下沿开始（主界面 64px、播放页 48px），thumb 不会进入 header；macOS 从覆盖式改成经典后页面窄 16px。原因、YouTube 的 `body` 伪元素行为和实测见 [specs/scrollbar-below-header.md](../specs/scrollbar-below-header.md)。
+- 页面滚动条（2026-12-14）：macOS / Windows / Linux 统一改为经典滚动条，页面滚动条轨道从 header 下沿开始（主界面 64px、播放页 48px），thumb 不会进入 header；macOS 从覆盖式改成经典后页面窄 16px。原因、YouTube 的 `body` 伪元素行为和实测见 [specs/2026-12-14-scrollbar-below-header.md](../specs/2026-12-14-scrollbar-below-header.md)。
 
 ### 7.5 header 按钮
 
@@ -896,7 +896,7 @@ Shorts 默认在主窗口内浏览和播放：
 
 - 主界面：B / Ctrl+Tab 切换主窗口与播放页；后退 / 前进（macOS `⌘[` / `⌘]`，Windows `Alt+←` / `Alt+→`）；刷新（macOS `⌘R`，Windows `Ctrl+R` / `F5`）；macOS 另有 `⌘,` 打开设置；窗口缩放：Ctrl（macOS 为 `⌘`）+ `-` / `+` / `0` 缩小、放大、恢复 100%。
 - 播放页：A / B / Ctrl+Tab 回到主界面；S 小窗播放 / 恢复；Esc 退出小窗（播放器全屏时交给 YouTube）。
-- 全局：老板键，隐藏 / 显示所有窗口，隐藏时暂停播放。默认 Ctrl+Shift+V（三端都是 Control 键），这一组可以关闭、点"修改"后按下新的组合键（方案见 [specs/boss-key.md](../specs/boss-key.md) 第 9 节）。
+- 全局：老板键，隐藏 / 显示所有窗口，隐藏时暂停播放。默认 Ctrl+Shift+V（三端都是 Control 键），这一组可以关闭、点"修改"后按下新的组合键（方案见 [specs/2026-12-15-boss-key.md](../specs/2026-12-15-boss-key.md) 第 9 节）。
 - 输入框、搜索框内不响应单字母快捷键；Ctrl+Tab 由主进程处理，输入时也生效（7.11、8.9）。
 - 主界面、播放页：G 最大化 / 退出最大化（7.16）。
 
@@ -1245,7 +1245,7 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 - 按钮和容器复用 `fixed-buttons.css` 里的基础样式（44×44 圆形、`html[dark]` 配色），位置在右、下各 24px；按钮隐藏时容器不占位置。
 - 小窗（`html.ytdc-mini`）、悬浮窗（`html.ytdc-float`）、播放器全屏（`html.ytdc-html-fullscreen`）时整组隐藏。
 - 在 `window` 捕获阶段监听 `scroll`，另在 `yt-navigate-finish` 时重算，单页应用切换视频后滚动位置归零也能正确隐藏。
-- 播放器整块滚出可视区后（默认模式、剧场模式都是），右下角小播放器放在这个按钮上方（`bottom: 84px`，右边缘对齐），不遮挡按钮（[specs/theater-mode.md](../specs/theater-mode.md) 4.2）。
+- 播放器整块滚出可视区后（默认模式、剧场模式都是），右下角小播放器放在这个按钮上方（`bottom: 84px`，右边缘对齐），不遮挡按钮（[specs/2026-12-14-theater-mode.md](../specs/2026-12-14-theater-mode.md) 4.2）。
 
 ## 9. 窗口模式
 
@@ -1990,7 +1990,7 @@ Windows 相关的用例都没有测（这台机器是 Mac），包括三键、�
 
 ### 17.11 屏蔽广告（2026-12-15）
 
-推翻 2.4 的"不去广告"：设置"通用"分组新增"广告 → 屏蔽广告"（`adBlock`，默认打开）。技术方案、调研和实测结论见 [specs/ad-block.md](../specs/ad-block.md)，改动清单见 [specs/ad-block_changes.md](../specs/ad-block_changes.md)。
+推翻 2.4 的"不去广告"：设置"通用"分组新增"广告 → 屏蔽广告"（`adBlock`，默认打开）。技术方案、调研和实测结论见 [specs/2026-12-15-ad-block.md](../specs/2026-12-15-ad-block.md)，改动清单见 [specs/2026-12-15-ad-block_ipml.md](../specs/2026-12-15-ad-block_ipml.md)。
 
 - 做法和 uBlock Origin、AdGuard 的主线一致：preload 顶层用 `executeInMainWorld` 在 YouTube 脚本之前包装主世界的 `JSON.parse` 等函数，删掉 player 响应里的 `adPlacements`、`adSlots`、`playerAds`、`adBreakHeartbeatParams`；CSS 隐藏信息流广告位；播放器仍进入 `ad-showing` 时把广告拖到结尾并写日志；主进程拦掉广告上报请求。
 - 不伪造请求参数、不伪装 UA 和指纹（16.1 的原则不变），所以插在视频流里的广告（SSAP）和播放前的假缓冲屏蔽不了。

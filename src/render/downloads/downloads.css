@@ -1,5 +1,5 @@
 /*
- * 下载管理（specs/download-videos.md 10.3）：主页面上的 modal，和设置 modal 一样挂在 closed Shadow DOM 里，宿主的 data-theme
+ * 下载管理（specs/2026-12-17-download-videos.md 10.3）：主页面上的 modal，和设置 modal 一样挂在 closed Shadow DOM 里，宿主的 data-theme
  * 跟随 html[dark]。按钮、进度条、任务行等公共样式在 src/render/download/download.css，这里只放 modal 布局、卡片网格、菜单和确认框。
  */
 :host {

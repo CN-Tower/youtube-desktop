@@ -4,7 +4,7 @@
 | --- | --- |
 | 状态 | 已实现，2026-12-14。macOS 上直接验证（改用经典滚动条）；Windows 用 `YTDC_UI_PLATFORM=win32` 预览验证；Windows 真机、Linux 未实测 |
 | 读者 | YouTube Desktop 的开发和评审者。默认已读过 [docs/architecture.md](../docs/architecture.md) |
-| 关联文档 | [docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"）、[scrollbar-below-header_changes.md](scrollbar-below-header_changes.md)（改动清单和实测结果） |
+| 关联文档 | [docs/youtube-desktop.md](../docs/youtube-desktop.md)（文中"方案 x.y"）、[2026-12-14-scrollbar-below-header_ipml.md](2026-12-14-scrollbar-below-header_ipml.md)（改动清单和实测结果） |
 | 本文编号 | 代码注释引用本文时写"scrollbar x.y" |
 
 **结论**：主界面和播放页的页面滚动条是浏览器画的根滚动条，天然占满整个视口高度，固定 header 盖不住它。Chromium 支持用 `::-webkit-scrollbar-track` 的 `margin-top` 把轨道（和 thumb 的可移动范围）整体下移；主界面下移 64px、播放页下移 48px，轨道上方的 16px 用 header 底色填掉，滚动条看起来就从 header 下沿开始。同时覆盖 YouTube 在 `html` 上设置的 `scrollbar-color`，让滚动条回到 `::-webkit-scrollbar` 的自定义样式（YouTube 自己的 thumb 样式保留）。全部改动是 CSS 加两处 `insertCSS`，不改主进程、IPC 和设置。
@@ -330,7 +330,7 @@ html body::-webkit-scrollbar-thumb {
 | `src/render/shared/css/player.css` | 播放页轨道顶部 48px、轨道上方 `#f8f8f8` / `#1a1a1a`；全屏、小窗、悬浮窗清零 |
 | `src/render/main/index.ts` | 顶层 `insertCSS(scrollbarCss)` |
 | `src/render/player/index.ts` | 顶层 `insertCSS(scrollbarCss)` |
-| `specs/scrollbar-below-header.md`、`specs/scrollbar-below-header_changes.md`（本文件和实现说明） | 方案、实测和改动清单 |
+| `specs/2026-12-14-scrollbar-below-header.md`、`specs/2026-12-14-scrollbar-below-header_ipml.md`（本文件和实现说明） | 方案、实测和改动清单 |
 | `CHANGELOG.md` | 未发布版本的 Bug 修复 |
 | `.claude/skills/drive-player-page/scenario-scrollbar.mjs`、`check-scrollbar-pixels.py`、`SKILL.md` | 可重复的滚动条验证场景和像素断言 |
 | `.claude/skills/drive-player-page/scenario-theater.mjs` | 右边缘断言从 `innerWidth` 改为 `clientWidth`，适配经典滚动条 |
@@ -375,7 +375,7 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs \
 | 播放页全屏 | 不显示滚动条（`clientWidth === innerWidth`） | — | 通过 |
 | 播放页小窗（悬浮窗同规则） | 不显示滚动条 | — | 通过（小窗实测） |
 
-实测细节见 [scrollbar-below-header_changes.md](scrollbar-below-header_changes.md)。
+实测细节见 [2026-12-14-scrollbar-below-header_ipml.md](2026-12-14-scrollbar-below-header_ipml.md)。
 
 ### 6.3 未验证
 

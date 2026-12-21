@@ -50,7 +50,7 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode s
 
 ## 剧场模式场景
 
-`scenario-theater.mjs` 对应 `specs/theater-mode.md` 第 7 节。第 9 节在按 S 进入小窗前后按帧采样 `ytdc-mini`、header 可见性和视频是否铺满，确认 header 没有在小窗里露出过、顶部也没有空出页面底色（主进程要先推 `player:state` 再缩放窗口，期间 `shrinking` 让视频 cover 铺满；2026-12 修复的 header 闪现和空白回归）；按 Esc 退出小窗也按帧采样 `ytdc-mini-exiting`，确认页面先隐藏、隐藏覆盖窗口和布局的切换，退出后隐藏类已移除。改了 `src/render/player/theater.ts`、`corner-player.ts`、`player.css` 的剧场和小播放器部分、播放页快捷键之后，单窗口、多窗口各跑一次，再加 `--zoom 125 --theme dark --size 1400x900` 跑一次：
+`scenario-theater.mjs` 对应 `specs/2026-12-14-theater-mode.md` 第 7 节。第 9 节在按 S 进入小窗前后按帧采样 `ytdc-mini`、header 可见性和视频是否铺满，确认 header 没有在小窗里露出过、顶部也没有空出页面底色（主进程要先推 `player:state` 再缩放窗口，期间 `shrinking` 让视频 cover 铺满；2026-12 修复的 header 闪现和空白回归）；按 Esc 退出小窗也按帧采样 `ytdc-mini-exiting`，确认页面先隐藏、隐藏覆盖窗口和布局的切换，退出后隐藏类已移除。改了 `src/render/player/theater.ts`、`corner-player.ts`、`player.css` 的剧场和小播放器部分、播放页快捷键之后，单窗口、多窗口各跑一次，再加 `--zoom 125 --theme dark --size 1400x900` 跑一次：
 
 ```bash
 for mode in single multi; do
@@ -62,7 +62,7 @@ done
 
 ## 广告屏蔽场景
 
-`scenario-adblock.mjs` 对应 `specs/ad-block.md` 第 10.2 节：依次打开 8 个热门视频（冷启动，走 `ytInitialPlayerResponse`），再点一个推荐视频（站内跳转，走 `/youtubei/v1/player`），检查：
+`scenario-adblock.mjs` 对应 `specs/2026-12-15-ad-block.md` 第 10.2 节：依次打开 8 个热门视频（冷启动，走 `ytInitialPlayerResponse`），再点一个推荐视频（站内跳转，走 `/youtubei/v1/player`），检查：
 
 - 主页面和播放页的 `JSON.parse` 已被包装、广告位样式已注入；
 - 每个视频起播阶段按 250ms 采样，`#movie_player` 没有进入 `ad-showing`；
@@ -92,7 +92,7 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs \
 
 ## 老板键场景
 
-`scenario-boss-key.mjs` 对应 `specs/boss-key.md` 第 6.2 节：播放中隐藏 → 窗口全部隐藏、视频暂停且不前进；显示 → 窗口恢复、视频继续；用户自己暂停的保持暂停；隐藏期间从别的入口叫回来（显示主窗口并发出 `browser-window-focus`）也恢复；单窗口模式下浏览器页盖住和老板键叠加，关闭浏览器页后才继续；最后在主界面打开一个 Shorts，检查隐藏时暂停、显示后继续。
+`scenario-boss-key.mjs` 对应 `specs/2026-12-15-boss-key.md` 第 6.2 节：播放中隐藏 → 窗口全部隐藏、视频暂停且不前进；显示 → 窗口恢复、视频继续；用户自己暂停的保持暂停；隐藏期间从别的入口叫回来（显示主窗口并发出 `browser-window-focus`）也恢复；单窗口模式下浏览器页盖住和老板键叠加，关闭浏览器页后才继续；最后在主界面打开一个 Shorts，检查隐藏时暂停、显示后继续。
 
 ```bash
 for mode in single multi; do
@@ -105,7 +105,7 @@ done
 
 ### 老板键设置场景
 
-`scenario-boss-key-settings.mjs` 对应 `specs/boss-key.md` 9.7：开关、改组合键、不能用的组合键的错误原因、被占用时不保存并恢复原来的注册、在设置 modal 里录制（Esc 取消、先被拒绝再录到可用的、录制中按缩放快捷键不缩放）、恢复默认。不需要打开视频的步骤，但沿用 `run.mjs` 的启动流程。
+`scenario-boss-key-settings.mjs` 对应 `specs/2026-12-15-boss-key.md` 9.7：开关、改组合键、不能用的组合键的错误原因、被占用时不保存并恢复原来的注册、在设置 modal 里录制（Esc 取消、先被拒绝再录到可用的、录制中按缩放快捷键不缩放）、恢复默认。不需要打开视频的步骤，但沿用 `run.mjs` 的启动流程。
 
 ```bash
 YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode single \
@@ -123,9 +123,9 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode s
 
 - **真实按键要"辅助功能"权限**：`osascript ... keystroke` 需要终端（或 VS Code）在"系统设置 → 隐私与安全性 → 辅助功能"里有权限，没有时报错退出。
 - **全局快捷键同一时间只有一个进程能注册**：已经有一个开发实例在跑时，测试实例注册失败，第 0 步的"已注册"为 `FAIL`，其余步骤用 `__ytdcBossKey` 照常验证。反过来，测试实例跑着时 ⌃⇧V 被它占用，在别的应用里按会隐藏测试实例。
-- **"别的入口叫回来"是模拟的**：真实路径是系统激活应用、窗口获得焦点，脚本为了不抢前台，用 `showInactive()` 加手动 `app.emit('browser-window-focus')` 代替。系统激活后确实会发这个事件，`specs/boss-key.md` 第 4 节有实测。
+- **"别的入口叫回来"是模拟的**：真实路径是系统激活应用、窗口获得焦点，脚本为了不抢前台，用 `showInactive()` 加手动 `app.emit('browser-window-focus')` 代替。系统激活后确实会发这个事件，`specs/2026-12-15-boss-key.md` 第 4 节有实测。
 - **判断在播放要看 `currentTime` 前进**：只看 `paused` 会被 YouTube 起播阶段的状态骗到，场景按 1.5s 内 `currentTime` 是否前进判断。
-- **全屏没有覆盖**：全屏会切换桌面空间，影响正在用电脑的人。全屏下的老板键按 `specs/boss-key.md` 6.3 手工验证。
+- **全屏没有覆盖**：全屏会切换桌面空间，影响正在用电脑的人。全屏下的老板键按 `specs/2026-12-15-boss-key.md` 6.3 手工验证。
 
 ## 最大化快捷键场景
 
@@ -159,7 +159,7 @@ done
 
 ## 页面滚动条场景
 
-`scenario-scrollbar.mjs` 对应 `specs/scrollbar-below-header.md` 第 6.2 节。所有平台（macOS / Windows / Linux）现在都统一使用经典滚动条，macOS 上直接跑：
+`scenario-scrollbar.mjs` 对应 `specs/2026-12-14-scrollbar-below-header.md` 第 6.2 节。所有平台（macOS / Windows / Linux）现在都统一使用经典滚动条，macOS 上直接跑：
 
 ```bash
 YTDC_PROXY=<代理地址> \
@@ -189,7 +189,7 @@ python3 .claude/skills/drive-player-page/check-scrollbar-pixels.py /tmp/scrollba
 
 ## 手柄输入机制场景
 
-`scenario-gamepad-input.mjs` 对应 `specs/gamepad.md` 3.1，不需要真实手柄。它检查手柄方案依赖的几条事实：`navigator.getGamepads()` 在主页面、播放页可用（不需要会话权限）；页面里派发的 `keydown`、`element.click()` 不产生用户激活，这时 `requestFullscreen()` 被拒；主进程 `sendInputEvent` 的按键和点击产生用户激活；k、j、l、← / →、↑ / ↓（焦点在 `body` 和 `#movie_player` 两种情况）、点击播放按钮、`mouseWheel` 在播放页上的效果；首页卡片里有哪些可点元素。YouTube 改了快捷键、Electron 升级之后，或手柄功能的可信输入出问题时跑一次：
+`scenario-gamepad-input.mjs` 对应 `specs/2026-12-17-gamepad.md` 3.1，不需要真实手柄。它检查手柄方案依赖的几条事实：`navigator.getGamepads()` 在主页面、播放页可用（不需要会话权限）；页面里派发的 `keydown`、`element.click()` 不产生用户激活，这时 `requestFullscreen()` 被拒；主进程 `sendInputEvent` 的按键和点击产生用户激活；k、j、l、← / →、↑ / ↓（焦点在 `body` 和 `#movie_player` 两种情况）、点击播放按钮、`mouseWheel` 在播放页上的效果；首页卡片里有哪些可点元素。YouTube 改了快捷键、Electron 升级之后，或手柄功能的可信输入出问题时跑一次：
 
 ```bash
 YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode single \
@@ -214,4 +214,4 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode s
 - **`elementFromPoint` 查遮挡**：`position: fixed` 的元素在祖先的层叠上下文里，`z-index` 再高也可能被页面内容盖住，几何正确不代表看得见、点得到。验证浮层要同时查命中元素。
 - **多窗口模式偶尔拿不到推荐视频链接**（推荐列表还没加载），对应项输出 `SKIP`，不算失败。
 - **`[nav] fallback will-navigate hit (main → video)` 告警是脚本自己造成的**：脚本在主页面用 `location.href` 整页跳转到视频，绕过了站内路由 hook，由主进程兜底分流。
-- **打开下一个视频不保留剧场模式**：`syncPlayerSession()` 会清掉播放页分区的 `wide` Cookie（`specs/theater-mode.md` 8.1）。场景只在同一个播放页里测。
+- **打开下一个视频不保留剧场模式**：`syncPlayerSession()` 会清掉播放页分区的 `wide` Cookie（`specs/2026-12-14-theater-mode.md` 8.1）。场景只在同一个播放页里测。

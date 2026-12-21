@@ -9,7 +9,7 @@ const TITLE_GAP = 80
 
 /**
  * 播放页 48px header（docs 8.3）：左侧回到主界面、后退 / 前进 / 刷新（单窗口模式在"关闭当前页"右边），中间标题，右侧固定、小窗，Windows 再加三键。
- * extra 是固定按钮左边的按钮：YouTube 播放页为下载，本地播放页为在线观看（specs/download-videos.md 9.1、11.3）。
+ * extra 是固定按钮左边的按钮：YouTube 播放页为下载，本地播放页为在线观看（specs/2026-12-17-download-videos.md 9.1、11.3）。
  */
 export function initPlayerHeader(opts: { extra?: HTMLElement[] } = {}) {
   const home = h('button', { class: 'ytdc-ph-home', type: 'button', title: t('backToMainShortcut'), 'aria-label': t('backToMain') }, icon(ICONS.home, 20), t('backToMain'))

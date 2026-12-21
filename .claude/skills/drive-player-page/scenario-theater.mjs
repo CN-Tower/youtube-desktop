@@ -1,4 +1,4 @@
-// 剧场模式和右下角小播放器的验证场景（specs/theater-mode.md 第 7 节）：
+// 剧场模式和右下角小播放器的验证场景（specs/2026-12-14-theater-mode.md 第 7 节）：
 // 默认模式的右下角小播放器、剧场模式铺满、X 键、剧场模式的右下角小播放器、与小窗的切换。
 // page.evaluate 跑在页面主世界，能读 DOM 和计算样式，读不到 preload 里的变量
 export async function run({ player, sleep, ev, check, shot, setSize }) {

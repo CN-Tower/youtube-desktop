@@ -5,7 +5,7 @@ description: 后台启动 YouTube Desktop，驱动视频下载功能的完整流
 
 # 验证视频下载
 
-对应 [specs/download-videos.md](../../../specs/download-videos.md) 第 17 节的手工与自动化用例。场景复用 `drive-player-page` 的启动脚本（`../drive-player-page/run.mjs`）：它后台启动应用、从主界面打开一个视频到播放页，再把 Playwright 的页面交给场景模块。
+对应 [specs/2026-12-17-download-videos.md](../../../specs/2026-12-17-download-videos.md) 第 17 节的手工与自动化用例。场景复用 `drive-player-page` 的启动脚本（`../drive-player-page/run.mjs`）：它后台启动应用、从主界面打开一个视频到播放页，再把 Playwright 的页面交给场景模块。
 
 ## 前提
 
