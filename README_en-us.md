@@ -105,7 +105,7 @@ Switch modes in Settings at any time. The current video continues from the same 
 <img src="docs/screenshots/settings-en.png" alt="YouTube Desktop settings" />
 
 - **Theme**: the main window follows the system, or stays light or dark. The player can have its own theme.
-- **Interface language**: Simplified Chinese, Traditional Chinese and English. Pages reload automatically after switching, no restart needed.
+- **Interface language**: Simplified Chinese, Traditional Chinese and English. On first launch it follows the system language, falling back to Simplified Chinese when the system language is none of these. Pages reload automatically after switching, no restart needed.
 - **Zoom**: ten steps from 50% to 200%, adjustable with shortcuts.
 - **Proxy**: use system proxy settings, no proxy, or a custom HTTP / HTTPS / SOCKS5 proxy. When YouTube can't be reached, a network error page lets you open the network settings and change the proxy right there ("Custom" is preselected).
 - **System integration**: launch at login; a tray icon from startup (macOS menu bar / Windows notification area / Linux system tray); hide to tray or quit when closing the main window; a boss key (Ctrl+Shift+V by default, customizable) that hides every window and pauses playback; disable GPU acceleration if you see black screens or flicker.

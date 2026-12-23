@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import en from '../../src/shared/i18n/en.json' with { type: 'json' }
 import zh from '../../src/shared/i18n/zh.json' with { type: 'json' }
 import zhTW from '../../src/shared/i18n/zh-TW.json' with { type: 'json' }
-import { isLanguage, LANGUAGES, prefValueWithLanguage, translate } from '../../src/shared/i18n'
+import { detectLanguage, isLanguage, LANGUAGES, prefValueWithLanguage, translate } from '../../src/shared/i18n'
 import { applySettingsPatch, DEFAULT_SETTINGS, normalizeSettings } from '../../src/shared/settings'
 
 test('every message table has the same keys as zh.json', () => {
@@ -36,4 +36,19 @@ test('settings accept and persist zh-TW', () => {
   const bad = applySettingsPatch(DEFAULT_SETTINGS, { language: 'ja' })
   expect(bad.ok).toBe(false)
   if (!bad.ok) expect(translate('zh-TW', bad.error)).toBe('語言選項不正確')
+})
+
+test('detectLanguage picks the first supported system language, defaulting to zh', () => {
+  expect(detectLanguage(['en-US', 'zh-Hans-CN'])).toBe('en')
+  expect(detectLanguage(['en-GB'])).toBe('en')
+  expect(detectLanguage(['zh-Hans-CN'])).toBe('zh')
+  expect(detectLanguage(['zh-CN'])).toBe('zh')
+  expect(detectLanguage(['zh_SG'])).toBe('zh')
+  expect(detectLanguage(['zh-Hant-TW'])).toBe('zh-TW')
+  expect(detectLanguage(['zh-HK'])).toBe('zh-TW')
+  expect(detectLanguage(['zh-Hant'])).toBe('zh-TW')
+  expect(detectLanguage(['zh-Hans-HK'])).toBe('zh')
+  expect(detectLanguage(['ja-JP', 'en-US'])).toBe('en')
+  expect(detectLanguage(['ja-JP', 'fr-FR'])).toBe('zh')
+  expect(detectLanguage([])).toBe('zh')
 })

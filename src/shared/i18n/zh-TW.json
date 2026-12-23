@@ -23,7 +23,7 @@
   "graphics": "圖形",
   "disableGpu": "停用 GPU 加速",
   "disableGpuDesc": "關閉硬體加速，重新啟動用戶端後生效；可用於排查畫面破碎、黑畫面等問題。",
-  "language": "語言",
+  "language": "語言/Language",
   "clientLanguage": "用戶端語言",
   "theme": "主題",
   "mainTheme": "主介面主題",

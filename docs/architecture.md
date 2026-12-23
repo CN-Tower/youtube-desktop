@@ -852,7 +852,7 @@ flowchart LR
 | --- | --- | --- |
 | 主界面主题 | `mainTheme`（跟随系统 / 浅色 / 深色）+ `nativeTheme` | 写入主分区 `PREF.f6`（深色 `400`，浅色 `80000`）后重新加载；同时设置窗口底色（`#0f0f0f` / `#ffffff`）。本地页面在加载时通过同步通道 `app:main-theme` 读取主题（完整导航后仍是新值，`additionalArguments` 是窗口创建时的旧值）。播放窗口主题为跟随主窗口时，播放页和内置浏览器 header 跟着变 |
 | 播放页主题 | `playerTheme`（跟随主界面 / 浅色 / 深色） | 写入播放页分区 `PREF.f6`，按原进度重新加载。只改 `html[dark]` 会让 YouTube 组件样式不一致，所以必须走 Cookie。内置浏览器 header（本地壳页）也用这个设置，直接切换 `html[dark]` 和底色 |
-| 语言 | `language`（`zh` / `zh-TW` / `en`） | 两个分区的 Accept-Language 和 `PREF.hl`；客户端文案由 preload 在页面加载时通过同步通道读取，切换后重新加载页面即可，不需要重启 |
+| 语言 | `language`（`zh` / `zh-TW` / `en`），配置里没有时按 `app.getPreferredSystemLanguages()` 用 `detectLanguage()` 选择（都不支持时为 `zh`）并写回配置 | 两个分区的 Accept-Language 和 `PREF.hl`；客户端文案由 preload 在页面加载时通过同步通道读取，切换后重新加载页面即可，不需要重启 |
 | 广告屏蔽 | `adBlock`（默认打开） | preload 在页面加载时通过同步通道 `app:adblock` 读取，打开时在页面脚本之前安装主世界 hook 和样式；切换后重新加载页面（5.5） |
 | 缩放 | `zoom`（50% 到 200%，共 10 档） | 每个 webContents 调用 `setZoomFactor`，导航后再校正一次。按 DIP 写死的值（窗口最小尺寸、交通灯位置）由 `zoom.ts` 换算；页面通过 `--ytdc-zoom` 预留交通灯空间 |
 

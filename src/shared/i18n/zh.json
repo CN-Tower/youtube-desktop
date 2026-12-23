@@ -23,7 +23,7 @@
   "graphics": "图形",
   "disableGpu": "禁用GPU加速",
   "disableGpuDesc": "关闭硬件加速，重启客户端后生效；可用于排查花屏、黑屏等问题。",
-  "language": "语言",
+  "language": "语言/Language",
   "clientLanguage": "客户端语言",
   "theme": "主题",
   "mainTheme": "主界面主题",

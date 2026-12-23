@@ -1,3 +1,5 @@
+import { app } from 'electron'
+import { detectLanguage, isLanguage } from '../shared/i18n'
 import { applySettingsPatch, normalizeSettings, type Settings, type WindowMode } from '../shared/settings'
 import type { SettingsSetResult } from '../shared/ipc'
 import { IS_MAC } from './env'
@@ -18,6 +20,12 @@ class SettingsService {
     if (IS_MAC && (!raw || raw.version !== 2) && settings.closeMainWindow === 'quit') {
       settings.closeMainWindow = 'tray'
       log.info('[settings] migrated macOS closeMainWindow to tray')
+    }
+    // 配置里没有有效的语言（新安装、旧配置）时按系统语言选择，之后存进配置，不再跟随系统变化
+    if (!isLanguage(raw?.language)) {
+      const system = app.getPreferredSystemLanguages()
+      settings.language = detectLanguage(system)
+      log.info('[settings] language from system:', system.join(',') || '(none)', '->', settings.language)
     }
     this.current = settings
     getStore().set('settings', settings)

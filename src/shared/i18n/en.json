@@ -23,7 +23,7 @@
   "graphics": "Graphics",
   "disableGpu": "Disable GPU acceleration",
   "disableGpuDesc": "Turn off hardware acceleration. Takes effect after restart; useful for troubleshooting graphics glitches or black screens.",
-  "language": "Language",
+  "language": "Language/语言",
   "clientLanguage": "Client language",
   "theme": "Theme",
   "mainTheme": "Main interface theme",
