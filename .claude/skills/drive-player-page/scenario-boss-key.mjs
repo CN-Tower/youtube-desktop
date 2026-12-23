@@ -94,6 +94,30 @@ export async function run({ app, main, player, sleep, ev, check, opt, dataDir })
   check('别的入口叫回来：视频继续播放', s.playing, s)
   check('别的入口叫回来：写了日志', /\[boss\] app brought back while hidden/.test(logText()))
 
+  // 4b. 主窗口隐藏到托盘、没有看得见的窗口时按老板键：显示主窗口（和点托盘图标一样），不进入隐藏状态。
+  // 把全部窗口 hide() 模拟"关闭主窗口时隐藏到托盘"（多窗口模式下播放窗口也一起藏起来）
+  await app.evaluate(({ BrowserWindow }) => { for (const w of BrowserWindow.getAllWindows()) w.hide() })
+  await sleep(500)
+  await toggle()
+  await sleep(1000)
+  ws = await windows()
+  check('托盘里按老板键：主窗口显示出来', ws.find((w) => w.id === mainId)?.visible === true, ws)
+  check('托盘里按老板键：写了日志', /\[boss\] no window shown, showing main window/.test(logText()))
+  // 没有进入隐藏状态：再按一次是正常的隐藏
+  await toggle()
+  await sleep(1000)
+  ws = await windows()
+  check('之后再按：正常隐藏主窗口', ws.find((w) => w.id === mainId)?.visible === false, ws)
+  await toggle()
+  await sleep(1000)
+  // 把 4b 藏起来的其它窗口放回来，后面的步骤还要用播放页
+  await app.evaluate(({ BrowserWindow }, ids) => {
+    for (const w of BrowserWindow.getAllWindows()) if (ids.includes(w.id) && !w.isVisible()) w.showInactive()
+  }, shown)
+  await sleep(1000)
+  ws = await windows()
+  check('4b 结束：窗口恢复到之前的状态', shown.every((id) => ws.find((w) => w.id === id)?.visible), ws)
+
   // 5. 单窗口模式：被内置浏览器页盖住（docs 9.3）和老板键两个暂停原因叠加，全部解除后才继续
   if (opt.mode === 'single') {
     await ev(player, () => window.open('https://example.com/'))

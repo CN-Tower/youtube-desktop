@@ -712,7 +712,7 @@ sequenceDiagram
 ```
 
 - 隐藏期间任何窗口获得焦点（托盘、Dock、⌘Tab、任务栏、第二个实例、启动参数打开视频）都按"显示"处理：其余窗口一起恢复，播放继续。监听的是 `app` 的 `browser-window-focus`，不是窗口的 `show`：macOS 上窗口被遮挡、露出时 Electron 也会发 `show` / `hide`。
-- 只隐藏按下时可见的窗口；最小化的窗口保持最小化，托盘里的主窗口不会被老板键叫出来。
+- 只隐藏按下时可见的窗口；最小化的窗口保持最小化。按下时一个看得见的窗口都没有（主窗口在托盘里、窗口都最小化了）时不进入隐藏状态，而是和点托盘图标一样显示主窗口。
 - 页面在隐藏期间重新加载（例如跟随系统的主题变化）时，播放页由 `player:state`、主页面由 dom-ready 时补发的 `main:hidden` 拿到状态，自动播放也会被暂停。
 - **设置**（boss-key 第 9 节）：组合键存 Electron accelerator 的规范写法（`src/shared/accelerator.ts`，⌘ / Win 键写 `Super`），解析、规则、显示都在这个纯函数模块里。`settings:set` 改到 `bossKey` 时，`index.ts` 的 `setSettings()` 先注册新的组合键，注册不上（Windows / Linux 上被其它应用占用）就恢复原来的、不保存，返回错误给设置页。启动时注册失败由 `AppInfo.bossKeyActive` 告诉设置页。macOS 上和其它应用重复时注册不会失败，两边都会响应。
 - **录制组合键**：设置页发 `boss-key:record(true)`，主进程注销老板键，在主页面的 `before-input-event` 最前面截获按键（`preventDefault()` 挡住页面和应用菜单快捷键），按键结果用 `boss-key:capture` 推回；录到可用的组合键后页面再走 `settings:set` 保存。客户端自己在主进程处理的快捷键（Ctrl+Tab、缩放、开发者工具、Windows 导航键）检查 `e.defaultPrevented` 后跳过。Esc、取消、主窗口失焦、关闭设置时结束录制并恢复注册。

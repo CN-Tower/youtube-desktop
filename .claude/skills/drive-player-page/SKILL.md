@@ -92,7 +92,7 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs \
 
 ## 老板键场景
 
-`scenario-boss-key.mjs` 对应 `specs/2026-12-15-boss-key.md` 第 6.2 节：播放中隐藏 → 窗口全部隐藏、视频暂停且不前进；显示 → 窗口恢复、视频继续；用户自己暂停的保持暂停；隐藏期间从别的入口叫回来（显示主窗口并发出 `browser-window-focus`）也恢复；单窗口模式下浏览器页盖住和老板键叠加，关闭浏览器页后才继续；最后在主界面打开一个 Shorts，检查隐藏时暂停、显示后继续。
+`scenario-boss-key.mjs` 对应 `specs/2026-12-15-boss-key.md` 第 6.2 节：播放中隐藏 → 窗口全部隐藏、视频暂停且不前进；显示 → 窗口恢复、视频继续；用户自己暂停的保持暂停；隐藏期间从别的入口叫回来（显示主窗口并发出 `browser-window-focus`）也恢复；主窗口隐藏到托盘（全部窗口 `hide()` 模拟）时按老板键显示主窗口，再按是正常的隐藏；单窗口模式下浏览器页盖住和老板键叠加，关闭浏览器页后才继续；最后在主界面打开一个 Shorts，检查隐藏时暂停、显示后继续。
 
 ```bash
 for mode in single multi; do

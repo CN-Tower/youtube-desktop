@@ -7,7 +7,7 @@ import { appState } from './app-state'
 import { IS_DEV, IS_MAC, presentWindow } from './env'
 import { push } from './ipc-router'
 import { log } from './log'
-import { getMainWindow, mainContents } from './windows/main-window'
+import { getMainWindow, mainContents, showMainWindow } from './windows/main-window'
 
 /**
  * 老板键（specs/2026-12-15-boss-key.md）：全局快捷键，隐藏当前显示着的全部窗口，再按一次恢复。
@@ -190,7 +190,24 @@ function finish(result: BossKeyCapture) {
 /** 不按时间防抖：每次触发都切换，连按两次都生效（boss-key 3.4） */
 export function toggleBossKey() {
   if (session) reveal(null)
+  else if (!hasShownWindow() && getMainWindow()) summonMain()
   else conceal()
+}
+
+/** 有没有用户看得见的窗口：托盘里的主窗口、最小化的窗口都不算（Windows 上最小化的窗口 isVisible() 也为真） */
+function hasShownWindow() {
+  return BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w.isVisible() && !w.isMinimized())
+}
+
+/**
+ * 没有看得见的窗口（主窗口隐藏到了托盘、都最小化了）时，老板键就是"显示客户端"，和点托盘图标一样。
+ * 以前这时会进入隐藏状态但一个窗口都没记下，再按也只恢复这些"没有的窗口"，客户端怎么按都叫不出来（boss-key 3.2）
+ */
+function summonMain() {
+  // macOS 上应用可能处在 app.hide() 之后的状态（如 ⌘H），先取消隐藏再聚焦，否则窗口显示不出来
+  if (IS_MAC) app.show()
+  showMainWindow()
+  log.info('[boss] no window shown, showing main window')
 }
 
 function conceal() {
