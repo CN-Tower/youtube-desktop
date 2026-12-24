@@ -144,12 +144,13 @@ export class BrowserHost {
     return wc && !wc.isDestroyed() ? wc : null
   }
 
-  private shellContents(): WebContents | null {
+  /** 壳页（header）的 webContents：多窗口是浏览器窗口自己的页面，单窗口是主窗口上的视图 */
+  shellContents(): WebContents | null {
     const wc = this.mode === 'multi' ? this.win?.webContents : this.shell?.webContents
     return wc && !wc.isDestroyed() ? wc : null
   }
 
-  private hostWindow(): BrowserWindow | null {
+  hostWindow(): BrowserWindow | null {
     if (this.mode === 'multi') return this.win && !this.win.isDestroyed() ? this.win : null
     return getMainWindow()
   }
@@ -608,6 +609,22 @@ export class BrowserHost {
 
   reload() {
     this.contents()?.reload()
+  }
+
+  /**
+   * 手柄滚动网页（gamepad 9.6、10.2）：站外网页里没有客户端代码，只能在内容视图中心发可信的 mouseWheel。
+   * 先发 mouseMove 到同一位置：紧接在别的输入之后直接发 mouseWheel，实测有一次不滚动（gamepad 3.1 第 7 项）。
+   * Electron 的 deltaY 为负表示向下，这里的 dy 为正表示向下
+   */
+  scrollContent(dx: number, dy: number) {
+    const wc = this.contents()
+    const view = this.content
+    if (!wc || !view || !this.opened) return
+    const { width, height } = view.getBounds()
+    const x = Math.round(width / 2)
+    const y = Math.round(height / 2)
+    wc.sendInputEvent({ type: 'mouseMove', x, y })
+    wc.sendInputEvent({ type: 'mouseWheel', x, y, deltaX: -dx, deltaY: -dy, canScroll: true })
   }
 
   /** 在默认浏览器中打开当前页面 */

@@ -1,5 +1,6 @@
 import { createApp, ref, type App as VueApp } from 'vue'
 import { htmlClass } from '../shared/dom'
+import { registerLayer } from '../gamepad/layers'
 import { jsb } from '../shared/jsb'
 import { currentTheme, watchTheme } from '../shared/theme'
 import downloadCss from '../download/download.css?inline'
@@ -137,6 +138,14 @@ export function createDownloadsModal(opts: {
     jsb.send('download:visible', false)
     opts.returnFocus()?.focus()
   }
+
+  // 手柄导航层（gamepad 8.1）：和设置 modal 一样把 closed shadow root 交给手柄模块，返回键关闭
+  registerLayer({
+    root: () => root,
+    isOpen: () => opened,
+    close,
+    initial: () => root?.querySelector('[data-autofocus]') ?? null,
+  })
 
   return {
     open,

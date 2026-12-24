@@ -27,6 +27,8 @@ import { createDownloadsModal } from '../downloads'
 import { initShortsOpen } from './shorts-open'
 import { initPatchAppliedTip, initVersionLabel } from './version'
 import { SEL } from '../shared/selectors'
+import { initGamepad } from '../gamepad'
+import { mainProfile } from '../gamepad/main'
 
 /**
  * 主窗口页面（docs 7.2）。由 src/preload/main.ts 在 jsb 安装后调用。
@@ -75,6 +77,18 @@ export function startMainPage() {
     )
     jsb.on('main:hidden', (hidden) => hold.set('hidden', hidden))
   }
+
+  // 手柄（specs/2026-12-17-gamepad.md）：主进程指定这个页面响应时才轮询。在设置 modal 之前初始化：
+  // 它的键盘监听要排在 modal 的拦截前面，modal 打开时按键盘也能隐藏焦点框
+  initGamepad(
+    mainProfile({
+      openSettings: () => {
+        returnTo = null
+        downloads.close()
+        modal.open()
+      },
+    }),
+  )
 
   // 4. 五个按钮、设置 modal、三键：<html> 一出现就挂上，页面加载中也可用。
   // 键盘拦截要在页面脚本之前注册，所以 modal 在顶层创建，首次打开时才挂载

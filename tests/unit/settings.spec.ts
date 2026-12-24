@@ -173,3 +173,39 @@ test('normalizeSettings resets only the broken download fields', () => {
   expect(partial.fixed).toEqual([])
   expect(normalizeSettings({ download: 'x' }).fixed).toEqual(['download'])
 })
+
+test('gamepad is on with the bottom button as confirm by default; old configs without it get the default', () => {
+  expect(DEFAULT_SETTINGS.gamepad).toEqual({ enabled: true, confirm: 'south' })
+  const { settings, fixed } = normalizeSettings({ version: 2 })
+  expect(settings.gamepad).toEqual({ enabled: true, confirm: 'south' })
+  expect(fixed).toEqual([])
+})
+
+test('gamepad patch can change only the switch or only the confirm button', () => {
+  const off = applySettingsPatch(DEFAULT_SETTINGS, { gamepad: { enabled: false } })
+  expect(off.ok && off.settings.gamepad).toEqual({ enabled: false, confirm: 'south' })
+  const east = applySettingsPatch(DEFAULT_SETTINGS, { gamepad: { confirm: 'east' } })
+  expect(east.ok && east.settings.gamepad).toEqual({ enabled: true, confirm: 'east' })
+  // 不影响原来的对象
+  expect(DEFAULT_SETTINGS.gamepad.confirm).toBe('south')
+})
+
+test('gamepad patch rejects illegal values', () => {
+  for (const gamepad of [null, 'on', { enabled: 'yes' }, { confirm: 'west' }, { confirm: 0 }]) {
+    const r = applySettingsPatch(DEFAULT_SETTINGS, { gamepad })
+    expect(r.ok, JSON.stringify(gamepad)).toBe(false)
+    if (!r.ok) expect(r.error).toBe('settingsErrorGamepad')
+  }
+})
+
+test('normalizeSettings resets only the broken gamepad field', () => {
+  const a = normalizeSettings({ gamepad: { enabled: false, confirm: 'north' } })
+  expect(a.settings.gamepad).toEqual({ enabled: false, confirm: 'south' })
+  expect(a.fixed).toEqual(['gamepad'])
+  const b = normalizeSettings({ gamepad: 'bad' })
+  expect(b.settings.gamepad).toEqual({ enabled: true, confirm: 'south' })
+  expect(b.fixed).toEqual(['gamepad'])
+  const c = normalizeSettings({ gamepad: { confirm: 'east' } })
+  expect(c.settings.gamepad).toEqual({ enabled: true, confirm: 'east' })
+  expect(c.fixed).toEqual([])
+})

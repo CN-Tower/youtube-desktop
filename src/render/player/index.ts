@@ -15,6 +15,8 @@ import zoomTipCss from '../shared/css/zoom-tip.css?inline'
 import { initZoom } from '../shared/zoom'
 import { initZoomTip } from '../shared/zoom-tip'
 import { createPlayerDownloadButton } from '../download/player-button'
+import { initGamepad } from '../gamepad'
+import { playerProfile } from '../gamepad/player'
 import { initAdFallback } from './ad-fallback'
 import { initCornerPlayer } from './corner-player'
 import { isLocalPlayerPage, startLocalPlayerPage } from './local'
@@ -106,6 +108,9 @@ export function startPlayerPage() {
       return [download.button]
     },
   })
+
+  // 手柄（specs/2026-12-17-gamepad.md 9.4）：主进程指定这个页面响应时才轮询
+  initGamepad(playerProfile({ state: () => shell.state(), player: mainPlayer, video: mainVideo }))
 
   onReady(() => {
     watchTitle((text) => {

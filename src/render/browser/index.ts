@@ -9,6 +9,8 @@ import browserCss from '../shared/css/browser.css?inline'
 import zoomTipCss from '../shared/css/zoom-tip.css?inline'
 import { initZoom } from '../shared/zoom'
 import { initZoomTip } from '../shared/zoom-tip'
+import { initGamepad } from '../gamepad'
+import { browserProfile } from '../gamepad/browser'
 
 const TITLE_GAP = 80
 
@@ -33,6 +35,8 @@ export function startBrowserPage() {
   applyTheme(platform.theme)
   initZoom()
   initZoomTip()
+  // 手柄（specs/2026-12-17-gamepad.md 9.6）：header 上的按钮和网页滚动
+  initGamepad(browserProfile())
 
   const home = h(
     'button',

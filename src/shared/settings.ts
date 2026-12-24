@@ -1,5 +1,6 @@
 import { bossKeyProblem, DEFAULT_BOSS_KEY, normalizeAccelerator } from './accelerator'
 import { DEFAULT_QUALITY, isDownloadQuality, type DownloadQuality } from './download'
+import type { GamepadConfirm } from './gamepad'
 import { DEFAULT_LANGUAGE, isLanguage, type Language, type MessageKey } from './i18n'
 
 export type WindowMode = 'multi' | 'single'
@@ -28,6 +29,19 @@ export interface BossKeySettings {
   enabled: boolean
   /** Electron accelerator 规范写法（src/shared/accelerator.ts），如 Control+Shift+V */
   accelerator: string
+}
+
+export type { GamepadConfirm }
+
+/** 手柄操作（specs/2026-12-17-gamepad.md 第 12 节） */
+export interface GamepadSettings {
+  enabled: boolean
+  /** 确认键：south 为下方键（Xbox A、PlayStation ✕），east 为右方键（Switch A）；返回键随之对调 */
+  confirm: GamepadConfirm
+}
+
+export function isGamepadConfirm(v: unknown): v is GamepadConfirm {
+  return v === 'south' || v === 'east'
 }
 
 /** 同时下载的任务数 */
@@ -70,6 +84,8 @@ export interface Settings {
   adBlock: boolean
   /** 老板键，默认打开，组合键默认 Control+Shift+V */
   bossKey: BossKeySettings
+  /** 手柄操作，默认打开：只在客户端是前台窗口时响应（gamepad 12.1） */
+  gamepad: GamepadSettings
   proxy: ProxySettings
   download: DownloadSettings
 }
@@ -87,17 +103,18 @@ export const DEFAULT_SETTINGS: Settings = {
   language: DEFAULT_LANGUAGE,
   adBlock: true,
   bossKey: { enabled: true, accelerator: DEFAULT_BOSS_KEY },
+  gamepad: { enabled: true, confirm: 'south' },
   proxy: { mode: 'system', url: '' },
   download: { dir: '', quality: DEFAULT_QUALITY, concurrency: 2, useAccount: false, notify: true },
 }
 
 /**
  * 设置 modal 可以通过 settings:set 修改的字段。windowMode 只能走 window-mode:set（docs 10）。
- * bossKey 可以只改其中一项（开关或组合键）。download 不含 dir：保存位置只能来自主进程的原生对话框（download 13）
+ * bossKey、gamepad 可以只改其中一项。download 不含 dir：保存位置只能来自主进程的原生对话框（download 13）
  */
 export type SettingsPatch = Partial<
   Pick<Settings, 'closeMainWindow' | 'mainTheme' | 'playerTheme' | 'zoom' | 'launchAtLogin' | 'disableGpu' | 'devMode' | 'language' | 'adBlock' | 'proxy'>
-> & { bossKey?: Partial<BossKeySettings>; download?: Partial<Omit<DownloadSettings, 'dir'>> }
+> & { bossKey?: Partial<BossKeySettings>; gamepad?: Partial<GamepadSettings>; download?: Partial<Omit<DownloadSettings, 'dir'>> }
 
 export function isDownloadConcurrency(v: unknown): v is DownloadConcurrency {
   return v === 1 || v === 2 || v === 3
@@ -129,7 +146,13 @@ export type PatchResult = { ok: true; settings: Settings } | { ok: false; error:
 export function applySettingsPatch(current: Settings, patch: unknown): PatchResult {
   if (!patch || typeof patch !== 'object') return { ok: false, error: 'settingsErrorFormat' }
   const p = patch as Record<string, unknown>
-  const next: Settings = { ...current, proxy: { ...current.proxy }, bossKey: { ...current.bossKey }, download: { ...current.download } }
+  const next: Settings = {
+    ...current,
+    proxy: { ...current.proxy },
+    bossKey: { ...current.bossKey },
+    gamepad: { ...current.gamepad },
+    download: { ...current.download },
+  }
 
   if ('closeMainWindow' in p) {
     if (p.closeMainWindow !== 'quit' && p.closeMainWindow !== 'tray') return { ok: false, error: 'settingsErrorCloseMainWindow' }
@@ -183,6 +206,18 @@ export function applySettingsPatch(current: Settings, patch: unknown): PatchResu
     if (problem) return { ok: false, error: problem }
     next.bossKey = { enabled, accelerator }
   }
+  if ('gamepad' in p) {
+    const g = p.gamepad as Record<string, unknown> | null
+    if (!g || typeof g !== 'object') return { ok: false, error: 'settingsErrorGamepad' }
+    if ('enabled' in g) {
+      if (typeof g.enabled !== 'boolean') return { ok: false, error: 'settingsErrorGamepad' }
+      next.gamepad.enabled = g.enabled
+    }
+    if ('confirm' in g) {
+      if (!isGamepadConfirm(g.confirm)) return { ok: false, error: 'settingsErrorGamepad' }
+      next.gamepad.confirm = g.confirm
+    }
+  }
   if ('proxy' in p) {
     const proxy = p.proxy as Record<string, unknown> | null
     if (!proxy || typeof proxy !== 'object') return { ok: false, error: 'settingsErrorProxyFormat' }
@@ -227,6 +262,7 @@ export function normalizeSettings(raw: unknown): { settings: Settings; fixed: st
     ...DEFAULT_SETTINGS,
     proxy: { ...DEFAULT_SETTINGS.proxy },
     bossKey: { ...DEFAULT_SETTINGS.bossKey },
+    gamepad: { ...DEFAULT_SETTINGS.gamepad },
     download: { ...DEFAULT_SETTINGS.download },
   }
   if (r.windowMode === 'multi' || r.windowMode === 'single') s.windowMode = r.windowMode
@@ -260,6 +296,16 @@ export function normalizeSettings(raw: unknown): { settings: Settings; fixed: st
     if (acceleratorOk) s.bossKey.accelerator = accelerator
     if (!enabledOk || !acceleratorOk) fixed.push('bossKey')
   } else if (bossKey !== undefined) fixed.push('bossKey')
+  // 旧配置里没有手柄设置：读出来是默认的打开、下方键确认，不需要迁移（gamepad 12.1）。两项分别校验
+  const gamepad = r.gamepad as Record<string, unknown> | undefined
+  if (gamepad && typeof gamepad === 'object') {
+    let bad = false
+    if (typeof gamepad.enabled === 'boolean') s.gamepad.enabled = gamepad.enabled
+    else if (gamepad.enabled !== undefined) bad = true
+    if (isGamepadConfirm(gamepad.confirm)) s.gamepad.confirm = gamepad.confirm
+    else if (gamepad.confirm !== undefined) bad = true
+    if (bad) fixed.push('gamepad')
+  } else if (gamepad !== undefined) fixed.push('gamepad')
   const proxy = r.proxy as Record<string, unknown> | undefined
   if (proxy && typeof proxy === 'object') {
     const mode = proxy.mode

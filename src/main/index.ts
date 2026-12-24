@@ -5,7 +5,7 @@ import { ADBLOCK_CHANNEL, LANGUAGE_CHANNEL, THEME_CHANNEL, ZOOM_CHANNEL, type Ap
 import type { Language } from '../shared/i18n'
 import { applySettingsPatch } from '../shared/settings'
 import { classify, externalRedirectTarget, isShortsUrl, YOUTUBE_HOME } from '../shared/urls'
-import { nextWindow } from '../shared/window-switch'
+import { frontRole, nextWindow } from '../shared/window-switch'
 import { AccountService } from './account'
 import { applyAdblockNetwork } from './adblock'
 import { initAnalytics, retryAnalytics, track } from './analytics'
@@ -17,6 +17,7 @@ import { DownloadService, registerDownloadIpc } from './download'
 import { MEDIA_SCHEME_PRIVILEGES } from './download/media-protocol'
 import type { DownloadsPageEntry } from '../shared/download'
 import { INACTIVE, IS_DEV, IS_MAC, IS_WIN, UI_PLATFORM } from './env'
+import { handleGamepadInput, initGamepad, refreshGamepad } from './gamepad'
 import { onInvoke, onSend, push, roleOf } from './ipc-router'
 import { initLog, log, logDir } from './log'
 import { buildMenu, setOpenDownloadsHandler } from './menu'
@@ -166,16 +167,16 @@ function onMainCloseRequest(): boolean {
 }
 
 /**
- * B / Ctrl+Tab（docs 7.11）：按 主界面 → 播放页 → 内置浏览器 的顺序切到下一个打开着的页面。
+ * B / Ctrl+Tab / 手柄选择键（docs 7.11）：按 主界面 → 播放页 → 内置浏览器 的顺序切到下一个打开着的页面。
  * 多窗口模式按收到按键的页面判断当前位置；单窗口模式三者叠在主窗口上，按最上面显示的是哪个判断
- * （悬浮窗里按键也算在主界面上）。
+ * （悬浮窗里按键也算在主界面上，frontRole 和手柄判断响应页面共用，gamepad 6.1）。
  */
 function switchWindow(sender: Role) {
   const player = players?.current
   const browser = browsers?.current
   if (!player) return
   const single = player.mode === 'single'
-  const from: Role = single ? (browser?.isShownInMain() ? 'browser' : player.state.shown ? 'player' : 'main') : sender
+  const from: Role = single ? frontRole({ browser: !!browser?.isShownInMain(), player: player.state.shown }) : sender
   const to = nextWindow(from, { player: player.state.opened, browser: !!browser?.isOpen() })
   if (!to) return
   log.info(`[window] switch ${from} → ${to} (${player.mode})`)
@@ -534,6 +535,9 @@ function registerIpc() {
 
   // ---- 视频下载（specs/2026-12-17-download-videos.md 第 12 节）----
   if (downloads) registerDownloadIpc(downloads, downloadHooks)
+
+  // ---- 手柄（specs/2026-12-17-gamepad.md 10.2）：只接受当前响应页面发来的可信输入 ----
+  onSend('gamepad:input', (p, caller) => handleGamepadInput(p, caller))
 }
 
 /** 下载服务要用到的窗口操作（download/index.ts 的 DownloadHooks） */
@@ -666,6 +670,7 @@ app.whenReady().then(async () => {
       openInBrowser: (url) => browsers?.current.open(url, 'player-link'),
       switchWindow: () => switchWindow('player'),
       beforeShow: () => browsers?.current.hideFromMain(),
+      stateChanged: () => refreshGamepad(),
     },
     (mode) => settings().setWindowMode(mode),
   )
@@ -734,9 +739,13 @@ app.whenReady().then(async () => {
     if (next.adBlock !== prev.adBlock) applyAdblock(next.adBlock)
     // settings:set 保存前已经按新设置注册过（setSettings），这里是幂等的兜底
     if (next.bossKey.enabled !== prev.bossKey.enabled || next.bossKey.accelerator !== prev.bossKey.accelerator) applyBossKey(next.bossKey)
+    // 手柄开关、确认键位置：重新推送 gamepad:state（gamepad 12.1）
+    if (next.gamepad.enabled !== prev.gamepad.enabled || next.gamepad.confirm !== prev.gamepad.confirm) refreshGamepad()
   })
 
   registerIpc()
+  // 手柄（specs/2026-12-17-gamepad.md）：前台窗口里最上面显示的页面响应，其它页面不轮询
+  initGamepad({ player: () => players?.current ?? null, browser: () => browsers?.current ?? null })
   buildMenu()
   // 老板键 Ctrl+Shift+V（specs/2026-12-15-boss-key.md）：隐藏 / 显示窗口，播放页和主页面的 Shorts 跟着暂停 / 继续
   initBossKey(
@@ -744,6 +753,8 @@ app.whenReady().then(async () => {
       onHiddenChange: (hidden) => {
         players.current.pushState()
         push(mainContents(), 'main:hidden', hidden)
+        // 老板键隐藏了窗口时手柄不响应（gamepad 6.1）
+        refreshGamepad()
       },
     },
     settings().get().bossKey,
@@ -751,7 +762,8 @@ app.whenReady().then(async () => {
   // 只在未打包时挂上：自动化脚本用 app.evaluate 走和 settings:set 相同的路径改设置（老板键场景）
   if (IS_DEV) Object.assign(globalThis, { __ytdcSetSettings: setSettings })
   // 下载功能的验证场景（.claude/skills/verify-download）：closed Shadow DOM 里的弹层点不到，从主进程驱动服务
-  if (IS_DEV) Object.assign(globalThis, { __ytdcDownloads: downloads, __ytdcOpenDownloads: openDownloads, __ytdcPlayers: () => players.current, __ytdcSwitchMode: async (mode: 'single' | 'multi') => {
+  // 手柄场景（.claude/skills/drive-player-page/gamepad-fixture.mjs）用 __ytdcBrowsers 打开本地网页到内置浏览器
+  if (IS_DEV) Object.assign(globalThis, { __ytdcDownloads: downloads, __ytdcOpenDownloads: openDownloads, __ytdcPlayers: () => players.current, __ytdcBrowsers: () => browsers?.current, __ytdcSwitchMode: async (mode: 'single' | 'multi') => {
     const result = await players.switchMode(mode)
     if (result.ok) browsers?.switchMode(mode)
     return result

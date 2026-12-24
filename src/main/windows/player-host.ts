@@ -52,6 +52,8 @@ export interface HostCallbacks {
   closeMainWindow(): void
   /** 站外链接：内置浏览器窗口（docs 17.8） */
   openInBrowser(url: string): void
+  /** 播放页状态推送后（打开、关闭、进出小窗、悬浮窗）：手柄重新判断由谁响应（gamepad 6.2） */
+  stateChanged(): void
 }
 
 /**
@@ -359,6 +361,7 @@ export abstract class PlayerHost {
   pushState() {
     push(this.contents(), 'player:state', this.pageState())
     this.syncMainState()
+    this.cb.stateChanged()
   }
 
   /**

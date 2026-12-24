@@ -65,6 +65,12 @@ export function mainContents(): WebContents | null {
 
 /** 主页面当前是否被嵌入视图盖住，用来只在真正恢复时做一次重绘兜底 */
 let mainCoveredState = false
+const coveredListeners: (() => void)[] = []
+
+/** 单窗口模式下视图叠放变化（setMainCovered 被调用）后回调：手柄重新判断由谁响应（gamepad 6.2） */
+export function onMainCoveredChange(fn: () => void) {
+  coveredListeners.push(fn)
+}
 
 /**
  * macOS 的合成器在移除 WebContentsView 后可能保留旧的 surface，窗口会黑屏，
@@ -109,6 +115,7 @@ export function nudgeMainWindowRepaint() {
 export function setMainCovered(covered: boolean) {
   const wasCovered = mainCoveredState
   mainCoveredState = covered
+  for (const fn of coveredListeners) fn()
   const wc = mainContents()
   if (!wc) return
   push(wc, 'main:covered', covered)

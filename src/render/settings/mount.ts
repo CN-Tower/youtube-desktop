@@ -1,5 +1,6 @@
 import { createApp, ref, type App as VueApp } from 'vue'
 import { htmlClass } from '../shared/dom'
+import { registerLayer } from '../gamepad/layers'
 import { jsb } from '../shared/jsb'
 import { currentTheme, watchTheme } from '../shared/theme'
 import type { ProxyMode } from '../../shared/settings'
@@ -137,6 +138,25 @@ export function createSettingsModal(opts: {
     opts.onOpenChange(false)
     opts.returnFocus()?.focus() // 关闭后焦点还给设置按钮
   }
+
+  // 手柄导航层（gamepad 8.1、9.5）：closed shadow root 里的节点 document 查不到，把根节点交给手柄模块；
+  // 返回键关闭，LB / RB 切换分组（点自己的标签按钮），初始目标是当前分组的标签按钮
+  const tabs = () => (root ? Array.from(root.querySelectorAll<HTMLElement>('[role="tab"]')) : [])
+  const activeTab = () => tabs().find((el) => el.getAttribute('aria-selected') === 'true') ?? null
+  registerLayer({
+    root: () => root,
+    isOpen: () => opened,
+    close,
+    initial: activeTab,
+    switchTab(dir) {
+      const list = tabs()
+      if (!list.length) return null
+      const i = Math.max(0, list.indexOf(activeTab()!))
+      const next = list[(i + dir + list.length) % list.length]!
+      next.click()
+      return next
+    },
+  })
 
   return {
     open,

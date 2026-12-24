@@ -13,6 +13,7 @@ import {
   isValidProxyUrl,
   ZOOM_STEPS,
   type BossKeySettings,
+  type GamepadSettings,
   type MainTheme,
   type PlayerTheme,
   type ProxyMode,
@@ -406,6 +407,44 @@ async function setBossKeyEnabled(e: Event) {
 
 // 切换分组时取消录制
 watch(tab, () => cancelBossKeyRecording())
+
+// ---- 手柄（specs/2026-12-17-gamepad.md 第 12 节）----
+const gamepad = computed<GamepadSettings>(() => settings.value?.gamepad ?? { enabled: true, confirm: 'south' })
+async function setGamepad(patch: Partial<GamepadSettings>) {
+  const r = await jsb.invoke('settings:set', { gamepad: patch })
+  if (r.ok) applySettings(r.settings)
+}
+/** 已连接的手柄：打开时读一次，之后在连上 / 断开时刷新，不轮询。Chromium 在按键之前不暴露手柄（12.2） */
+const pads = ref<{ index: number; id: string; standard: boolean }[]>([])
+function readPads() {
+  try {
+    pads.value = [...navigator.getGamepads()]
+      .filter((g): g is Gamepad => !!g && g.connected)
+      .map((g) => ({ index: g.index, id: g.id, standard: g.mapping === 'standard' }))
+  } catch {
+    pads.value = []
+  }
+}
+readPads()
+for (const type of ['gamepadconnected', 'gamepaddisconnected'] as const) {
+  window.addEventListener(type, readPads)
+  offs.push(() => window.removeEventListener(type, readPads))
+}
+/** 按键说明：A / B 随确认键对调，PlayStation、Switch 手柄也用 Xbox 的标注 */
+const gamepadKeys = computed<ShortcutItem[]>(() => {
+  const [ok, back] = gamepad.value.confirm === 'south' ? ['A', 'B'] : ['B', 'A']
+  return [
+    { label: t('gamepadDoMove'), keys: [t('gamepadKeyMove')] },
+    { label: t('gamepadDoConfirm'), keys: [ok] },
+    { label: t('gamepadDoBack'), keys: [back] },
+    { label: t('gamepadDoMenu'), keys: [t('gamepadKeyMenu')] },
+    { label: t('gamepadDoSwitch'), keys: [t('gamepadKeySelect')] },
+    { label: t('gamepadDoScroll'), keys: [t('gamepadKeyRightStick')] },
+    { label: t('gamepadDoXY'), keys: ['X', 'Y'] },
+    { label: t('gamepadDoTriggers'), keys: ['LT', 'RT'] },
+    { label: t('gamepadDoBumpers'), keys: ['LB', 'RB'] },
+  ]
+})
 
 // ---- 图形选项 ----
 async function setDisableGpu(v: boolean) {
@@ -1450,6 +1489,65 @@ const componentsChecked = computed(() => {
             <p v-if="bossKeyError" class="error" role="alert">{{ bossKeyError }}</p>
             <p v-else-if="bossKeyInactive" class="error" role="alert">{{ t('bossKeyInactive') }}</p>
             <p class="note">{{ t('bossKeyNote') }}</p>
+          </section>
+          <section class="section">
+            <h3>{{ t('gamepad') }}</h3>
+            <label class="row switch-row">
+              <span class="row-text">
+                <span class="row-title">{{ t('gamepadEnabled') }}</span>
+                <span class="row-desc">{{ t('gamepadEnabledDesc') }}</span>
+              </span>
+              <span class="switch">
+                <input type="checkbox" :checked="gamepad.enabled" @change="setGamepad({ enabled: ($event.target as HTMLInputElement).checked })" />
+                <span class="switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+            <div class="gamepad-options" :class="{ 'row-off': !gamepad.enabled }" role="radiogroup" :aria-label="t('gamepadConfirm')">
+              <label class="row radio-row">
+                <span class="row-text">
+                  <span class="row-title">{{ t('gamepadConfirmSouth') }}</span>
+                </span>
+                <input
+                  class="radio-input"
+                  type="radio"
+                  name="ytdc-gamepad-confirm"
+                  :checked="gamepad.confirm === 'south'"
+                  :disabled="!gamepad.enabled"
+                  @change="setGamepad({ confirm: 'south' })"
+                />
+              </label>
+              <label class="row radio-row">
+                <span class="row-text">
+                  <span class="row-title">{{ t('gamepadConfirmEast') }}</span>
+                </span>
+                <input
+                  class="radio-input"
+                  type="radio"
+                  name="ytdc-gamepad-confirm"
+                  :checked="gamepad.confirm === 'east'"
+                  :disabled="!gamepad.enabled"
+                  @change="setGamepad({ confirm: 'east' })"
+                />
+              </label>
+            </div>
+            <div v-if="pads.length" class="row-title gamepad-pads-title">{{ t('gamepadConnected') }}</div>
+            <div class="shortcut-list gamepad-pads">
+              <div v-for="pad in pads" :key="pad.index" class="shortcut-row">
+                <span class="shortcut-desc gamepad-id" :title="pad.id">{{ pad.id }}</span>
+                <span class="gamepad-state" :class="{ bad: !pad.standard }">{{ pad.standard ? t('gamepadUsable') : t('gamepadUnsupported') }}</span>
+              </div>
+            </div>
+            <p class="note">{{ t('gamepadNone') }}</p>
+          </section>
+          <section class="section" :class="{ 'row-off': !gamepad.enabled }">
+            <h3>{{ t('gamepadButtons') }}</h3>
+            <div class="shortcut-list">
+              <div v-for="item in gamepadKeys" :key="item.label" class="shortcut-row">
+                <span class="shortcut-desc">{{ item.label }}</span>
+                <span class="shortcut-keys"><kbd v-for="key in item.keys" :key="key">{{ key }}</kbd></span>
+              </div>
+            </div>
+            <p class="note">{{ t('gamepadNote') }}</p>
           </section>
           <section class="section">
             <h3>{{ t('mainShortcuts') }}</h3>

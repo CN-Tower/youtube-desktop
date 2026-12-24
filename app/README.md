@@ -70,6 +70,8 @@
 | 主界面 | 打开下载管理 | <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>J</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> |
 | 所有窗口 | 放大 / 缩小 / 恢复 100% | <kbd>⌘</kbd>+<kbd>=</kbd> / <kbd>⌘</kbd>+<kbd>-</kbd> / <kbd>⌘</kbd>+<kbd>0</kbd> | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
+也可以用游戏手柄：十字键或左摇杆移动蓝色焦点框，A 确认，B 返回，菜单键打开手柄菜单，选择键在主界面和播放页之间切换。完整按键和开关在"设置 → 快捷键 → 手柄"（Windows、Linux 未实测）。
+
 在搜索框、评论框里打字时，单字母快捷键不会生效。Linux 暂时没有后退、前进、刷新快捷键，可以用顶栏按钮。
 
 老板键 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> 在其它应用里也生效（macOS 上是 Control 键）：隐藏时正在播放的视频暂停，再按一次显示窗口并继续播放。客户端运行期间，其它应用收不到这个组合键；可以在"设置 → 快捷键"里关闭老板键，或换成别的组合键。

@@ -108,6 +108,7 @@ Switch modes in Settings at any time. The current video continues from the same 
 - **Interface language**: Simplified Chinese, Traditional Chinese and English. On first launch it follows the system language, falling back to Simplified Chinese when the system language is none of these. Pages reload automatically after switching, no restart needed.
 - **Zoom**: ten steps from 50% to 200%, adjustable with shortcuts.
 - **Proxy**: use system proxy settings, no proxy, or a custom HTTP / HTTPS / SOCKS5 proxy. When YouTube can't be reached, a network error page lets you open the network settings and change the proxy right there ("Custom" is preselected).
+- **Gamepad control**: plug in a standard controller (Xbox, PlayStation, Switch Pro and others) to browse, open and control videos. It only responds while the client is the active window, and can be turned off or have its confirm button swapped in Settings (not tested on Windows or Linux).
 - **System integration**: launch at login; a tray icon from startup (macOS menu bar / Windows notification area / Linux system tray); hide to tray or quit when closing the main window; a boss key (Ctrl+Shift+V by default, customizable) that hides every window and pauses playback; disable GPU acceleration if you see black screens or flicker.
 - **Updates**: new versions download in the background. When one is ready, the settings button in the header shows a red dot, and a tip below it says "A new version (vx) is ready. Restart to apply." The update applies after a restart, followed by an "Updated to vx" notice. The current version is shown in the bottom-left corner of the main window.
 
@@ -182,6 +183,7 @@ sudo apt install ./YouTubeDesktop-linux-v*-amd64.deb
 
 - Single-letter shortcuts are ignored while typing in the search box or a comment. In fullscreen, <kbd>Esc</kbd> is left to YouTube to exit fullscreen.
 - Linux uses the Windows shortcuts, except back, forward and reload, which are not supported yet. Use the header buttons instead.
+- Gamepad (Xbox labels; A / B can be swapped in Settings): D-pad / left stick moves the focus, A selects, B goes back, ≡ Menu opens the gamepad menu, ⧉ View switches between Home and the player, the right stick scrolls. On Home, X opens a card's More actions, Y searches, LB / RB scroll a page. In the player, X plays / pauses, Y toggles full screen, LT / RT seek 10 seconds, LB / RB go to the previous / next video; in full screen and the mini player ← / → seek and ↑ / ↓ change the volume. See Settings → Shortcuts → Gamepad.
 - The boss key <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> works in any app (on macOS it is the <kbd>⌃</kbd> Control key). It pauses the playing video while the windows are hidden; press it again to show the windows and resume. Bringing a window back from the tray, the Dock or the taskbar also resumes playback. While the client is running, other apps no longer receive <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> (for example "paste as plain text" on Windows). You can turn the boss key off or pick another shortcut under Settings → Shortcuts.
 
 ## FAQ

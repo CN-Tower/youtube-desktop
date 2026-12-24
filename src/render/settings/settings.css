@@ -1242,3 +1242,28 @@ a:focus-visible {
   border-radius: 7px;
   font-size: 11.5px;
 }
+
+/* ===== 手柄（specs/2026-12-17-gamepad.md 12.2）===== */
+/* 开关关闭时确认键和按键说明变淡（同老板键的 row-off） */
+.gamepad-options.row-off .row-text,
+.section.row-off .shortcut-list {
+  opacity: 0.45;
+}
+.gamepad-id {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gamepad-state {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.gamepad-state.bad {
+  color: var(--danger);
+}
+.gamepad-pads-title {
+  display: block;
+  margin-top: 12px;
+}

@@ -192,6 +192,7 @@ flowchart BT
 | `windows/login-window.ts` | Google 登录窗口、登录完成判定、被拒绝时的兜底选项 |
 | `devtools.ts` | 开发模式：启动时读取、开发者工具快捷键和菜单项（方案 17.10） |
 | `boss-key.ts` | 老板键：按设置注册全局快捷键（默认 `Control+Shift+V`，可关闭、可自定义），隐藏 / 显示窗口，通知页面暂停 / 继续播放，设置页录制组合键（6.8，[specs/2026-12-15-boss-key.md](../specs/2026-12-15-boss-key.md)） |
+| `gamepad.ts` | 手柄：算出唯一的响应页面（前台窗口里最上面显示的页面）并推送 `gamepad:state`，校验 `gamepad:input` 后用 `sendInputEvent` 发可信输入（6.11，[specs/2026-12-17-gamepad.md](../specs/2026-12-17-gamepad.md)） |
 | `adblock.ts` | 广告屏蔽的网络层：两个 YouTube 分区的 `webRequest.onBeforeRequest`，只拦 `main`、`player` 角色发出的广告上报（5.5） |
 | `analytics.ts` | 使用统计：隐藏的 GTM 页面（独立分区、虚构的 https 来源）、事件缓存与上报（[ga-analytics.md](ga-analytics.md)） |
 | `download/index.ts` | 视频下载的 `DownloadService`：任务队列、并发、去重、磁盘空间检查、进度推送节流、防休眠、系统通知、退出确认；`registerDownloadIpc()` 注册全部下载通道（6.9） |
@@ -217,7 +218,7 @@ flowchart BT
 | `update/` | 增量更新：拉取 update.json、命中规则、下载校验（[updater-patch.md](updater-patch.md)）；`archive.ts` 的 `extractZip`（整包）、`extractEntries`（流式取出指定文件）也给下载组件解压用 |
 | `menu.ts` · `tray.ts` · `autostart.ts` · `updater.ts` · `log.ts` · `env.ts` · `app-state.ts` | 应用菜单（仅 macOS）、托盘、开机自启、全量更新（[updater-app.md](updater-app.md)）、日志、环境开关、进程级状态 |
 
-**共享 `src/shared/`**：除了 `ipc`、`urls`、`settings`、`i18n`，下载功能的纯函数在 `download.ts`（下载地址规范化、yt-dlp 参数、输出解析与进度、错误分类、代理转换、Cookie 序列化、格式汇总、Range、下载管理的筛选排序、画质标签、续播位置、下载记录校验）、`components.ts`（组件来源表、重定向地址和校验文件的解析、手动下载入口 `componentDownloadHints`、组件状态和失败原因 `ComponentsFailure`）、`download-text.ts`（错误码、画质、阶段对应的词表 key）。
+**共享 `src/shared/`**：除了 `ipc`、`urls`、`settings`、`i18n`，手柄的纯函数在 `gamepad.ts`（逻辑按钮、摇杆和扳机阈值、按键状态机 `PadTracker`、页面 × 场景 → 动作的映射表、可信按键白名单 `GAMEPAD_KEYS`、`gamepad:input` 载荷校验）和 `spatial-nav.ts`（方向选择 `pickNext`），`window-switch.ts` 的 `frontRole` 是单窗口模式下最上面显示的页面（B / Ctrl+Tab 和手柄共用）；下载功能的纯函数在 `download.ts`（下载地址规范化、yt-dlp 参数、输出解析与进度、错误分类、代理转换、Cookie 序列化、格式汇总、Range、下载管理的筛选排序、画质标签、续播位置、下载记录校验）、`components.ts`（组件来源表、重定向地址和校验文件的解析、手动下载入口 `componentDownloadHints`、组件状态和失败原因 `ComponentsFailure`）、`download-text.ts`（错误码、画质、阶段对应的词表 key）。
 
 **preload `src/preload/`**：`main.ts`、`player.ts`、`browser.ts` 各三行。调用 `installJsb(createJsb(role))` 后，再调用对应的 `startMainPage` / `startPlayerPage` / `startBrowserPage`。全部在顶层同步执行，主世界 hook 才能抢在 YouTube 脚本之前安装。
 
@@ -230,6 +231,7 @@ flowchart BT
 | `download/` | 下载的注入 UI：播放页 header 的下载按钮和画质弹层（`player-button.ts`、`PlayerPopover.vue`）、主界面 header 下载按钮上的进度环（`main-button.ts`）、共用的任务行、缩略图、进度环、格式化、任务和组件状态（`store.ts`）、closed Shadow DOM 挂载（`shadow.ts`） |
 | `downloads/` | 下载管理 modal（`createDownloadsModal()`，Vue，和设置 modal 一样挂在主页面的 closed Shadow DOM 里）：搜索、筛选、排序、下载中的任务、已下载的卡片网格（标题右侧"全部删除"：删掉当前列表里的全部，跟随搜索和筛选，按钮下方弹出确认，`download:delete-files`）、更多菜单、删除确认；底部是保存位置和右侧的"下载设置"（关掉下载管理，打开设置的"下载"分组） |
 | `browser/` | 内置浏览器壳页的 header |
+| `gamepad/` | 手柄（6.11）：`index.ts` 读手柄、分发动作、和键鼠共存；`layers.ts` 导航层（手柄菜单、设置 / 下载管理 modal、YouTube 弹层、页面）；`targets.ts` 候选目标；`scroll.ts`、`ring.ts`（焦点框）、`menu.ts`（手柄菜单，closed Shadow DOM）；`main.ts` / `player.ts` / `browser.ts` 是各页面的场景和动作 |
 | `settings/` | Vue 3 设置 modal，挂在 closed Shadow DOM 里，分为通用、外观、网络、下载、账号、快捷键、开发、关于 |
 | `shared/` | `jsb` 代理、主世界 hook（导航、广告裁剪 `adblock-main-world.ts`）、按原因暂停 / 继续播放（`playback-hold.ts`：被浏览器页盖住、老板键）、DOM 工具（不用 `innerHTML`）、选择器、图标、主题监听、i18n、Windows 三键、缩放变量、样式（`?inline` 导入，含首页加载骨架的列数覆盖 `css/home-grid.css`、广告位隐藏 `css/adblock.css`） |
 
@@ -383,6 +385,7 @@ flowchart TD
 - `local:open`、`local:position`、`local:action` 除了角色，handler 里还要求 `caller.localPage` 是本地播放页：YouTube 播放页的角色同样是 `player`，调用会被拒绝并记 `[ipc] rejected … not local player page`。
 - `caller.host` 是调用方所在的原生窗口。单窗口模式下播放视图的 host 是主窗口，所以 `window:minimize` 等窗口操作对两种模式都成立。
 - `window:toggle-maximize`（Windows 三键的最大化按钮、主页面和播放页的 G 键）和内置浏览器 `before-input-event` 里的 G 键都调用 `toggleMaximize(host)`：窗口全屏、最小化，或者是播放页正处于小窗的窗口时不处理（方案 7.16）。
+- 手柄的通道（6.11）：`gamepad:state`（Push，发给 main、player、browser 三个页面，`{ active, confirm }`）、`gamepad:input`（Send，三个角色都能发，handler 里只接受当前响应页面）、`gamepad:dev-pad`（Push，只在未打包时由 `__ytdcGamepad` 发送假手柄状态）。`window:switch` 也对 browser 开放，壳页的手柄选择键用它切换页面。
 - 同一个通道可以按调用方角色分派。例如 `window:close` 的调用方是主页面时关闭主窗口；是播放页或壳页时先关闭对应页面，单窗口模式下再按"关闭主窗口时"设置处理主窗口。`window:switch` 按调用方角色确定当前页面，再切到下一个打开着的页面（主界面 → 播放页 → 内置浏览器，方案 7.11）。
 - 同步通道 `app:language`、`app:main-theme`、`app:zoom`、`app:adblock` 直接用 `ipcMain.on` 注册，不经过校验，只返回语言、主题、缩放比例和广告屏蔽开关等非敏感值。`app:main-theme` 按调用方角色返回：内置浏览器壳页是播放窗口主题，其它页面是主界面主题。
 - 设置里的手动下载通道 `download:open-component-page`（按组件名在系统浏览器打开发布页，地址由主进程按来源表生成）和 `download:import-component`（弹原生文件选择框，按上游 SHA-256 校验选中的 zip 后安装）只允许 `main`，和 `download:check-components`、`download:open-component-dir` 一样只给主页面设置 modal 用。
@@ -798,6 +801,32 @@ sequenceDiagram
 
 ---
 
+### 6.11 手柄
+
+方案见 [specs/2026-12-17-gamepad.md](../specs/2026-12-17-gamepad.md)（代码注释里的"gamepad x.y"）。主页面、播放页、内置浏览器壳页在隔离世界里用 Gamepad API 读手柄，不引入原生模块，不新增会话权限。
+
+```mermaid
+flowchart LR
+    subgraph Page["响应页面·隔离世界"]
+        GP["getGamepads()<br/>rAF 轮询"] --> TR["PadTracker<br/>逻辑按钮、按住重复"]
+        TR --> MAP["bindingFor(页面, 场景, 按钮)"]
+        MAP --> NAV["导航层 · 候选目标 · pickNext<br/>焦点框 · 手柄菜单"]
+    end
+    subgraph Main["主进程 gamepad.ts"]
+        OWN["响应页面：前台窗口 + frontRole"]
+        INP["校验后 sendInputEvent"]
+    end
+    OWN -->|"gamepad:state"| GP
+    MAP -->|"gamepad:input（点击、YouTube 快捷键、滚轮）"| INP
+    MAP -->|"window:switch、player:go-main 等现有通道"| Main
+    INP -->|"可信鼠标 / 键盘事件"| Page
+```
+
+- **由谁响应**：`BrowserWindow.getFocusedWindow()` 是主窗口时，单窗口模式按 `frontRole()`（浏览器页 → 铺满或小窗的播放页 → 主界面，悬浮窗算主界面），多窗口模式是主页面；播放窗口、浏览器窗口分别是播放页、壳页；没有前台窗口、其它窗口、老板键隐藏、设置里关闭时没有响应页面。`browser-window-focus` / `blur`、`setMainCovered`（`onMainCoveredChange`）、`PlayerHost.pushState`（`HostCallbacks.stateChanged`）、登记了角色的页面 `dom-ready`、`gamepad` 设置变化、老板键显隐都会重新计算，同一轮事件循环里合并成一次，结果推给全部三个页面。只有响应页面轮询，成为响应页面时先记基线：当时按着的键要先松开。
+- **可信输入**：点击和 YouTube 快捷键（k、j、l、f、方向键、Shift+N / P 等）由主进程对调用方自己的 webContents `sendInputEvent`，带用户激活（全屏能进），和真实键鼠走同一条路。页面只传动作名（`GamepadKey`），具体按键由 `GAMEPAD_KEYS` 决定；坐标按 `getZoomFactor()` 换算后要在宿主窗口内容区里；每个页面每秒最多 120 次。站外网页只接收壳页发起的滚轮（`BrowserHost.scrollContent`）。焦点移动、滚动、菜单、关闭客户端弹层都在页面里完成。
+- **导航层**：焦点只在最上面打开的一层里移动：手柄菜单 → 客户端弹层（设置 modal、下载管理，创建时用 `registerLayer()` 交出 closed shadow root）→ YouTube 弹层（`SEL.gamepadPopups`）→ 页面。上层打开时记下下面的目标，关闭后回到它。焦点框是客户端画的 `#ytdc-gamepad-ring`，不改 DOM 焦点；真实的鼠标移动、按键发生时隐藏（手柄自己发的可信输入在 300ms 内按坐标、按键名匹配后不算）。
+- 未打包时主进程挂了 `__ytdcGamepad(state)`（假手柄，发给全部页面）、`__ytdcGamepadFocus(role)`（把某个页面所在的窗口当作前台窗口，`YTDC_INACTIVE` 的窗口没有焦点）、`__ytdcGamepadResponder()`，给 `.claude/skills/drive-player-page/scenario-gamepad.mjs` 用。
+
 ## 7. 会话与数据
 
 ### 7.1 分区
@@ -891,6 +920,7 @@ flowchart LR
 | 非预期页面调用 IPC | 角色登记 + 通道白名单 + 顶层 frame + 页面 URL 校验（5.3）。浏览器内容视图、登录窗口不登记角色，不能调用 IPC |
 | 主窗口被导航到任意站点 | `nav-guard` 分流加 `did-navigate` 兜底。主页面和播放页只停留在 youtube.com，站外地址进内置浏览器 |
 | 权限滥用 | 两个分区只放行全屏、剪贴板写入、DRM 三项权限，通知、定位、摄像头、麦克风一律拒绝。下载完成的系统通知由主进程的 `Notification` 发出，不经过网页的通知权限 |
+| 页面借手柄通道伪造可信输入 | `gamepad:input` 只能从隔离世界的 jsb 发出；主进程只接受当前响应页面，坐标要落在调用方自己的视图里，按键只接受白名单里的动作名，可信输入只发给调用方自己，每秒最多 120 次；站外网页只收壳页发起的滚轮。最坏情况等于用户在这个页面上点了一下或按了一个 YouTube 快捷键（6.11） |
 | 嵌入其它内容 | 所有 webContents 禁止 `<webview>`（`will-attach-webview`） |
 | 打开任意协议 | `openExternal` 只允许 `https:`、`http:`、`mailto:` |
 | 页面让主进程打开任意路径 | `app:open-folder` 只接受 `userData`、`logs` 两个枚举值，路径在主进程里决定；下载相关见下面几行 |
@@ -1022,6 +1052,8 @@ flowchart LR
 | `[boss] hide n window(s)` / `show n window(s)` / `app brought back while hidden` | 老板键隐藏、显示，以及隐藏期间从别的入口叫回来 |
 | `[boss] off` / `recording shortcut` / `recording captured …` / `recording canceled` | 老板键关闭；设置页录制组合键的开始和结果 |
 | `[player]` / `[browser]` | 承载的打开、关闭、小窗切换 |
+| `[gamepad] responder …` / `rejected input …` | 手柄的响应页面变化；`gamepad:input` 被拒绝的原因（不是响应页面、坐标越界、超频等），同一原因每个页面只记一次 |
+| `[page:*] [gamepad] connected …` / `卡片选择器没有命中` / `k 键没有切换播放状态` | 手柄连接（只记数量和是否标准布局）；YouTube 改了卡片 DOM；k 键 500ms 内没有切换播放状态（只留痕，不补救） |
 | `[net] main frame load failed` | 主窗口加载失败，显示网络错误页，附带当前代理模式 |
 | `[login]` | 登录窗口打开、完成、被 Google 拒绝 |
 | `[page:main]` / `[page:player]` | 页面上报，比如选择器找不到节点、YouTube 播放器报错 |
@@ -1048,7 +1080,7 @@ flowchart LR
 | `YTDC_INACTIVE=1` | 窗口不抢前台、全部静音、被遮挡时不停止渲染，用于后台跑自动化验证 |
 | `YTDC_UI_PLATFORM=win32` | 在 Mac 上预览 Windows 的注入 UI |
 
-未打包时主进程还挂了 `globalThis.__ytdcDownloads`（`DownloadService`）、`__ytdcOpenDownloads(focus, entry)`（和 `download:open-page` 同一个入口，打开下载管理 modal）、`__ytdcPlayers`、`__ytdcSwitchMode`，给 `verify-download` skill 驱动：画质弹层和下载管理在 closed Shadow DOM 里，Playwright 点不到里面的按钮。
+未打包时主进程还挂了 `globalThis.__ytdcDownloads`（`DownloadService`）、`__ytdcOpenDownloads(focus, entry)`（和 `download:open-page` 同一个入口，打开下载管理 modal）、`__ytdcPlayers`、`__ytdcBrowsers`、`__ytdcSwitchMode`，手柄的三个见 6.11，给 `verify-download` skill 驱动：画质弹层和下载管理在 closed Shadow DOM 里，Playwright 点不到里面的按钮。
 
 ---
 

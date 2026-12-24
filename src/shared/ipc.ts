@@ -17,6 +17,7 @@ import type {
   LocalOpenResult,
   ProbeResult,
 } from './download'
+import type { GamepadDevPad, GamepadInput, GamepadState } from './gamepad'
 import type { MessageKey } from './i18n'
 import type { Settings, SettingsPatch, WindowMode } from './settings'
 
@@ -144,7 +145,7 @@ export interface SendChannels {
   'window:toggle-maximize': void
   'window:close': void
   'window:titlebar-dblclick': void
-  /** B / Ctrl+Tab：主窗口切到播放页，播放页切回主窗口 */
+  /** B / Ctrl+Tab / 手柄选择键：按 主界面 → 播放页 → 内置浏览器 的顺序切到下一个打开着的页面 */
   'window:switch': void
   /** 设置 modal 打开 / 关闭：主界面主题变化导致页面重新加载时，重新打开 modal */
   'settings:visible': boolean
@@ -197,6 +198,8 @@ export interface SendChannels {
   'local:position': { id: string; sec: number; ended?: boolean }
   /** 本地播放页的按钮：在线观看、在文件夹中显示、用系统播放器打开、从列表中移除 */
   'local:action': { id: string; action: LocalAction }
+  /** 手柄发起的可信输入（specs/2026-12-17-gamepad.md 10.2）：只接受当前响应页面，主进程用 sendInputEvent 发给调用方自己 */
+  'gamepad:input': GamepadInput
 }
 
 /** 页面 → 主进程，有返回值（ipcRenderer.invoke） */
@@ -299,6 +302,10 @@ export interface PushChannels {
   'download:components-state': ComponentsState
   /** 主进程请求主页面打开下载管理 modal（header 下载按钮之外的入口：快捷键、菜单、播放页、通知、设置），focus 为要定位的任务 */
   'download:open': { focus?: string }
+  /** 手柄：这个页面是不是响应页面、确认键位置（gamepad 6.2） */
+  'gamepad:state': GamepadState
+  /** 假手柄的按键和摇杆状态：只在未打包时由 globalThis.__ytdcGamepad 发送（gamepad 16.2） */
+  'gamepad:dev-pad': GamepadDevPad
 }
 
 export type SendChannel = keyof SendChannels
@@ -317,7 +324,8 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   'window:toggle-maximize': ALL,
   'window:close': ALL,
   'window:titlebar-dblclick': ALL,
-  'window:switch': ['main', 'player'],
+  // 内置浏览器壳页的手柄选择键也切换页面（gamepad 9.6）
+  'window:switch': ALL,
   'settings:visible': MAIN,
   'nav:back': BOTH,
   'nav:forward': BOTH,
@@ -355,6 +363,7 @@ export const SEND_ROLES: Record<SendChannel, readonly Role[]> = {
   // local:* 还要求调用方是本地播放页（主进程按 frame 地址再判断，download 10.5）
   'local:position': PLAYER,
   'local:action': PLAYER,
+  'gamepad:input': ALL,
 }
 
 export const INVOKE_ROLES: Record<InvokeChannel, readonly Role[]> = {

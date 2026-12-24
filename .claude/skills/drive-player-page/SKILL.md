@@ -1,6 +1,6 @@
 ---
 name: drive-player-page
-description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换），主界面 / 播放页页面滚动条下移到 header 以下的验证场景，G 键最大化 / 还原窗口的验证场景（主界面、播放页、悬浮窗、内置浏览器 header 和网页，小窗、全屏、输入框、长按不切换），小窗置顶与"小窗中点回到主页面"后主窗口尺寸的回归场景，以及老板键的验证场景（Ctrl+Shift+V 隐藏 / 显示窗口、隐藏时暂停播放、显示后继续，含主界面 Shorts、被浏览器页盖住时的叠加；设置里的开关、自定义组合键、在设置 modal 里录制组合键），以及手柄方案依赖的输入机制（Gamepad API 是否可用、合成事件与主进程 sendInputEvent 的用户激活、可信按键 / 点击 / 滚轮在播放页上的效果）。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
+description: 后台启动 Tube Desktop，从主界面走真实的视频拦截打开一个视频到播放页（单窗口或多窗口模式），再用场景脚本驱动播放页：按真实键盘快捷键、滚动、改窗口尺寸、测量播放器和注入 UI 的几何、截图，并汇总 main.log 告警。自带剧场模式和右下角小播放器场景（默认模式与剧场模式的右下角小播放器、剧场铺满、X 键、与小窗的切换），主界面 / 播放页页面滚动条下移到 header 以下的验证场景，G 键最大化 / 还原窗口的验证场景（主界面、播放页、悬浮窗、内置浏览器 header 和网页，小窗、全屏、输入框、长按不切换），小窗置顶与"小窗中点回到主页面"后主窗口尺寸的回归场景，以及老板键的验证场景（Ctrl+Shift+V 隐藏 / 显示窗口、隐藏时暂停播放、显示后继续，含主界面 Shorts、被浏览器页盖住时的叠加；设置里的开关、自定义组合键、在设置 modal 里录制组合键），以及手柄方案依赖的输入机制（Gamepad API 是否可用、合成事件与主进程 sendInputEvent 的用户激活、可信按键 / 点击 / 滚轮在播放页上的效果）和手柄操作的假手柄场景（响应页面、焦点导航、弹层、手柄菜单、键鼠共存、设置，连不上 YouTube 时可以用本地夹具页面离线跑）。用于验证或回归播放页的布局和快捷键改动，以及 YouTube 改版后排查播放页的问题。
 ---
 
 # 驱动播放页验证
@@ -204,6 +204,33 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode s
 - **↑ / ↓ 要焦点在播放器上才调音量**：焦点在 `body` 时 YouTube 把它们当作页面滚动（40px）。← / → 在 `body` 上也能快退快进。
 - **场景不会真的进全屏**：没有激活时 `requestFullscreen()` 被拒，万一成功了会立刻 `exitFullscreen()`，但 macOS 上仍会切一下桌面空间。
 
+
+## 手柄操作场景
+
+`scenario-gamepad.mjs` 对应 `specs/2026-12-17-gamepad.md` 16.2，用假手柄驱动，不需要真实手柄：播放页的 X / LT / RT / LB 发出可信按键（带用户激活）、按住重复、手柄菜单和"小窗播放"、小窗里 B 退出；选择键切换页面且按住只切一次；主界面网格里上下左右、第一列进左侧菜单；动鼠标后焦点框隐藏、再按回到原目标；X 打开卡片菜单、B 关闭后回到卡片；设置 modal 里移动、RB 换分组、B 关闭；A 打开卡片的视频；失去前台、关闭开关后没有页面响应；确认键对调；内置浏览器里 ↓ 滚动网页、← / → 在 header 按钮间移动、B 回到主界面；`main.log` 里没有 `[gamepad] rejected`。
+
+接真实 YouTube（需要代理）：
+
+```bash
+for mode in single multi; do
+  YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode $mode \
+    --scenario .claude/skills/drive-player-page/scenario-gamepad.mjs | grep -v '^PASS'
+done
+```
+
+连不上 YouTube 时用同目录的 `gamepad-fixture.mjs`：它用 Playwright 的 `context.route` 把 `https://www.youtube.com/**` 和 `https://example.com/**` 换成本地夹具页面（网格、左侧菜单、卡片的更多操作弹层、播放器、长网页），再跑同一个场景。夹具只模仿 `SEL` 里的结构，验证的是客户端自己的逻辑；YouTube 改版后选择器还命不命中，要接真实 YouTube 跑。
+
+```bash
+for mode in single multi; do node .claude/skills/drive-player-page/gamepad-fixture.mjs --mode $mode | grep -v '^PASS'; done
+node .claude/skills/drive-player-page/gamepad-fixture.mjs --mode single --zoom 125 --size 1500x950 | grep -v '^PASS'
+```
+
+- **假手柄**：未打包时主进程挂了 `globalThis.__ytdcGamepad({ buttons, axes })`（按钮序号按标准布局，0 是 A、9 是菜单键、12~15 是十字键；传 `null` 为断开），状态发给全部页面，响应页面把它当作一个标准手柄。一次"按键"是两次调用：按下的状态、等 60ms、全松开。间隔太短（同一帧内）时页面可能一帧都没读到按下。
+- **前台窗口是模拟的**：`YTDC_INACTIVE` 的窗口不抢前台，`getFocusedWindow()` 为空，没有页面响应。场景用 `__ytdcGamepadFocus('main' | 'player' | 'browser' | null)` 指定"前台窗口"（单窗口模式三个页面都在主窗口上，传 `main`），`undefined` 恢复真实焦点；`__ytdcGamepadResponder()` 返回当前响应页面的角色。多窗口模式切换页面后要自己把"前台"换到新窗口，真实使用时由系统焦点决定。
+- **焦点框的判断**：`#ytdc-gamepad-ring` 在 light DOM 里，`page.evaluate` 能读到位置；框紧贴目标外沿，比目标大一个边框宽度（3px），场景按计算样式里的边框宽度换算。目标在设置 modal、手柄菜单（closed Shadow DOM）里时只能用 `elementFromPoint` 看命中的宿主元素。
+- **页面里的按键记录**：场景在播放页主世界挂 `keydown` 监听，看手柄发出的是不是可信按键、有没有用户激活。`page.evaluate` 本身会给页面临时激活（3.1 的坑），所以"带用户激活"这一项要和 `scenario-gamepad-input.mjs` 的主进程测量一起看。
+- **夹具里的 `k 键没有切换播放状态` 告警是正常的**：夹具的播放器没有 YouTube 的快捷键处理。接真实 YouTube 时出现这条告警才说明 YouTube 改了快捷键。
+- **真实手柄、进全屏要手工验证**：设备布局、主页键、悬停残留、Shorts 上的 ↑ / ↓、`>` / `<` 的写法是方案 3.2 的 M0 项。Y 进全屏会切换桌面空间，场景不测。
 
 ## 已知的坑
 
