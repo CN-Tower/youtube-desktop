@@ -1,12 +1,22 @@
 import { join } from 'node:path'
 import { app, Menu, Tray } from 'electron'
-import { translate } from '../shared/i18n'
+import { translate, type MessageKey } from '../shared/i18n'
+import type { AppFolder } from '../shared/ipc'
 import { IS_MAC } from './env'
 import { log } from './log'
 import { settings } from './settings'
-import { showMainWindow } from './windows/main-window'
+import { reloadMain, showMainWindow } from './windows/main-window'
 
 let tray: Tray | null = null
+
+/** 打开目录、重启客户端要用到下载服务等 index.ts 里的状态，由 index.ts 在启动时设置（和设置页共用同一套逻辑） */
+let openFolder: (folder: AppFolder) => void = () => {}
+let restart: () => void = () => {}
+
+export function setTrayHandlers(handlers: { openFolder: (folder: AppFolder) => void; restart: () => void }) {
+  openFolder = handlers.openFolder
+  restart = handlers.restart
+}
 
 /**
  * 托盘图标在 src/main/assets/img，构建时复制到 app/main/assets（electron.vite.config.ts 的 copyMainAssets）。
@@ -18,10 +28,23 @@ function iconPath() {
 }
 
 function trayMenu() {
+  const t = (key: MessageKey) => translate(settings().get().language, key)
   return Menu.buildFromTemplate([
-    { label: translate(settings().get().language, 'showMainWindow'), click: () => showMainWindow() },
+    { label: t('showMainWindow'), click: () => showMainWindow() },
+    {
+      label: t('reload'),
+      click: () => {
+        // 主窗口藏在托盘里时也一起显示出来，否则刷新了也看不到
+        showMainWindow()
+        reloadMain()
+      },
+    },
     { type: 'separator' },
-    { label: translate(settings().get().language, 'quitClient'), click: () => app.quit() },
+    { label: t('trayDataFolder'), click: () => openFolder('userData') },
+    { label: t('logFolder'), click: () => openFolder('logs') },
+    { type: 'separator' },
+    { label: t('restartApp'), click: () => restart() },
+    { label: t('quitClient'), click: () => app.quit() },
   ])
 }
 

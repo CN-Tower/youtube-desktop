@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { app, BrowserWindow, ipcMain, nativeTheme, protocol, shell, systemPreferences, type WebContents } from 'electron'
 import type { AdblockConfig } from '../shared/adblock'
-import { ADBLOCK_CHANNEL, LANGUAGE_CHANNEL, THEME_CHANNEL, ZOOM_CHANNEL, type AppInfo, type Role, type SettingsSetResult, type SettingsTab } from '../shared/ipc'
+import { ADBLOCK_CHANNEL, LANGUAGE_CHANNEL, THEME_CHANNEL, ZOOM_CHANNEL, type AppFolder, type AppInfo, type Role, type SettingsSetResult, type SettingsTab } from '../shared/ipc'
 import type { Language } from '../shared/i18n'
 import { applySettingsPatch } from '../shared/settings'
 import { classify, externalRedirectTarget, isShortsUrl, YOUTUBE_HOME } from '../shared/urls'
@@ -25,7 +25,7 @@ import { syncPlayerSession } from './player-session'
 import { applyLanguageCookie, applyProxy, applySessionLanguage, effectiveProxy, playerSession, setupSession, setupUserAgent, youtubeSession } from './session'
 import { settings } from './settings'
 import { applyThemeCookie, effectivePlayerTheme, initTheme, resolveMainTheme, setCurrentTheme, themeBackground } from './theme'
-import { destroyTray, ensureTray, refreshTray } from './tray'
+import { destroyTray, ensureTray, refreshTray, setTrayHandlers } from './tray'
 import { deviceId, patchStatus, startPatchUpdater, takePatchApplied } from './update'
 import { checkForUpdates, installUpdate, startUpdater } from './updater'
 import { BrowserManager } from './windows/browser-host'
@@ -485,13 +485,7 @@ function registerIpc() {
   onInvoke('app:install-update', () => installUpdate())
   onInvoke('app:patch-status', () => patchStatus())
   onInvoke('app:patch-applied', () => takePatchApplied())
-  onInvoke('app:restart', async () => {
-    log.info('[app] restart requested')
-    // app.exit 不经过 before-quit：有下载进行中时同样先确认，暂停后再重启（download 7.8）
-    if (downloads && !(await downloads.confirmExit())) return
-    app.relaunch()
-    app.exit(0)
-  })
+  onInvoke('app:restart', () => restartApp('page'))
   onInvoke('app:info', (): AppInfo => ({
     name: app.name,
     version: app.getVersion(),
@@ -504,14 +498,10 @@ function registerIpc() {
     deviceId: deviceId(),
     bossKeyActive: isBossKeyActive(),
   }))
-  onInvoke('app:open-folder', async (p) => {
+  onInvoke('app:open-folder', (p) => {
     const folder = p?.folder
     if (folder !== 'userData' && folder !== 'logs') return { ok: false, error: 'invalid folder' }
-    const dir = folder === 'logs' ? logDir() : app.getPath('userData')
-    await mkdir(dir, { recursive: true }).catch(() => {})
-    const error = await shell.openPath(dir)
-    if (error) log.warn(`[app] open ${folder} folder failed: ${error}`)
-    return error ? { ok: false, error } : { ok: true }
+    return openAppFolder(folder)
   })
   onInvoke('app:open-external', (p) => {
     // 设置里的站外链接（许可、隐私政策等）也放到内置浏览器；mailto 等仍交给系统
@@ -534,6 +524,24 @@ function registerIpc() {
 
   // ---- 视频下载（specs/2026-12-17-download-videos.md 第 12 节）----
   if (downloads) registerDownloadIpc(downloads, downloadHooks)
+}
+
+/** 用系统文件管理器打开数据目录 / 日志目录（设置“开发”分组、托盘菜单） */
+async function openAppFolder(folder: AppFolder): Promise<{ ok: true } | { ok: false; error: string }> {
+  const dir = folder === 'logs' ? logDir() : app.getPath('userData')
+  await mkdir(dir, { recursive: true }).catch(() => {})
+  const error = await shell.openPath(dir)
+  if (error) log.warn(`[app] open ${folder} folder failed: ${error}`)
+  return error ? { ok: false, error } : { ok: true }
+}
+
+/** 重启客户端（设置、更新提示、托盘菜单） */
+async function restartApp(from: 'page' | 'tray') {
+  log.info(`[app] restart requested from ${from}`)
+  // app.exit 不经过 before-quit：有下载进行中时同样先确认，暂停后再重启（download 7.8）
+  if (downloads && !(await downloads.confirmExit())) return
+  app.relaunch()
+  app.exit(0)
 }
 
 /** 下载服务要用到的窗口操作（download/index.ts 的 DownloadHooks） */
@@ -657,6 +665,7 @@ app.whenReady().then(async () => {
   })
   createMainWindow(mainHooks)
   // 三端启动就常驻托盘图标，与"关闭主窗口时"设置无关（docs 9.6）
+  setTrayHandlers({ openFolder: (folder) => void openAppFolder(folder), restart: () => void restartApp('tray') })
   ensureTray()
 
   players = new PlayerManager(

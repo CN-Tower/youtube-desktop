@@ -100,6 +100,7 @@
   "maximize": "最大化",
   "restoreWindow": "还原",
   "showMainWindow": "显示主界面",
+  "trayDataFolder": "数据目录",
   "singleWindowSubtitle": "单窗口模式 · 播放页在主窗口内打开",
   "multiWindowSubtitle": "多窗口模式 · 播放页使用独立窗口",
   "switchingWindowMode": "正在切换窗口模式…",

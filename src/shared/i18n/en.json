@@ -100,6 +100,7 @@
   "maximize": "Maximize",
   "restoreWindow": "Restore",
   "showMainWindow": "Show main window",
+  "trayDataFolder": "Data folder",
   "singleWindowSubtitle": "Single window · Player opens inside the main window",
   "multiWindowSubtitle": "Multi-window · Player uses a separate window",
   "switchingWindowMode": "Switching window mode…",
