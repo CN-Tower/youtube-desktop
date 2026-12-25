@@ -1,5 +1,93 @@
 # RELEASE
 
+## YouTube Desktop v1.0.4
+
+YouTube Desktop 是仿 B 站客户端的 YouTube 第三方桌面客户端，直接加载 YouTube 官方网页，在上面补齐桌面应用的体验。
+
+YouTube Desktop is a third-party YouTube desktop client modeled after Bilibili's desktop app: it loads the official YouTube website directly and fills in the desktop-app experience.
+
+### 主要功能 / Key Features
+
+- **浏览和播放分开**：点开视频进入独立播放页，主界面不播放悬停预览。
+  **Separate browsing and playback:** Opening a video goes to a dedicated player page, and hover previews don't play in the main window.
+- **两种窗口模式**：单窗口时播放页铺满主窗口，返回主界面后缩成右下角悬浮窗继续播放；多窗口时播放窗口独立，切换模式保留进度。
+  **Two window modes:** In single-window mode the player fills the main window and shrinks to a bottom-right floating window when you go back; in multi-window mode it's a separate window, and progress is kept when switching.
+- **播放体验**：播放页可置顶或缩成锁定比例的小窗，并支持剧场模式和右下角小播放器。
+  **Playback experience:** The player can be pinned on top or shrunk into a fixed-aspect-ratio mini window, and supports theater mode and a bottom-right mini player.
+- **下载视频**：播放页可按画质下载视频（最高画质、2160p~360p、仅音频 M4A / MP3），支持暂停、继续、取消、下载管理与离线播放。
+  **Video downloads:** Download videos from the player in the highest quality, 2160p–360p, or audio-only M4A / MP3, with pause, resume, cancel, download management, and offline playback.
+- **屏蔽广告**：默认跳过视频广告并隐藏首页、搜索、推荐中的广告卡片，可在"设置 → 通用"关闭。
+  **Ad blocking:** Video ads are skipped and ad cards in Home, Search, and recommendations are hidden by default; you can turn this off in Settings → General.
+- **账号登录**：支持客户端内登录，被 Google 拒绝时可改用本机 Chrome、Edge 等浏览器登录或导入 Cookie。
+  **Account sign-in:** Sign in inside the client; if Google blocks it, sign in with a local browser such as Chrome or Edge, or import cookies.
+- **个性化**：可分别设置主界面和播放页主题，支持简体中文 / 繁體中文 / English（首次启动按系统语言选择）、50% 到 200% 窗口缩放和网络代理。
+  **Personalization:** Set separate themes for the main interface and player, switch between Simplified Chinese / Traditional Chinese / English (chosen from the system language on first launch), and adjust window zoom from 50% to 200% and the network proxy.
+- **首页与导航**：首页视频列表按窗口宽度显示 3 / 4 / 5 列，顶栏提供后退、前进、刷新、设置和主题切换。
+  **Home and navigation:** The Home video grid shows 3 / 4 / 5 columns based on window width, and the top bar offers Back, Forward, Refresh, Settings, and a theme toggle.
+- **系统集成**：提供原生标题栏、托盘（菜单里可以刷新主界面、打开数据目录和日志目录、重启客户端）、开机自启和快捷键（含隐藏所有窗口的老板键、<kbd>G</kbd> 最大化 / 还原），新版本后台下载、重启生效。
+  **System integration:** Includes a native title bar, tray (its menu can reload the main window, open the data and logs folders, and restart the client), launch at login, and shortcuts (including a boss key to hide all windows and <kbd>G</kbd> to maximize / restore), plus background updates that apply after restart.
+- **内置浏览器**：站外链接在客户端内打开。
+  **Built-in browser:** External links open inside the client.
+
+### 下载 / Downloads
+
+| 平台 / Platform | 文件 / File |
+| --- | --- |
+| macOS（Apple 芯片） / macOS (Apple silicon) | [YouTubeDesktop-macos-v1.0.4-arm64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.4/YouTubeDesktop-macos-v1.0.4-arm64.dmg) |
+| macOS（Intel 芯片） / macOS (Intel chip) | [YouTubeDesktop-macos-v1.0.4-x64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.4/YouTubeDesktop-macos-v1.0.4-x64.dmg) |
+| macOS（两种芯片通用，体积约为两倍） / macOS (universal, about twice the size) | [YouTubeDesktop-macos-v1.0.4-universal.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.4/YouTubeDesktop-macos-v1.0.4-universal.dmg) |
+| Windows（x64） / Windows (x64) | [YouTubeDesktop-windows-v1.0.4-x64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.4/YouTubeDesktop-windows-v1.0.4-x64.exe) |
+| Windows（ARM） / Windows (ARM) | [YouTubeDesktop-windows-v1.0.4-arm64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.4/YouTubeDesktop-windows-v1.0.4-arm64.exe) |
+| Windows（两种芯片通用，体积约为两倍） / Windows (combined, about twice the size) | [YouTubeDesktop-windows-v1.0.4.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.4/YouTubeDesktop-windows-v1.0.4.exe) |
+| Linux（x64，AppImage） / Linux (x64, AppImage) | [YouTubeDesktop-linux-v1.0.4-x86_64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.4/YouTubeDesktop-linux-v1.0.4-x86_64.AppImage) |
+| Linux（x64，deb） / Linux (x64, deb) | [YouTubeDesktop-linux-v1.0.4-amd64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.4/YouTubeDesktop-linux-v1.0.4-amd64.deb) |
+| Linux（arm64，AppImage） / Linux (arm64, AppImage) | [YouTubeDesktop-linux-v1.0.4-arm64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.4/YouTubeDesktop-linux-v1.0.4-arm64.AppImage) |
+| Linux（arm64，deb） / Linux (arm64, deb) | [YouTubeDesktop-linux-v1.0.4-arm64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.4/YouTubeDesktop-linux-v1.0.4-arm64.deb) |
+
+### 使用前须知 / Before You Use
+
+- 安装包没有签名。macOS 提示"已损坏"时，在终端执行 `xattr -dr com.apple.quarantine "/Applications/YouTube Desktop.app"`；Windows 出现 SmartScreen 提示时，点"更多信息 → 仍要运行"。
+  The installers are unsigned. If macOS says the app is damaged, run `xattr -dr com.apple.quarantine "/Applications/YouTube Desktop.app"` in Terminal; if Windows shows a SmartScreen warning, click "More info → Run anyway".
+- macOS、Windows 和 Linux x64 已测试；Linux arm64 未实机测试。
+  macOS, Windows, and Linux x64 have been tested; Linux arm64 has not been tested on real hardware.
+- 客户端会上报匿名使用统计，比如启动次数、打开播放页的次数，不包含视频、网址、搜索词和账号信息。目前没有关闭开关。
+  The client reports anonymous usage statistics, such as launches and player-page opens, without video, URL, search-term, or account information; there is currently no opt-out switch.
+- 默认屏蔽广告：不播放视频广告，隐藏首页、搜索、推荐里的广告卡片，可以在"设置 → 通用"关闭。YouTube 插在视频流里的广告目前屏蔽不了；YouTube 检测到广告屏蔽后可能限制播放，遇到无法播放或一直加载时可以关闭。本项目与 YouTube、Google 没有关联。
+  Ads are blocked by default: video ads are skipped and ad cards in Home, Search, and recommendations are hidden, and you can turn this off in Settings → General. Ads inserted into the video stream cannot be blocked yet, and YouTube may limit playback when it detects ad blocking; turn the feature off if playback fails or keeps loading. This project is not affiliated with YouTube or Google.
+- 老板键默认 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>（macOS 上是 Control 键），在其它应用里也生效，客户端运行期间会占用这个组合键；可以在"设置 → 快捷键"关闭或者换成别的组合键。
+  The boss key defaults to <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> (Control on macOS), works in other apps too, and is captured while the client is running; you can disable it or assign another shortcut in Settings → Shortcuts.
+- 下载功能首次使用需要从上游下载 yt-dlp 和 FFmpeg（约 100~230 MB，视平台而定，需要联网）。组件是独立的开源程序（yt-dlp GPLv3+、FFmpeg GPL），按上游发布的 SHA-256 校验，不打包在安装包里，也不经过本项目的服务器。下载中断会自动重试并从断点续传；一直失败时可以在"设置 → 下载 → 组件"里手动下载组件 zip，再从本地文件安装。请只下载你有权保存的内容，不支持直播、付费和 DRM 内容，也不支持播放列表批量下载。
+  The first use of downloads requires fetching yt-dlp and FFmpeg from upstream (about 100–230 MB depending on platform; internet required). The components are separate open-source programs (yt-dlp GPLv3+, FFmpeg GPL), verified against the upstream SHA-256, not bundled with the installer and not routed through this project's servers. Interrupted downloads retry automatically and resume where they left off; if they keep failing, download the component zip manually from Settings → Downloads → Components and install it from a local file. Only download content you have the right to save; live streams, paid and DRM-protected content, and playlist batch downloads are not supported.
+- 下载时使用登录信息默认关闭；开启后可以下载有年龄限制、会员专享的视频，但可能导致 Google 账号被限制。
+  Using sign-in info for downloads is off by default; enabling it allows downloading age-restricted and members-only videos but may result in restrictions on your Google account.
+- **从 v0.1.x 升级**：应用名、包名和 `appId` 都已变更，系统会把它当成新应用；请先退出旧版再安装。旧版的设置、登录状态和窗口布局不会自动迁移，需要时把旧数据目录 `Tube Desktop` 改名为 `YouTube Desktop`（macOS 在 `~/Library/Application Support/`，Windows 在 `%APPDATA%\`，Linux 在 `~/.config/`），装完可以卸载旧版。
+  **Upgrading from v0.1.x:** The app name, package name, and `appId` have changed, so the OS treats this as a new app; quit the old version before installing. Old settings, sign-in state, and window layout are not migrated automatically; if needed, rename the old data folder `Tube Desktop` to `YouTube Desktop` (macOS: `~/Library/Application Support/`, Windows: `%APPDATA%\`, Linux: `~/.config/`), and you can uninstall the old version afterwards.
+
+### 版本变更 / What's Changed
+
+#### 新增功能 / New Features
+
+- 托盘菜单新增"刷新""数据目录""日志目录""重启客户端"：刷新会显示主窗口并重新加载主界面（主窗口藏在托盘里也一样）；数据目录和日志目录用系统文件管理器打开，和设置"开发"分组里的是同一个；重启客户端前如有下载进行中会先确认。
+  The tray menu now includes Reload, Data folder, Logs folder, and Restart client: Reload shows the main window and reloads the main page (even when the window is hidden in the tray); the two folders open in the system file manager and are the same ones in Settings → Developer; restarting asks for confirmation first if downloads are in progress.
+
+#### 变更 / Changes
+
+- 客户端语言不再默认中文：首次启动（配置里还没有语言）时按系统首选语言依次匹配简体中文、繁體中文（zh-Hant / TW / HK / MO）、English，都不匹配时用简体中文；之后以设置为准，已保存过语言的配置不变。
+  The client no longer defaults to Chinese: on first launch (when no language is saved yet) it matches the system's preferred languages against Simplified Chinese, Traditional Chinese (zh-Hant / TW / HK / MO), and English in order, falling back to Simplified Chinese if none match; after that the saved setting is used and existing language choices are unchanged.
+- 设置里的"语言"标题同时显示中英文（"语言/Language""Language/语言"），语言选错时也能找到入口。
+  The language heading in Settings now shows both Chinese and English ("语言/Language" or "Language/语言") so the setting is easy to find even if the wrong language was selected.
+
+#### Bug 修复 / Bug Fixes
+
+- 主界面左侧菜单、header 和页面里的图标不显示，用别的窗口盖住再露出来也不恢复：YouTube 算出的首页列数和客户端的列数规则不同时（如 1280px 宽的窗口），首页网格每次都要先按 YouTube 的列数、再按规则列数各排一遍，高度变化又触发下一轮，约 120ms 一次停不下来；主线程一直不空闲，YouTube 空闲时才画的图标就一直是空的，页面也变卡。现在列数没变时不再重排，变了也只按规则列数排一次。顺带修正首屏第一行可能少一张卡片、栏目插在行中间的问题
+  Icons in the main window's left menu, header, and page could stay blank, and covering the window with another app and uncovering it didn't bring them back: when YouTube's calculated Home grid column count differed from the client's rule (for example in a 1280px-wide window), the grid re-laid out once for YouTube's columns and once for the rule's columns, and the height change triggered another round at about 120ms intervals; the main thread never went idle, so the icons YouTube only paints when idle stayed blank and the page got slow. The grid now skips relayout when the column count is unchanged, and when it changes lays out only once using the rule's columns. This also fixes a possible missing card in the first row on the initial screen and shelves being inserted in the middle of a row.
+- 主窗口隐藏到托盘后按老板键叫不出客户端：没有看得见的窗口时，老板键以前仍进入"隐藏"状态，但一个窗口都没记下，再按也恢复不了任何窗口；现在这时按老板键和点托盘图标一样显示主窗口（窗口都最小化时也一样）
+  After hiding the main window to the tray, the boss key could no longer bring the client back: with no visible windows the boss key still entered its hidden state but recorded no windows, so pressing it again restored nothing; it now shows the main window like clicking the tray icon (also when all windows are minimized).
+
+遇到问题请到 [Issues](https://github.com/CN-Tower/youtube-desktop/issues) 反馈。
+If you run into problems, please report them on [Issues](https://github.com/CN-Tower/youtube-desktop/issues).
+
+
 ## YouTube Desktop v1.0.3
 
 YouTube Desktop 是仿 B 站客户端的 YouTube 第三方桌面客户端，直接加载 YouTube 官方网页，在上面补齐桌面应用的体验。

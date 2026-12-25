@@ -131,6 +131,7 @@ tests/unit/   src/shared 的单元测试
 - 一般文档（架构、需求、更新机制、发布说明等）放在 `docs/` 下。
 - 技术方案以 Markdown 文档放在 `specs/` 下，文件名以 `YYYY-MM-DD-` 日期前缀加英文短横线命名，如 `specs/2026-12-17-download-videos.md`。方案里尽量配图辅助理解：有 UI 实现的画线框草图（` ```text ` 代码块），并按需补模块图、流程图、时序图（Mermaid），写法参考已有方案。
 - 按技术方案实现功能后，改动说明和改动清单写到 `specs/` 下同名加 `_changes` 后缀的文件，如 `specs/2026-12-17-download-videos_changes.md`。
+- 没有关联技术方案的代码改动，改动说明写到 `changes/` 下，文件名为 `YYYY-MM-DD-<改动名>.md`，改动名用英文短横线命名，如 `changes/2026-12-25-main-window-icons.md`。内容和 `_changes` 文件一样，写改动说明和改动清单。
 - 新增功能和 Bug 修复要更新 `CHANGELOG.md`。
 - 改动了结构、流程、IPC 契约或安全措施时，同步更新 `docs/architecture.md` 对应章节。
 - 用户可见的功能变化要同步三份 README：`README.md`（简体）、`README_zh-tw.md`（繁体）、`README_en-us.md`（英文），必要时也更新 `app/README.md`。
