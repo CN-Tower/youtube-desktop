@@ -1,6 +1,6 @@
 ---
 name: probe-youtube-layout
-description: 后台启动 Tube Desktop，在多个窗口宽度下测量 YouTube 页面的布局（如首页网格每行几张卡片、左侧菜单状态、网格控制器字段），并可在写正式代码前把一段主世界 hook 抢在 YouTube 脚本之前注入，验证改写 YouTube 组件的思路是否可行；也能挡住 YouTube 主脚本，让页面停在加载中的骨架 masthead 阶段再测量。用于调研或验证首页网格、侧栏、masthead 等随宽度变化的布局，排查启动 / 刷新时骨架 header 的让位问题（交通灯、Windows 三键），以及排查 YouTube 改版后的布局问题。
+description: 后台启动 Tube Desktop，在多个窗口宽度下测量 YouTube 页面的布局（如首页网格每行几张卡片、左侧菜单状态、网格控制器字段），并可在写正式代码前把一段主世界 hook 抢在 YouTube 脚本之前注入，验证改写 YouTube 组件的思路是否可行；也能挡住 YouTube 主脚本，让页面停在加载中的骨架 masthead 阶段再测量。用于调研或验证首页网格、侧栏、masthead 等随宽度变化的布局，排查启动 / 刷新时骨架 header 的让位问题（交通灯、Windows 三键），排查主界面图标（左侧菜单、header、页面里的 yt-icon）不显示、主线程不空闲、首页网格循环重排，以及排查 YouTube 改版后的布局问题。
 ---
 
 # 测量 YouTube 页面布局
@@ -105,6 +105,23 @@ YTDC_PROXY=<代理地址> node .claude/skills/probe-youtube-layout/probe.mjs \
 输出每行有 `gridColumns`（顶层网格列数）、`gridCardWidth` 和 `shelves` 数组。每个栏目给出 `title`、`isShorts`、`sizing`、`useResponsiveGrid`、`elementsPerRow`、`currentElementsPerRow`、`cardWidth`、`rendered`（收起时渲染的条目数，应等于列数）、`contents`（数据条数）、`expanded`。`isShorts` 的 Shorts 栏每行个数自己按宽度算，不和网格比较；`sizing: "STANDARD"` 的普通视频栏目应和 `gridColumns` 一致，`cardWidth` 应等于 `gridCardWidth`。
 
 栏目收起时只渲染第一行，展开后渲染全部。验证展开：在页面里点 `ytd-rich-shelf-renderer` 里可见的 `ytd-button-renderer.expand-collapse-button`，等 1s，再看 `rendered` 是否变成 `contents`、行内宽度是否仍是新列数。栏目和网格的 `elements-per-row` 属性、行内 `--ytd-rich-grid-items-per-row` 都可以在隔离世界读取，读不到控制器字段时用它们核对。
+
+## 排查图标不显示（主线程不空闲）
+
+YouTube 的图标（`yt-icon`）在实验 `wil_icon_render_when_idle` 下等主线程空闲才画。页面里有什么一直占着主线程（如首页网格反复重排），左侧菜单、header、页面里的图标就一直是空的，用别的窗口盖住再露出来也不会补上。2026-12-25 实测的例子：首页列数 hook 和 YouTube 算出的列数不同时每次都重排两遍，网格高度变化又触发 ResizeObserver，约 120ms 一轮。
+
+```bash
+YTDC_PROXY=<代理地址> node .claude/skills/probe-youtube-layout/probe.mjs \
+  --widths 1280 --height 808 \
+  --measure .claude/skills/probe-youtube-layout/measure-main-idle.mjs \
+  --data <数据目录>
+```
+
+- `emptyIcons` 是可见但没有 `<svg>` 的图标个数，正常是 0；`emptyIconsWhere` 说明在 `guide` / `masthead` / `page` 哪里。
+- `gridCallsIn3s` 是宽度不变时 3s 内 `refreshGridLayout` 的调用次数，正常是 0；几十次就是在循环重排。
+- `idleMs` 为 `null` 表示 2s 内 `requestIdleCallback` 没有执行。刚加载完的页面也可能暂时忙，要和前两项一起看。
+- 是否复现取决于首页数据：新数据目录往往复现不了。可以把用户的数据目录（不含 `logs`、`downloads`、`components`）复制到临时目录用 `--data` 指过去，用完删掉（里面有登录 Cookie）。`probe.mjs` 会把最后一个宽度写进这个目录的窗口状态，重复测量前把 `config.json` 的 `windowState.main` 改回原来的尺寸。
+- 确认是谁占着主线程：用 Playwright 的 `page.context().newCDPSession(page)` 录 4s `Profiler`，按函数汇总 self time。上面的例子里热点是 `get offsetParent`、`getPropertyValue`，调用栈指向 `resizeObserved` → `refreshGridLayout`。
 
 ## 已知的坑
 

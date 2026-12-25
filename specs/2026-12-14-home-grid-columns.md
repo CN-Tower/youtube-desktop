@@ -212,6 +212,8 @@ sequenceDiagram
 
 因为 YouTube 每次都会先算回 3 列，窗口每次变化都会重排两遍。实测 44 次重排，hook 部分平均 0.8ms，最长 10.5ms（140 张卡片时）。
 
+> 2026-12-25 更正：两遍重排会改变网格高度，触发 ResizeObserver 进入下一轮，窗口不动也会约 120ms 循环一次，主线程不空闲导致图标不显示。现在原方法里的 `reflowContent()` 和 `updateElementsPerRow()` 先按住不执行，hook 改完列数后最多重排一次，排版参数不变时不重排，见 [_changes 第 7 节](2026-12-14-home-grid-columns_changes.md)。
+
 ### 4.4 效果线框图
 
 窗口 1300px，迷你导航，判断宽度 1300 → 4 列：
@@ -575,7 +577,7 @@ Windows、Linux 未实测。逻辑只依赖页面宽度，没有平台分支，�
 | 依赖栏目的非公开实现：`ytd-rich-shelf-renderer`、`refreshGridLayoutNew`、`useResponsiveGrid`、`sizing`、`is-shorts`、`has-expansion-button`（5.7） | 栏目退回 YouTube 默认 3 列 | 方法缺失时不改写；隔离世界读 `elements-per-row` 核对后写 `[grid] 首页栏目列数未生效…` 告警（5.4、5.7） |
 | YouTube 改了 `reflowContent` 的语义（例如不再读 `elementsPerRow`） | 列数和行边界不一致，可能出现 2.3 的空格 | P0 和每次改版排查时按 8.2 复测；`try/catch` 只能兜住异常，兜不住语义变化 |
 | 加载骨架的 DOM / CSS 变化：`#home-page-skeleton`、`#home-container-media`、container query（5.6） | 骨架的列数覆盖失效，退回 YouTube 默认 1/2/3/4 列 | 选择器不匹配时 CSS 不生效，只是加载阶段列数和规则不一致；正式网格不受影响。改版时更新 `home-grid.css` 和 `initHomeSkeletonColumns()` |
-| 每次尺寸变化重排两遍 | 拖动窗口时多一次重排 | 实测 hook 部分平均 0.8ms，最长 10.5ms，可以接受 |
+| 每次尺寸变化重排两遍 | 网格高度变化又触发 ResizeObserver，循环重排，主线程不空闲、图标不显示（2026-12-25 实测） | 已改为最多重排一次，参数不变不重排（见 4.3 的更正和 _changes 第 7 节）；用 `probe-youtube-layout` 的 `measure-main-idle.mjs` 核对调用次数 |
 
 ### 9.2 已知限制
 

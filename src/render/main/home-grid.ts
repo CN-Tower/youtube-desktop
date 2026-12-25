@@ -48,6 +48,34 @@ export function installHomeGridHook() {
         host.closest('ytd-browse')?.getAttribute('page-subtype') === 'home' &&
         !!host.closest('ytd-rich-grid-renderer')
 
+      // 排版参数：YouTube 只在它们变化或强制刷新时重排，hook 用同一个条件判断要不要重排（home-grid 5.2）
+      const layoutKey = (c: any) =>
+        [c.elementsPerRow, c.postsPerRow, c.slimItemsPerRow, c.channelItemsPerRow, c.gameCardsPerRow, c.miniGameCardsPerRow, c.gutter].join()
+      const HELD = ['reflowContent', 'updateElementsPerRow'] as const
+      /**
+       * 执行 run（原方法），期间它对 reflowContent / updateElementsPerRow 的调用只记下来不执行，由调用方决定要不要补。
+       * 做法是临时在实例上定义同名属性盖住原型方法，结束后删掉。盖不住时（属性被冻结等）直接执行，held 为 null。
+       */
+      const holdLayout = (ctrl: any, run: () => unknown) => {
+        const held = { reflow: null as unknown[] | null, update: false }
+        const saved = HELD.map((name) => Object.getOwnPropertyDescriptor(ctrl, name))
+        const restore = () =>
+          HELD.forEach((name, i) => (saved[i] ? Object.defineProperty(ctrl, name, saved[i]) : delete ctrl[name]))
+        try {
+          const stub = (value: unknown) => ({ configurable: true, writable: true, value })
+          Object.defineProperty(ctrl, 'reflowContent', stub((...a: unknown[]) => void (held.reflow = a)))
+          Object.defineProperty(ctrl, 'updateElementsPerRow', stub(() => void (held.update = true)))
+        } catch {
+          restore()
+          return { result: run(), held: null }
+        }
+        try {
+          return { result: run(), held }
+        } finally {
+          restore()
+        }
+      }
+
       const patchedGrids = new WeakSet<object>()
       const patchGrid = (el: any): boolean => {
         const ctrl = el.polymerController ?? el
@@ -58,27 +86,61 @@ export function installHomeGridHook() {
         patchedGrids.add(proto)
         const original = proto.refreshGridLayout
         proto.refreshGridLayout = function (this: any, ...args: unknown[]) {
-          const changed = original.apply(this, args)
+          let host: HTMLElement
           try {
-            const host: HTMLElement = this.hostElement ?? this
-            if (!this.data?.contents || !this.containerWidth) return changed
-            if (this.isShortsGrid || this.isCompactGrid || this.isShortsPanel || !isHomeGrid(host)) return changed
-            const n = columns(effectiveWidth(host))
-            if (this.elementsPerRow === n) return changed
-            const gutter = parseFloat(getComputedStyle(host).getPropertyValue('--ytd-rich-grid-item-margin')) || 16
-            this.elementsPerRow = n
-            // 卡片宽度和字号按新列数重算，公式与 YouTube 一致：(容器宽度 − 列间距 × (n − 1)) / n
-            this.itemWidth = (this.containerWidth - gutter * (n - 1)) / n
-            this.typographyBump = this.itemWidth >= bumpMin
-            // 首屏第一次排版时 isReflowing 要到下一帧才复位，这次重排会被跳过，下一帧补一次
-            const skipped = this.isReflowing
-            this.reflowContent()
-            if (skipped) requestAnimationFrame(() => this.elementsPerRow === n && this.reflowContent())
-            host.style.setProperty('--ytd-rich-grid-items-per-row', String(n))
-            this.updateElementsPerRow?.()
-            // 返回 true 时 resizeObserved() 会派发卡片序号更新，和 YouTube 自己改列数时的流程一致
-            return true
+            host = this.hostElement ?? this
+            if (this.isShortsGrid || this.isCompactGrid || this.isShortsPanel || !isHomeGrid(host)) return original.apply(this, args)
           } catch {
+            return original.apply(this, args)
+          }
+          // YouTube 算出的列数和规则不同时（如 1280px 窗口、部分账号的首页数据），原方法每次都会先按自己的列数重排，
+          // hook 再按规则重排。两次重排会重建卡片，网格高度变化触发 ResizeObserver，又调回这里：实测约 120ms 一轮，
+          // 主线程一直不空闲，YouTube 空闲时才渲染的图标（实验 wil_icon_render_when_idle：左侧菜单、header、
+          // 页面里的图标）一直画不出来（2026-12-25 修复）。所以先按住原方法里的重排和列数派发，改完列数后
+          // 按 YouTube 自己的条件判断：参数没变且不是强制刷新就不重排，否则只按规则列数重排一次。
+          const before = layoutKey(this)
+          const beforeColumns = this.elementsPerRow
+          const forced = !!args[0] || !!this.pendingForceReflow
+          const { result: changed, held } = holdLayout(this, () => original.apply(this, args))
+          const replay = () => {
+            if (held?.reflow) this.reflowContent(...held.reflow)
+            if (held?.update) this.updateElementsPerRow?.()
+          }
+          try {
+            if (!this.data?.contents || !this.containerWidth) {
+              replay()
+              return changed
+            }
+            const n = columns(effectiveWidth(host))
+            if (this.elementsPerRow !== n) {
+              // 原方法刚写过 gutter（即 --ytd-rich-grid-item-margin），优先用它，不读计算样式
+              const gutter =
+                this.gutter > 0 ? this.gutter : parseFloat(getComputedStyle(host).getPropertyValue('--ytd-rich-grid-item-margin')) || 16
+              this.elementsPerRow = n
+              // 卡片宽度和字号按新列数重算，公式与 YouTube 一致：(容器宽度 − 列间距 × (n − 1)) / n
+              this.itemWidth = (this.containerWidth - gutter * (n - 1)) / n
+              this.typographyBump = this.itemWidth >= bumpMin
+              host.style.setProperty('--ytd-rich-grid-items-per-row', String(n))
+            } else if (!held) return changed
+            if (held && !forced && layoutKey(this) === before) return false
+            // 首屏第一次排版时 YouTube 先只排第一行，isReflowing 要等它的渲染回调才复位（实测晚于下一帧），
+            // 这次重排会被跳过，栈栏按 YouTube 的列数插在行中间。每帧看一次，复位后补排（最多等约 1s）
+            const skipped = this.isReflowing
+            this.reflowContent(...(held?.reflow ?? []))
+            if (skipped) {
+              const retry = (frames: number) =>
+                requestAnimationFrame(() => {
+                  if (this.elementsPerRow !== n) return
+                  if (this.isReflowing) return void (frames > 0 && retry(frames - 1))
+                  this.reflowContent()
+                })
+              retry(60)
+            }
+            this.updateElementsPerRow?.()
+            // 和 YouTube 一样只在列数变了时返回 true：resizeObserved() 据此派发卡片序号更新
+            return this.elementsPerRow !== beforeColumns
+          } catch {
+            replay()
             return changed
           }
         }

@@ -212,3 +212,49 @@ YouTube 首页在推荐视频之间插入了"重大新闻"栏目（`ytd-rich-sec
 - 依赖栏目的非公开方法和字段：`refreshGridLayoutNew`、`useResponsiveGrid`、`sizing`、`is-shorts`、`has-expansion-button`。改为其他名字时 hook 不生效，栏目退回 3 列，由核对写 `[grid]` 告警。
 - 核对只覆盖带展开按钮、非 Shorts 的栏目；没有展开按钮的栏目（内容条数不超过列数）不会被核对。
 - 展开按钮状态、收起时渲染张数由 YouTube 自己的计算属性更新，hook 不调用 `updateItemVisibility()`；展开/收起和改宽度的实测都正常。
+
+---
+
+## 7. 2026-12-25 补丁：首页网格循环重排，图标不显示
+
+Windows 用户反馈：打开主界面后左侧菜单、header 和页面里的图标都是空的，用别的窗口盖住再露出来也不恢复。
+
+### 7.1 原因
+
+- YouTube 的图标（`yt-icon`）在实验 `wil_icon_render_when_idle` 下等主线程空闲才画。实测空图标的控制器 `wizHasRendered` 为真、`iconType` 正确，只是 `<span class="yt-icon-shape">` 里还没有 `<svg>`。
+- 主线程一直不空闲：窗口宽度不变时，首页网格的 `refreshGridLayout` 仍然约 120ms 被 `resizeObserved()` 调一次（3s 内 26 次），每次都返回 `true`。`requestIdleCallback` 在 5s 内没有执行，`scheduler.postTask` 的 background 任务也没有执行，帧率只有 13 fps。CPU profile 里 4s 中约 1s 在 `get offsetParent`、约 0.9s 在 `getPropertyValue`。
+- 循环的来源：YouTube 算出的列数和 5.1 规则不同时（这次是 1280px 窗口，YouTube 算 3 列、规则 4 列），原方法每次先按 3 列执行 `reflowContent()`，hook 再按 4 列执行一次。两次重排都会重建卡片，网格高度变化（实测 16312 → 16872 → 16709 → 17270…）又触发 ResizeObserver，下一轮再来。hook 每轮都把列数从 3 改回 4，所以每次都返回 `true`。
+- 是否复现取决于首页数据：用户的数据目录（登录状态、窗口 1280×808）稳定复现；同样尺寸的新数据目录没有复现，窗口 1100px（YouTube 和规则都是 3 列）也没有。不是 Windows 特有的问题，macOS 遇到同样的数据也会出现。
+- 和 2026-12-20 的 Windows 遮挡检测修复（`CalculateNativeWinOcclusion` 等）无关：那次处理的是被盖住后停止渲染，这次页面一直在渲染，只是主线程不空闲。
+
+### 7.2 改动清单
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/render/main/home-grid.ts` | 网格 hook 执行原方法期间，临时在实例上盖住 `reflowContent` 和 `updateElementsPerRow`，只记下调用不执行；改完列数后按 YouTube 自己的条件判断：排版参数（列数、gutter 等）没变且不是强制刷新就不重排、返回 `false`，否则按规则列数只重排一次。和 YouTube 一样只在列数变化时返回 `true`。盖不住方法时退回原来的做法。gutter 优先用原方法刚写的 `this.gutter`，不读计算样式。首屏重排被 `isReflowing` 跳过时，补排由"下一帧补一次"改为"每帧检查，复位后补排，最多约 1s" |
+| `.claude/skills/probe-youtube-layout/measure-main-idle.mjs`（新增） | 测空图标数、3s 内 `refreshGridLayout` 调用次数、`requestIdleCallback` 是否执行 |
+| `.claude/skills/probe-youtube-layout/SKILL.md` | 新增"排查图标不显示（主线程不空闲）"一节，description 补充这个场景 |
+| `.claude/skills/probe-youtube-layout/probe.mjs` | 脚本目录改用 `fileURLToPath`：Windows 上 `URL.pathname` 是 `/d:/...`，默认测量函数加载失败 |
+| `CHANGELOG.md` | Bug 修复加一条 |
+| `specs/2026-12-14-home-grid-columns_changes.md`（本文件） | 本节 |
+
+首屏补排的问题是修复过程中发现的：原来的"下一帧补一次"实测执行时 `isReflowing` 仍为真，补排没有生效。旧代码里后续的循环重排把它掩盖了；去掉循环后，首屏第一个栏目会插在第一行中间（第一行只有 3 张卡片，后面空一格），所以一起修。
+
+### 7.3 验证结果
+
+- `pnpm typecheck`、`pnpm test`（205 个用例）通过。
+- 真实应用，Windows 10，用户数据目录的副本（登录状态），窗口 1280×808，缩放 100%：
+
+| 指标 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 可见的空图标 | 7~9 个（左侧菜单 5 个、页面里的 Shorts 标题等） | 0 |
+| 3s 内 `refreshGridLayout` 调用 | 26 次 | 0 次 |
+| `requestIdleCallback`（5s 内） | 不执行 | 执行 |
+| 帧率 | 13 fps | 61 fps |
+| 首屏第一行 | — | 4 张卡片，栏目在行边界 |
+
+- 同一数据目录的动态场景：滚动加载到 114 个视频后每行仍是 4 个；改宽度 1500 / 1100 / 1280 后列数为 4 / 3 / 4，每次改完调用次数回到 0；站内跳到订阅页再回首页，列数和图标正常。
+- 宽度扫描（1000、1199、1200、1312、1313、1500、1739、1740）：列数和改动前一致（3、3、4、4、3、4、4、5），每行排满，栏目都在行边界；以 1740px 冷启动时第一行 5 张。
+- 新数据目录、1500px 冷启动：空图标 0，`requestIdleCallback` 正常执行。
+- 测量脚本报告的 `firstColumnOk` 在改动前后都是 `false`：YouTube 已经不再给卡片加 `is-in-first-column` 属性，和这次改动无关，`alignedX` 显示每行第一张左边缘对齐。
+- macOS、Linux 未在这次复测；改动在渲染层，不区分平台。
