@@ -970,13 +970,13 @@ ytd-page-manager#page-manager {
   }
 }
 
-/* 给客户端 header 让出 48px。变量设在 ytd-watch-flexy 自身，必须写在这个元素上（第 3 节第 10 条） */
-ytd-app { --ytd-masthead-height: 48px !important; }
-ytd-watch-flexy { --ytd-watch-flexy-masthead-height: 48px !important; }
-ytd-shorts { --ytd-shorts-masthead-height: 48px !important; }   /* M0 确认 Shorts 页变量所在元素 */
+/* 给客户端 header 让出 48px，再加 15px 页面边距；变量设在 ytd-watch-flexy 自身，必须写在这个元素上（第 3 节第 10 条） */
+ytd-app { --ytd-masthead-height: 63px !important; }
+ytd-watch-flexy { --ytd-watch-flexy-masthead-height: 63px !important; }
+ytd-shorts { --ytd-shorts-masthead-height: 63px !important; }   /* M0 确认 Shorts 页变量所在元素 */
 
 html:not(.ytdc-html-fullscreen) ytd-page-manager#page-manager {
-  margin-top: 48px !important;
+  margin-top: 63px !important;
 }
 
 /* 播放器全屏：隐藏客户端 header，交给 YouTube 自己的全屏布局 */
@@ -984,6 +984,7 @@ html.ytdc-html-fullscreen #ytdc-player-header { display: none !important; }
 ```
 
 - 播放页加载图不在播放页 DOM 里：`src/main/windows/loading-view.ts` 用独立的 `WebContentsView`（BrowserView 的替代）加载 `resources/loading.html`（图片 `resources/youtube.png`，按 `min(120px, 30vmin)` 缩放），覆盖在播放窗口 / 播放视图上方。打开、刷新、切换窗口模式后显示；播放页 `dom-ready` 后等两帧移除。背景跟随播放页主题（浅色 `#fff`、深色 `#0f0f0f`），加载页可拖动窗口。
+- 页面和 header 之间留 15px 边距（2026-12-26）：页面从 63px 开始（48px header + 15px），`ytd-app`、`ytd-watch-flexy`、`ytd-shorts` 的 masthead 高度变量和 `#page-manager` 的 `margin-top` 一起改为 63px。本地播放页 `#ytdc-local` 的 `top` 也是 63px。剧场模式不留边距：`ytd-watch-flexy[theater]` 时页面边距、变量恢复到 48px，剧场容器高度仍为 `calc(100vh - 48px)`。小窗、悬浮窗、播放器全屏保持原来的铺满布局（0）；滚动条轨道仍从 48px header 下沿开始。
 - 播放器全屏走 HTML Fullscreen API，Electron 会让窗口一起进入全屏。preload 监听 `fullscreenchange`，切换 `ytdc-html-fullscreen`。
 - 窗口全屏（macOS 绿色按钮）不隐藏 header，只去掉交通灯留白，类名为 `ytdc-fullscreen`，与主窗口一致。
 - masthead 隐藏后，YouTube 页面里的搜索、返回入口一并消失。播放页只做播放，返回由"回到主界面"承担。
@@ -1168,7 +1169,7 @@ html.ytdc-mini #ytdc-player-header { display: none !important; }
 
 - 同一个 webContents，不重新加载，播放不中断。
 - Shorts 页的播放器不是 `#movie_player`（M0 确认选择器，候选 `#shorts-player`），选择器放在 `selectors.ts`。
-- Shorts 在小窗 / 悬浮窗里居中：隐藏 header 后，`ytd-page-manager` 仍带 48px 上边距，短片卡片固定 315px 宽且带 `contain: size layout`，铺满的播放器会以卡片为定位基准而偏移。`player.css` 在小窗 / 悬浮窗类下把页面 manager 的上边距设为 0、`#shorts-container` 用 `overflow: clip` 阻止横向滚动、去掉 `.reel-video-in-sequence-new` 的 `contain`，进入时再复位页面滚动，播放器和视频居中。
+- Shorts 在小窗 / 悬浮窗里居中：隐藏 header 后，`ytd-page-manager` 仍带 63px 上边距，短片卡片固定 315px 宽且带 `contain: size layout`，铺满的播放器会以卡片为定位基准而偏移。`player.css` 在小窗 / 悬浮窗类下把页面 manager 的上边距设为 0、`#shorts-container` 用 `overflow: clip` 阻止横向滚动、去掉 `.reel-video-in-sequence-new` 的 `contain`，进入时再复位页面滚动，播放器和视频居中。
 - 退出小窗时去掉类名，再派发一次 `resize`。
 - 退出小窗的过渡：窗口放大后、页面按新尺寸出第一帧之前，显示的还是小窗布局的旧画面，会缩在放大后窗口的左上角。`exitMini()` 先显示加载图，再给页面加 `ytdc-mini-exiting`（背景透明、`body` 透明度 0）并等两帧，再恢复窗口尺寸、推 `player:state { mini: false }`；页面按正常布局渲染两帧并再等 120ms 后发 `player:mini-exit-ready`，主进程收到后去掉隐藏类并收起加载图。等待有超时兜底（隐藏 300ms / 渲染就绪 500ms），关闭或销毁播放页时取消过渡。窗口隐藏或页面还没 `dom-ready` 时跳过过渡，直接恢复尺寸（8.8 关闭多窗口播放页时窗口先隐藏）。
 

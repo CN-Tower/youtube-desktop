@@ -1,6 +1,11 @@
 // 剧场模式和右下角小播放器的验证场景（specs/2026-12-14-theater-mode.md 第 7 节）：
 // 默认模式的右下角小播放器、剧场模式铺满、X 键、剧场模式的右下角小播放器、与小窗的切换。
 // page.evaluate 跑在页面主世界，能读 DOM 和计算样式，读不到 preload 里的变量
+// 客户端 header 高 48px；默认页面从 63px 开始（header 48 + 15px 边距，与 player.css 一致）。
+// 剧场模式不留边距：剧场容器仍从 48px 开始，高度为窗口减 48px。
+// 右下角小播放器的显示阈值和尺寸公式仍按可见区上沿 48px 算：它是固定浮层，不占页面内容的上边距。
+const HEADER = 48
+const PAGE_TOP = 63
 export async function run({ player, sleep, ev, check, shot, setSize }) {
   const theater = () => ev(player, () => !!document.querySelector('ytd-watch-flexy')?.hasAttribute('theater'))
   const m = () =>
@@ -37,17 +42,17 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
   }
   const near = (a, b, d = 2) => Math.abs(a - b) <= d
   // 右下角小播放器的规则：播放器的占位容器整块滚到 header 下面时显示，否则不显示
-  const ruleOk = (s) => s.corner === (s.slot.h > 0 && s.slot.b <= 48)
+  const ruleOk = (s) => s.corner === (s.slot.h > 0 && s.slot.b <= HEADER)
   const cornerAt = (s) => {
-    const w = Math.min(400, s.vw * 0.4, ((s.vh - 48 - 84 - 24) * 16) / 9)
+    const w = Math.min(400, s.vw * 0.4, ((s.vh - HEADER - 84 - 24) * 16) / 9)
     return s.mp && near(s.mp.r, s.cw - 24) && near(s.mp.b, s.vh - 84) && near(s.mp.w, w) && near(s.mp.h, (w * 9) / 16)
   }
 
   // 0. 默认模式：播放器滚出可视区后显示右下角小播放器
   if (await theater()) await pressX()
   let s = await m()
-  check('默认模式：播放器在页面顶部正常显示', !s.corner && s.mp.y > 48 && s.mp.w < s.vw, s.mp)
-  await ev(player, (y) => window.scrollTo(0, y), s.slot.b - 48 - 30)
+  check('默认模式：播放器在页面顶部正常显示', !s.corner && s.mp.y >= PAGE_TOP && s.mp.w < s.vw, s.mp)
+  await ev(player, (y) => window.scrollTo(0, y), s.slot.b - HEADER - 30)
   await sleep(800)
   s = await m()
   check('默认模式：播放器还露出一部分时不显示右下角播放器', !s.corner && ruleOk(s), { scrollY: s.scrollY, slot: s.slot })
@@ -62,14 +67,14 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
   await ev(player, () => window.scrollTo(0, 0))
   await sleep(1500)
   s = await m()
-  check('默认模式：回到顶部恢复原位', !s.corner && s.mp.y > 48 && s.video.w > 400, s.mp)
+  check('默认模式：回到顶部恢复原位', !s.corner && s.mp.y >= PAGE_TOP && s.video.w > 400, s.mp)
 
   // 1. X 进入剧场模式，播放器铺满 header 以下
   check('初始为默认模式', !(await theater()))
   await pressX()
   check('X 进入剧场模式', await theater())
   s = await m()
-  check('剧场容器从 header 下沿开始、高度为窗口减 48px', s.box && s.box.y === 48 && near(s.box.h, s.vh - 48), s.box)
+  check('剧场容器从 header 下沿开始、高度为窗口减 48px（不留边距）', s.box && s.box.y === HEADER && near(s.box.h, s.vh - HEADER), s.box)
   check('播放器和容器同尺寸', s.mp && near(s.mp.w, s.box.w) && near(s.mp.h, s.box.h), s.mp)
   check('标题在第一屏之外', s.meta && s.meta.y >= s.vh, s.meta)
   await shot('1-theater')
@@ -82,16 +87,16 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
 
   // 3. 没滚过一屏：不显示小播放器
   s = await m()
-  await ev(player, (y) => window.scrollTo(0, y), s.vh - 48 - 60)
+  await ev(player, (y) => window.scrollTo(0, y), s.vh - HEADER - 60)
   await sleep(800)
   s = await m()
-  check('滚动不到一屏时不显示右下角播放器', !s.corner && s.mp.y < 48, { scrollY: s.scrollY, mp: s.mp })
+  check('滚动不到一屏时不显示右下角播放器', !s.corner && s.mp.y < HEADER, { scrollY: s.scrollY, mp: s.mp })
 
   // 4. 滚过一屏：右下角小播放器
   await ev(player, (y) => window.scrollTo(0, y), s.vh)
   await sleep(1500)
   s = await m()
-  const w = Math.min(400, s.vw * 0.4, ((s.vh - 48 - 84 - 24) * 16) / 9)
+  const w = Math.min(400, s.vw * 0.4, ((s.vh - HEADER - 84 - 24) * 16) / 9)
   check('滚过一屏后显示右下角播放器', s.corner && ruleOk(s), { scrollY: s.scrollY })
   check('位置：右 24px、下 84px', s.mp && near(s.mp.r, s.cw - 24) && near(s.mp.b, s.vh - 84), s.mp)
   check('尺寸：宽 min(400, 40vw)，16:9', s.mp && near(s.mp.w, w) && near(s.mp.h, (w * 9) / 16), { mp: s.mp, expectW: Math.round(w) })
@@ -137,7 +142,7 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
   await ev(player, () => window.scrollTo(0, 0))
   await sleep(1500)
   s = await m()
-  check('回到顶部后恢复铺满', !s.corner && s.mp && s.mp.y === 48 && near(s.mp.h, s.vh - 48), s.mp)
+  check('回到顶部后恢复铺满', !s.corner && s.mp && s.mp.y === HEADER && near(s.mp.h, s.vh - HEADER), s.mp)
   check('恢复后画面重新铺满', s.video && s.video.w > 400, s.video)
 
   // 8. 小播放器状态下按 T 退出剧场：切到默认模式后按默认模式的位置重新判断
@@ -224,7 +229,7 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
     opacity: getComputedStyle(document.body).opacity,
   }))
   check('退出小窗后隐藏类已移除、页面可见', exitEnd && !exitEnd.exiting && exitEnd.opacity === '1', exitEnd)
-  check('退出小窗后布局正常（小窗会把页面滚回顶部）', !s.corner && s.mp.y === 48 && near(s.mp.h, s.vh - 48), { scrollY: s.scrollY, mp: s.mp })
+  check('退出小窗后布局正常（小窗会把页面滚回顶部）', !s.corner && s.mp.y === HEADER && near(s.mp.h, s.vh - HEADER), { scrollY: s.scrollY, mp: s.mp })
 
   // 10. 窄窗口：宽度按 40vw 收窄。单窗口模式主窗口最小 1000×640，多窗口模式播放窗口最小 640×400，
   // 实际视口以测量为准
@@ -235,9 +240,9 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
   await ev(player, (y) => window.scrollTo(0, y), s.vh + 100)
   await sleep(1500)
   s = await m()
-  const w2 = Math.min(400, s.vw * 0.4, ((s.vh - 48 - 84 - 24) * 16) / 9)
+  const w2 = Math.min(400, s.vw * 0.4, ((s.vh - HEADER - 84 - 24) * 16) / 9)
   check('窄窗口：右下角播放器按比例收窄', s.corner && near(s.mp.w, w2) && near(s.mp.r, s.cw - 24), { vw: s.vw, vh: s.vh, mp: s.mp, expectW: Math.round(w2) })
-  check('窄窗口：剧场容器仍为窗口减 48px', near(s.box.h, s.vh - 48), s.box)
+  check('窄窗口：剧场容器仍为窗口减 48px', near(s.box.h, s.vh - HEADER), s.box)
   await shot('4-narrow-corner')
 
   // 11. 播放页内点推荐视频：页面回到顶部，小播放器撤掉
@@ -250,6 +255,6 @@ export async function run({ player, sleep, ev, check, shot, setSize }) {
   if (href) {
     await sleep(4000)
     s = await m()
-    check('页内切换视频后回到铺满', !s.corner && s.mp.y === 48 && (await theater()), { href, scrollY: s.scrollY, mp: s.mp })
+    check('页内切换视频后回到铺满', !s.corner && s.mp.y === HEADER && (await theater()), { href, scrollY: s.scrollY, mp: s.mp })
   } else console.log('SKIP 推荐列表里没有视频链接')
 }

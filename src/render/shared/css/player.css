@@ -34,12 +34,31 @@ ytd-page-manager#page-manager {
   }
 }
 
-/* 给客户端 header 让出 48px。变量设在 ytd-watch-flexy 自身，必须写在这个元素上 */
-ytd-app { --ytd-masthead-height: 48px !important; }
-ytd-watch-flexy { --ytd-watch-flexy-masthead-height: 48px !important; }
-ytd-shorts { --ytd-shorts-masthead-height: 48px !important; }
+/*
+ * 给客户端 header 让出 48px，再在页面和 header 之间留 15px 边距，页面从 63px 开始（2026-12-26）。
+ * YouTube 用 --ytd-*-masthead-height 算播放器高度，三个变量一起改成 63；变量设在 ytd-watch-flexy 自身，
+ * 必须写在这个元素上。小窗、悬浮窗、剧场模式和播放器全屏不使用这个上边距。
+ */
+ytd-app { --ytd-masthead-height: 63px !important; }
+ytd-watch-flexy { --ytd-watch-flexy-masthead-height: 63px !important; }
+ytd-shorts { --ytd-shorts-masthead-height: 63px !important; }
 
 html:not(.ytdc-html-fullscreen) ytd-page-manager#page-manager {
+  margin-top: 63px !important;
+}
+
+/*
+ * 剧场模式不要上边距（2026-12-26）：播放器仍从 header 下沿 48px 开始、铺满到窗口底部。
+ * 页面边距和 masthead 变量都恢复到 48px；全屏（[fullscreen]）和 YouTube 的网页全屏（[full-window-mode_]）
+ * 有自己的尺寸，不改。
+ */
+html:not(.ytdc-html-fullscreen):has(ytd-watch-flexy[theater]:not([fullscreen]):not([full-window-mode_])) ytd-app {
+  --ytd-masthead-height: 48px !important;
+}
+html:not(.ytdc-html-fullscreen):has(ytd-watch-flexy[theater]:not([fullscreen]):not([full-window-mode_])) ytd-watch-flexy {
+  --ytd-watch-flexy-masthead-height: 48px !important;
+}
+html:not(.ytdc-html-fullscreen):has(ytd-watch-flexy[theater]:not([fullscreen]):not([full-window-mode_])) ytd-page-manager#page-manager {
   margin-top: 48px !important;
 }
 
@@ -206,7 +225,7 @@ html.ytdc-html-fullscreen #ytdc-player-header { display: none !important; }
 /* ===== 剧场模式（theater 4.1）===== */
 /*
  * YouTube 剧场模式的播放器高度是 min(按视频比例, 100vh - 169px)，最小 480px，第一屏底部露出标题。
- * 改为 header 以下整块窗口，标题、简介、评论都在第一屏之下，向下滚动查看。
+ * 改为 header 以下整块窗口（不留页面边距），标题、简介、评论都在第一屏之下，向下滚动查看。
  * 全屏（[fullscreen]）和 YouTube 的网页全屏（[full-window-mode_]）有自己的尺寸，不改。
  */
 html:not(.ytdc-html-fullscreen) ytd-watch-flexy[full-bleed-player][theater]:not([fullscreen]):not([full-window-mode_]) #full-bleed-container {

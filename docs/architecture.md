@@ -793,7 +793,7 @@ sequenceDiagram
 ```
 
 - **令牌**：16 字节随机数（base64url），绑定一个 webContents，每个 webContents 同时只有一个；主框架开始跨文档导航或 webContents 销毁时作废，删除文件前也作废。处理函数只返回令牌对应记录的文件，检查普通文件和扩展名（`mp4`、`m4a`、`mp3`、`webm`），自己按 `Range` 返回 206 / 416（`net.fetch('file://…')` 转发不支持 Range，不能拖动进度条）。
-- **页面**：本地播放页的 CSP 不允许任何脚本，内容直接放在 light DOM 里（主进程的 `readResume`、`waitPlayerLayout` 要在主世界里查到 `<video>` 和 html 类名）。用 Chromium 自带的 `<video controls>`，视频铺满 header 以下（2026-12-18 起没有底部信息栏）；header 右侧是和 YouTube 播放页一样的下载按钮，面板里是这条记录和"在线原视频"。音频文件用封面作为 poster，小窗按 16:9。快捷键和 YouTube 播放页一致（空格 / K、J / L、← / →、↑ / ↓、M、F、0~9、`<` / `>`）。
+- **页面**：本地播放页的 CSP 不允许任何脚本，内容直接放在 light DOM 里（主进程的 `readResume`、`waitPlayerLayout` 要在主世界里查到 `<video>` 和 html 类名）。用 Chromium 自带的 `<video controls>`，视频从 header 下方 15px 边距以后铺满（2026-12-18 起没有底部信息栏）；header 右侧是和 YouTube 播放页一样的下载按钮，面板里是这条记录和"在线原视频"。音频文件用封面作为 poster，小窗按 16:9。快捷键和 YouTube 播放页一致（空格 / K、J / L、← / →、↑ / ↓、M、F、0~9、`<` / `>`）。
 - **PlayerHost**：`openLocal(id)` 走 `open()` 的同一套流程，统计 `open_player` 的 `reason` 为 `local`；`sameVideo` 对本地播放页按记录 ID 比较；`readResume` 对本地播放页返回本地地址和 `<video>` 的进度，窗口模式切换、主题切换后按原进度重新打开；`localRecord()` 给"删除正在播放的文件"判断要不要先 `closePage()`。
 - **续播**：保存的进度在 10s 到结束前 10s 之间才续播，地址带 `t` 时以 `t` 为准；播放到 95% 以上记为看完，下次从头播放。
 

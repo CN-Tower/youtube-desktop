@@ -15,10 +15,10 @@ html.ytdc-local-player[dark] body {
   background: #0f0f0f;
   color: #f1f1f1;
 }
-/* 没有底部信息栏（2026-12-18），视频铺满 header 以下 */
+/* 没有底部信息栏（2026-12-18），视频铺满 header 下方 15px 边距以后的位置（48 + 15 = 63） */
 #ytdc-local {
   position: fixed;
-  top: 48px;
+  top: 63px;
   left: 0;
   right: 0;
   bottom: 0;

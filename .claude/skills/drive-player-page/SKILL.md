@@ -50,7 +50,7 @@ YTDC_PROXY=<代理地址> node .claude/skills/drive-player-page/run.mjs --mode s
 
 ## 剧场模式场景
 
-`scenario-theater.mjs` 对应 `specs/2026-12-14-theater-mode.md` 第 7 节。第 9 节在按 S 进入小窗前后按帧采样 `ytdc-mini`、header 可见性和视频是否铺满，确认 header 没有在小窗里露出过、顶部也没有空出页面底色（主进程要先推 `player:state` 再缩放窗口，期间 `shrinking` 让视频 cover 铺满；2026-12 修复的 header 闪现和空白回归）；按 Esc 退出小窗也按帧采样 `ytdc-mini-exiting`，确认页面先隐藏、隐藏覆盖窗口和布局的切换，退出后隐藏类已移除。改了 `src/render/player/theater.ts`、`corner-player.ts`、`player.css` 的剧场和小播放器部分、播放页快捷键之后，单窗口、多窗口各跑一次，再加 `--zoom 125 --theme dark --size 1400x900` 跑一次：
+`scenario-theater.mjs` 对应 `specs/2026-12-14-theater-mode.md` 第 7 节。默认页面从 y=63 开始（48px header + 15px 页面边距，2026-12-26 起）；剧场模式不留边距，剧场容器仍从 y=48 开始、高度为窗口减 48px。右下角小播放器的显示阈值和尺寸公式按可见区上沿 48px 算（固定浮层不占页面边距）。第 9 节在按 S 进入小窗前后按帧采样 `ytdc-mini`、header 可见性和视频是否铺满，确认 header 没有在小窗里露出过、顶部也没有空出页面底色（主进程要先推 `player:state` 再缩放窗口，期间 `shrinking` 让视频 cover 铺满；2026-12 修复的 header 闪现和空白回归）；按 Esc 退出小窗也按帧采样 `ytdc-mini-exiting`，确认页面先隐藏、隐藏覆盖窗口和布局的切换，退出后隐藏类已移除。改了 `src/render/player/theater.ts`、`corner-player.ts`、`player.css` 的剧场和小播放器部分、播放页快捷键之后，单窗口、多窗口各跑一次，再加 `--zoom 125 --theme dark --size 1400x900` 跑一次：
 
 ```bash
 for mode in single multi; do
