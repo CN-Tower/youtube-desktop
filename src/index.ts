@@ -8,7 +8,8 @@
 // userData/Resource 下的文件（和 src/main/update/index.ts 约定一致）：
 // - version          下次启动要运行的增量版本，下载完成后写入
 // - app-<版本>.asar   增量包，即新版本的 app.asar
-// - .install         安装包标识：安装包版本 + app.asar 的 ctime。重新安装、升级或降级安装后对不上，回到安装包的代码
+// - .install         安装包标识：安装包版本 + app.asar 的 SHA-256（安装包 resources/app.hash，缺失时现算）。
+//                    重新安装、升级或降级安装后对不上，回到安装包的代码
 // - .failed          加载失败的增量版本，下载逻辑不再下载它
 //
 // 增量包是 .asar 文件，Electron 打过补丁的 fs 会把它当成目录，这里的文件操作都用 original-fs。
@@ -16,10 +17,11 @@
 // 这里不能引入会在加载时注册全局状态的依赖：增量包带着自己的 node_modules，同一个包会再加载一份。
 // 例如 electron-log 加载时注册 IPC 处理函数，第二份会报 "Attempted to register a second handler"。
 // 也不能引用 src 下的其它模块：这个文件不打包，生成的 app/index.js 里没有它们。
+import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app } from 'electron'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'original-fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'original-fs'
 import semver from 'semver'
 
 /** 安装包里的主进程入口，相对生成的 app/index.js */
@@ -64,18 +66,36 @@ function readText(file: string) {
   }
 }
 
+/**
+ * 安装包里 app.asar 的 SHA-256。打包时在它旁边生成 app.hash，这里直接读取，正常启动不需要重新哈希整个归档；
+ * app.hash 缺失或不是合法摘要时现算一份（4 MB 约 10 ms）。
+ * 不用 ctime 做安装包标识：软件管家或系统只改文件时间也会让 ctime 变化。覆盖安装会同时替换 app.asar
+ * 和 app.hash，`.install` 里记录的摘要对不上才说明安装包变了。
+ */
+function appAsarHash() {
+  const cached = readText(join(dirname(app.getAppPath()), 'app.hash')).toLowerCase()
+  if (/^[0-9a-f]{64}$/.test(cached)) return cached
+  return createHash('sha256').update(readFileSync(app.getAppPath())).digest('hex')
+}
+
 /** 要运行的增量包，没有可用的时返回 null */
 function findPatch(dir: string, base: string): Patch | null {
   const versionFile = join(dir, 'version')
   const installFile = join(dir, '.install')
   mkdirSync(dir, { recursive: true })
-  // 重新安装后 app.asar 是新写入的文件，ctime 会变；安装包版本变了也一样
-  const install = `${base} ${statSync(app.getAppPath()).ctimeMs}`
+  // 覆盖安装会换掉 app.asar 和 app.hash；软件管家改 ctime 不影响这个标识
+  const install = `${base} ${appAsarHash()}`
   if (readText(installFile) !== install) {
     writeFileSync(installFile, install)
-    if (existsSync(versionFile)) {
+    const version = readText(versionFile)
+    if (version) {
       log('info', 'app reinstalled, drop patch')
       rmSync(versionFile, { force: true })
+      // 版本号合法时把已下载的增量包也删掉，清理逻辑只负责其它残留；非法内容不用来拼路径
+      if (semver.valid(version)) {
+        rmSync(join(dir, `app-${version}.asar`), { force: true })
+        rmSync(join(dir, `app-${version}.asar.download`), { force: true })
+      }
     }
     return null
   }

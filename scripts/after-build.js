@@ -2,6 +2,7 @@
 // dist/update-<平台>-v<版本>.zip（平台为 mac / win / linux），例如 update-mac-v0.1.0.zip。
 // zip 里只有一个文件 update.asar（即 app.asar 改名），供增量更新下载（docs/updater-patch.md）。
 // 只打包一个文件，直接用 node:zlib 写 zip，不引入 archiver 等依赖（与 make-icons.mjs 手写 PNG 相同）。
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { crc32, deflateRawSync } from 'node:zlib'
@@ -80,6 +81,21 @@ function appVersion(configuration) {
   const override = configuration?.extraMetadata?.version
   if (typeof override === 'string' && override) return override
   return JSON.parse(readFileSync(resolve('package.json'), 'utf8')).version
+}
+
+/**
+ * electron-builder 的 afterPack 钩子：在 app.asar 同目录写 app.hash（sha256）。
+ * 入口 src/index.ts 用它的内容识别安装包的 app.asar 是否被覆盖安装，不再依赖可能被软件管家改动的 ctime。
+ * 必须在 afterPack 写：afterAllArtifactBuild 时安装包已经打完，再写就进不了安装包了。
+ */
+export async function afterPack({ appOutDir, packager }) {
+  const resources = packager.getResourcesDir(appOutDir)
+  const asar = join(resources, 'app.asar')
+  if (!existsSync(asar)) throw new Error(`没有找到 ${asar}`)
+  const hash = createHash('sha256').update(readFileSync(asar)).digest('hex')
+  const file = join(resources, 'app.hash')
+  writeFileSync(file, `${hash}\n`)
+  console.log(`  • created app.hash  file=${file}`)
 }
 
 export default async function afterAllArtifactBuild({ outDir, platformToTargets, configuration }) {

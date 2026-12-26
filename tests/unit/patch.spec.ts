@@ -1,4 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { crc32, deflateRawSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import { readAsarFile, unzipFile } from '../../src/main/update/archive'
@@ -173,4 +176,17 @@ test('isJustUpdated: only the first run of a higher patch version', () => {
   expect(isJustUpdated('0.1.2', '0.1.0', '0.1.2')).toBe(false)
   expect(isJustUpdated('0.1.1', '0.1.0', '0.1.2')).toBe(false)
   expect(isJustUpdated('junk', '0.1.0', '0.1.0')).toBe(false)
+})
+
+test('afterPack: generates app.hash beside app.asar', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ytdc-app-hash-'))
+  try {
+    const asar = Buffer.from('test app.asar')
+    writeFileSync(join(dir, 'app.asar'), asar)
+    const { afterPack } = await import(new URL('../../scripts/after-build.js', import.meta.url).href)
+    await afterPack({ appOutDir: dir, packager: { getResourcesDir: () => dir } })
+    expect(readFileSync(join(dir, 'app.hash'), 'utf8')).toBe(`${createHash('sha256').update(asar).digest('hex')}\n`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

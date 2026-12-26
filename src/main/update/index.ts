@@ -18,6 +18,7 @@ import { isJustUpdated, parsePatches, patchUrl, pickPatch, type PatchContext } f
  * userData/Resource 下的文件和 app/index.js（源码 src/index.ts）约定一致：
  * - version          下次启动要运行的增量版本
  * - app-<版本>.asar   增量包
+ * - .install         app/index.js 写入的安装包标识（安装包版本 + app.asar 的 SHA-256）
  * - .failed          加载失败过的增量版本（app/index.js 写入），不再下载
  *
  * 开发环境默认不检查；YTDC_PATCH_URL 指向一个 update.json 时检查并下载（可以用 http），用来调试下载流程，

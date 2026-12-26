@@ -8,7 +8,7 @@
 | `src/main/update/index.ts` | 拉取 update.json、下载、校验、写入，启动时清理旧文件 |
 | `src/main/update/rules.ts` | update.json 的整理、命中规则、分桶 |
 | `src/main/update/archive.ts` | 读 zip（只取 `update.asar`）和 asar（读 `package.json`、确认入口存在） |
-| `scripts/after-build.js` | 打包后用 `app.asar` 生成 `dist/update-<平台>-v<版本>.zip`（平台为 `mac` / `win` / `linux`） |
+| `scripts/after-build.js` | 打包时（`afterPack`）在 `app.asar` 同目录生成 `app.hash`；全部打完后用 `app.asar` 生成 `dist/update-<平台>-v<版本>.zip`（平台为 `mac` / `win` / `linux`） |
 | `tests/unit/patch.spec.ts` | 命中规则、zip / asar 读取的单元测试 |
 
 ## 能更新什么
@@ -26,6 +26,7 @@
 | --- | --- |
 | Electron 版本 | Electron 是安装包里的可执行文件 |
 | `app/index.js` | 增量包里也有一份，但启动时执行的是安装包里的那份 |
+| 安装包的 `resources/app.hash` | 在 `app.asar` 外，只随安装包更新；入口用它判断安装包是否被覆盖安装 |
 | 应用图标、`Info.plist`、NSIS 安装脚本、`.desktop` 文件等 `electron-builder.js` 里的打包配置 | 在 `app.asar` 外面 |
 | 引入原生模块（`.node`） | arm64 和 x64 的 `app.asar` 会不同，update.json 每个平台只有一个下载地址 |
 | `app/index.js` 用到的依赖（目前只有 `semver`）的不兼容升级 | `app/index.js` 加载的是安装包里的那份 |
@@ -219,8 +220,8 @@ flowchart TD
 flowchart TD
     A["Electron 加载 app/index.js"] --> B{"已打包？"}
     B -->|否| BASE["加载安装包的 app/main/index.js"]
-    B -->|是| C{".install 和这次的<br/>安装包版本 + app.asar ctime 一致？"}
-    C -->|否，首次启动或重新安装过| C1["写入新的 .install，删除 version"] --> BASE
+    B -->|是| C{".install 和这次的<br/>安装包版本 + app.asar 的 SHA-256 一致？"}
+    C -->|否，首次启动或重新安装过| C1["写入新的 .install，删除 version<br/>和它指向的增量 asar"] --> BASE
     C -->|是| D{"version 有内容？"}
     D -->|否| BASE
     D -->|是| E{"版本号合法、高于安装包版本，<br/>app-版本.asar 存在？"}
@@ -260,7 +261,9 @@ sequenceDiagram
     Note over E,I: 入口的顶层 await 结束后 Electron 才发出 ready
 ```
 
-- **重新安装的判断**：`.install` 记的是"安装包版本 + `app.asar` 的 ctime"。覆盖安装、electron-updater 全量更新、降级安装都会重新写入 `app.asar`，ctime 变化，增量包被丢弃，回到新安装包的代码。
+- **重新安装的判断**：打包时 `afterPack` 在安装包的 `resources/app.hash` 写 `app.asar` 的 SHA-256。入口把它和安装包版本一起记在 `.install`（`<版本> <64 个十六进制字符>`）。覆盖安装、electron-updater 全量更新、降级安装会同时替换 `app.asar` 和 `app.hash`，哈希对不上就写入新的 `.install`、删除 `version` 和它指向的增量 asar（含 `.download`），回到新安装包的代码。
+- **不再看 ctime**：软件管家或系统只改文件时间时，`app.hash` 和 `.install` 都没变，增量包继续生效。`app.hash` 缺失或不是合法的 SHA-256 时，入口每次启动现算 `app.asar` 的 SHA-256 作为标识（dist 的 4 MB `app.asar` 实测约 10 ms），同样不看 ctime。
+- 同版本、`app.asar` 内容相同的覆盖安装不会丢弃增量包：安装包代码没变，增量包仍然适用。`app.hash` 只描述安装包里的 `app.asar`，不随增量包更新。
 - **加载失败**：指 `import` 增量包的主进程入口时抛错，例如缺文件、语法错误、顶层代码出错。增量包的代码可能已经执行了一部分（注册了事件），所以重启而不是在同一个进程里接着加载安装包的代码。
 - **不检测运行时的问题**：加载成功之后出现的崩溃、白屏不会自动回退，要靠回滚配置处理。
 
@@ -312,10 +315,12 @@ sequenceDiagram
 | `version` | `src/main/update` | 下次启动要运行的增量版本 |
 | `app-<版本>.asar` | `src/main/update` | 增量包，即那个版本的 `app.asar` |
 | `app-<版本>.asar.download` | `src/main/update` | 写入中的增量包，写完改名。中途退出留下的残留在下次启动时删除 |
-| `.install` | `app/index.js` | 安装包标识：安装包版本 + `app.asar` 的 ctime |
+| `.install` | `app/index.js` | 安装包标识：安装包版本 + `app.asar` 的 SHA-256 |
 | `.failed` | `app/index.js` | 最近一次加载失败的增量版本，不再下载 |
 
-每次启动后，主进程删掉除"正在运行的"和"`version` 指向的"之外的 `app-*.asar`，最多保留两个。这个目录里的其它文件不会被删除。
+安装包自己的 `app.hash` 不在 `userData/Resource`：它在安装包 resources 目录里的 `app.asar` 旁边（macOS 是 `Contents/Resources/app.hash`），由 electron-builder 的 `afterPack` 钩子生成，内容是 `app.asar` 的 SHA-256 加换行。
+
+每次启动后，主进程删掉除"正在运行的"和"`version` 指向的"之外的 `app-*.asar`，最多保留两个。覆盖安装被入口发现时，入口会先删掉 `version` 和它指向的增量包。这个目录里的其它文件不会被删除。
 
 增量包是 `.asar` 文件，Electron 打过补丁的 `fs` 会把它当成目录来读。所以 `app/index.js` 和 `src/main/update` 操作这些文件都用 `original-fs`。
 
@@ -377,7 +382,7 @@ YTDC_USER_DATA=/tmp/ytdc-dev YTDC_PATCH_URL=http://127.0.0.1:8765/update.json pn
 | 日志 | 含义 |
 | --- | --- |
 | `[entry] run patch v0.1.1 (base v0.1.0)` | 这次启动运行增量包 |
-| `[entry] app reinstalled, drop patch` | 重新安装过，丢弃增量包 |
+| `[entry] app reinstalled, drop patch` | 安装包变了（`app.hash` 和 `.install` 对不上），丢弃增量包 |
 | `[entry] patch v… not usable (base v…), drop it` | `version` 指向的增量包不存在或版本不高于安装包 |
 | `[entry] patch v… failed to load: …` | 增量包加载失败，接着会重启 |
 | `[patch] running v… (base v…), device …` | 每次启动：正在运行的版本、安装包版本、设备 ID |

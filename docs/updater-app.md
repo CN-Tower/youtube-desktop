@@ -279,7 +279,7 @@ sequenceDiagram
 ## 和增量更新的关系
 
 - **版本比较**：运行增量包时，`app/index.js` 用 `app.setVersion` 把版本改成了增量版本，electron-updater 拿它和 yml 里的版本比。例如安装包 0.1.0 上运行增量版本 0.1.1，发布的安装包必须高于 0.1.1，否则这台设备认为"已是最新版本"。
-- **装上新安装包后**：安装包重新写入了 `app.asar`，`app/index.js` 发现 `.install` 对不上，丢弃增量包，运行新安装包的代码。
+- **装上新安装包后**：安装包重新写入了 `app.asar` 和同目录的 `app.hash`，`app/index.js` 发现 `.install` 里记录的哈希对不上，丢弃增量包，运行新安装包的代码。
 - **能用增量包改的部分**：`src/main/updater.ts` 在 `app.asar` 里，检查间隔、界面这些逻辑能通过增量包更新；`app-update.yml` 在 `app.asar` 外面，更新源地址改不了。
 
 ## 调试

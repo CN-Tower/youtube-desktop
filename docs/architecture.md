@@ -966,6 +966,7 @@ flowchart LR
     end
     subgraph Builder["pnpm build:pkg（electron-builder）"]
         ASAR["app.asar<br/>app、resources、package.json"]
+        AH["resources/app.hash<br/>app.asar 的 SHA-256"]
         MAC["macOS：dmg + zip"]
         WIN["Windows：NSIS"]
         LNX["Linux：AppImage + deb"]
@@ -986,6 +987,10 @@ flowchart LR
     ASAR --> MAC
     ASAR --> WIN
     ASAR --> LNX
+    ASAR --> AH
+    AH --> MAC
+    AH --> WIN
+    AH --> LNX
     ASAR --> UPD
 ```
 
@@ -1006,7 +1011,7 @@ flowchart LR
 
 **全量更新**（[updater-app.md](updater-app.md)）：electron-updater 只在打包后、并且存在 `app-update.yml`（即配置了 `publish`）时启用。启用后启动 10s 检查一次，之后每 6 小时检查一次，自动下载，退出时安装，不强制更新。当前 `publish: null`，更新状态为 `disabled`。
 
-**增量更新**（[updater-patch.md](updater-patch.md)）：只替换应用代码（app.asar），Electron 不变。主进程（`src/main/update`）按 `https://cntower.org.cn/youtube/update.json` 的灰度配置下载新版本的 app.asar 到 `userData/Resource`；下次启动时入口 `app/index.js`（`package.json` 的 `main`）判断要加载增量包还是安装包的 `app/main/index.js`。`dist/update-<平台>-v<版本>.zip`（如 `update-mac-v0.1.0.zip`）就是发布用的增量包，每个平台一个。
+**增量更新**（[updater-patch.md](updater-patch.md)）：只替换应用代码（app.asar），Electron 不变。主进程（`src/main/update`）按 `https://cntower.org.cn/youtube/update.json` 的灰度配置下载新版本的 app.asar 到 `userData/Resource`；下次启动时入口 `app/index.js`（`package.json` 的 `main`）判断要加载增量包还是安装包的 `app/main/index.js`。`dist/update-<平台>-v<版本>.zip`（如 `update-mac-v0.1.0.zip`）就是发布用的增量包，每个平台一个。打包时 `afterPack` 在 `app.asar` 同目录生成 `app.hash`（SHA-256），入口用安装包版本和这个哈希识别覆盖安装，不再依赖可能被软件管家改动的 ctime。
 
 ---
 
