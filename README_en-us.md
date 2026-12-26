@@ -120,13 +120,22 @@ Switch modes in Settings at any time. The current video continues from the same 
 
 ## Download
 
-Get the installer for your platform from [Releases](https://github.com/CN-Tower/youtube-desktop/releases/latest):
+Get the installer for your platform from [Releases](https://github.com/CN-Tower/youtube-desktop/releases/latest), or download v1.0.5 directly:
 
-| Platform | Architecture | Package | Status |
-| --- | --- | --- | --- |
-| macOS 12 or later | Apple Silicon (arm64) / Intel (x64) | `YouTubeDesktop-macos-v<version>-<arch>.dmg`, where arch is `arm64`, `x64`, or `universal` (runs on both, about twice the size) | ✅ Tested |
-| Windows 10 / 11 | x64 / arm64 | `YouTubeDesktop-windows-v<version>-<arch>.exe` (NSIS installer, install location selectable) | 🧪 Not yet tested on real hardware |
-| Linux | x64 / arm64 | `YouTubeDesktop-linux-v<version>-x86_64.AppImage`, `YouTubeDesktop-linux-v<version>-amd64.deb`; for arm64, `-arm64.AppImage` and `-arm64.deb` | 🧪 Not yet tested on real hardware |
+| Platform | Package | Status |
+| --- | --- | --- |
+| macOS 12 or later (Apple silicon) | [YouTubeDesktop-macos-v1.0.5-arm64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-macos-v1.0.5-arm64.dmg) | ✅ Tested |
+| macOS 12 or later (Intel chip) | [YouTubeDesktop-macos-v1.0.5-x64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-macos-v1.0.5-x64.dmg) | ✅ Tested |
+| macOS 12 or later (universal, about twice the size) | [YouTubeDesktop-macos-v1.0.5-universal.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-macos-v1.0.5-universal.dmg) | ✅ Tested |
+| Windows 10 / 11 (x64) | [YouTubeDesktop-windows-v1.0.5-x64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-windows-v1.0.5-x64.exe) | ✅ Tested |
+| Windows 10 / 11 (ARM) | [YouTubeDesktop-windows-v1.0.5-arm64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-windows-v1.0.5-arm64.exe) | ✅ Tested |
+| Windows 10 / 11 (x64 and ARM combined, about twice the size) | [YouTubeDesktop-windows-v1.0.5.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-windows-v1.0.5.exe) | ✅ Tested |
+| Linux (x64, AppImage) | [YouTubeDesktop-linux-v1.0.5-x86_64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-linux-v1.0.5-x86_64.AppImage) | ✅ Tested |
+| Linux (x64, deb) | [YouTubeDesktop-linux-v1.0.5-amd64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-linux-v1.0.5-amd64.deb) | ✅ Tested |
+| Linux (arm64, AppImage) | [YouTubeDesktop-linux-v1.0.5-arm64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-linux-v1.0.5-arm64.AppImage) | ✅ Tested |
+| Linux (arm64, deb) | [YouTubeDesktop-linux-v1.0.5-arm64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-linux-v1.0.5-arm64.deb) | ✅ Tested |
+
+Windows installers are NSIS installers with a selectable install location.
 
 <details>
 <summary><b>macOS says the app "is damaged" or "the developer cannot be verified"</b></summary>

@@ -120,13 +120,22 @@ YouTube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改�
 
 ## 下载安装
 
-到 [Releases](https://github.com/CN-Tower/youtube-desktop/releases/latest) 下载对应平台的安装包：
+到 [Releases](https://github.com/CN-Tower/youtube-desktop/releases/latest) 下载对应平台的安装包，或直接下载当前版本 v1.0.5：
 
-| 平台 | 架构 | 安装包 | 状态 |
-| --- | --- | --- | --- |
-| macOS 12 及以上 | Apple Silicon（arm64）/ Intel（x64） | `YouTubeDesktop-macos-v<版本>-<架构>.dmg`，架构为 `arm64`、`x64` 或 `universal`（两种芯片通用，体积约为两倍） | ✅ 已测试 |
-| Windows 10 / 11 | x64 / arm64 | `YouTubeDesktop-windows-v<版本>-<架构>.exe`（NSIS 安装程序，可选择安装目录） | ✅ 已测试 |
-| Linux | x64 / arm64 | `YouTubeDesktop-linux-v<版本>-x86_64.AppImage`、`YouTubeDesktop-linux-v<版本>-amd64.deb`；arm64 为 `-arm64.AppImage`、`-arm64.deb` | ✅ x64 已测试，arm64 未实机测试 |
+| 平台 | 安装包 | 状态 |
+| --- | --- | --- |
+| macOS 12 及以上（Apple 芯片） | [YouTubeDesktop-macos-v1.0.5-arm64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-macos-v1.0.5-arm64.dmg) | ✅ 已测试 |
+| macOS 12 及以上（Intel 芯片） | [YouTubeDesktop-macos-v1.0.5-x64.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-macos-v1.0.5-x64.dmg) | ✅ 已测试 |
+| macOS 12 及以上（两种芯片通用，体积约为两倍） | [YouTubeDesktop-macos-v1.0.5-universal.dmg](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-macos-v1.0.5-universal.dmg) | ✅ 已测试 |
+| Windows 10 / 11（x64） | [YouTubeDesktop-windows-v1.0.5-x64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-windows-v1.0.5-x64.exe) | ✅ 已测试 |
+| Windows 10 / 11（ARM） | [YouTubeDesktop-windows-v1.0.5-arm64.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-windows-v1.0.5-arm64.exe) | ✅ 已测试 |
+| Windows 10 / 11（x64 和 ARM 通用，体积约为两倍） | [YouTubeDesktop-windows-v1.0.5.exe](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-windows-v1.0.5.exe) | ✅ 已测试 |
+| Linux（x64，AppImage） | [YouTubeDesktop-linux-v1.0.5-x86_64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-linux-v1.0.5-x86_64.AppImage) | ✅ 已测试 |
+| Linux（x64，deb） | [YouTubeDesktop-linux-v1.0.5-amd64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-linux-v1.0.5-amd64.deb) | ✅ 已测试 |
+| Linux（arm64，AppImage） | [YouTubeDesktop-linux-v1.0.5-arm64.AppImage](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-linux-v1.0.5-arm64.AppImage) | ✅ 已测试 |
+| Linux（arm64，deb） | [YouTubeDesktop-linux-v1.0.5-arm64.deb](https://github.com/CN-Tower/youtube-desktop/releases/download/v1.0.5/YouTubeDesktop-linux-v1.0.5-arm64.deb) | ✅ 已测试 |
+
+Windows 安装包为 NSIS 安装程序，可选择安装目录。
 
 <details>
 <summary><b>macOS 提示"已损坏，无法打开"或"无法验证开发者"</b></summary>
