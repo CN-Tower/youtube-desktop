@@ -134,6 +134,7 @@ tests/unit/   src/shared 的单元测试
 - 没有关联技术方案的代码改动，改动说明写到 `changes/` 下，文件名为 `YYYY-MM-DD-<改动名>.md`，改动名用英文短横线命名，如 `changes/2026-12-25-main-window-icons.md`。内容和 `_changes` 文件一样，写改动说明和改动清单。
 - 新增功能和 Bug 修复要更新 `CHANGELOG.md`。
 - `CHANGELOG.md` 按 `package.json` 的 `version` 填版本标题（如 `## v1.0.5`），不放“未发布”小节；当前改动记在当前版本下。补写旧版本时按实际发布的版本分到各自的标题（如 `## v1.0.3`、`## v1.0.4`、`## v1.0.5`），可对照 git tag 和 `docs/release-notes.md`。
+- 更新 `docs/release-notes.md` 的版本发布说明时，同时更新三份 README「下载安装」里的下载表格，填上该版本的安装包下载链接（以 `docs/release-notes.md` 中该版本的下载链接表为准）。
 - 改动了结构、流程、IPC 契约或安全措施时，同步更新 `docs/architecture.md` 对应章节。
 - 用户可见的功能变化要同步三份 README：`README.md`（简体）、`README_zh-tw.md`（繁体）、`README_en-us.md`（英文），必要时也更新 `app/README.md`。
 - 提交信息沿用 `feat:` / `fix:` / `chore:` 前缀加简短描述。
