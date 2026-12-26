@@ -113,7 +113,7 @@ YouTube Desktop 直接加载 YouTube 官方网页，不替换播放器，不改�
 
 ### 安全与隐私
 
-- 网页运行在 `contextIsolation` + `sandbox` 中，不向页面暴露任何 Node.js 或 Electron 接口。
+- 网页运行在 `contextIsolation` 中，不向页面暴露任何 Node.js 或 Electron 接口。为避免部分 Windows 用户（尤其是装在 D 盘等非系统盘时）启动失败，客户端启动时带 `--no-sandbox`，不启用 Chromium 的系统级沙箱。
 - 主进程按页面角色、frame 和来源地址校验每一次 IPC 调用；带地址的请求会重新分类，只接受 YouTube 视频地址。
 - 只放行全屏、剪贴板写入和 DRM 三项网页权限，通知、定位、摄像头、麦克风一律拒绝。
 - 设置、Cookie 和日志都只保存在本机。

@@ -479,8 +479,9 @@ flowchart TD
     P6 --> R1
 ```
 
-顺序上有四处约束：
+启动顺序上有这些约束：
 
+- `--no-sandbox` 在 `src/main/index.ts` 顶层、app ready 之前追加（所有平台）：部分用户把客户端装在 D 盘时打不开，加这个参数后才能启动（2026-12 用户反馈，根因未确认）。页面侧的 `contextIsolation`、`sandbox`、`nodeIntegration: false`、IPC 校验都不变，见第 8 节。
 - 禁用 GPU 必须在 app ready 之前。`protocol.registerSchemesAsPrivileged`（`ytdc-media`）也必须在 app ready 之前，而且整个应用只能调用一次，放在 `src/main/index.ts` 顶层。
 - Windows 上启动时（app ready 前）把 `CalculateNativeWinOcclusion` 追加到已有的 `disable-features` 里，并加上 `disable-backgrounding-occluded-windows`、`disable-renderer-backgrounding`：关闭 Chromium 的原生窗口遮挡检测和遮挡后的后台化，窗口被别的程序盖住也继续渲染完整页面。主窗口重新获得焦点时 `webContents.invalidate()`，主页面 `did-finish-load` 后 800ms 调一次 `nudgeMainWindowRepaint()` 主动整窗重绘（方案 9.7 第 8 条）。
 - `DownloadService.init()` 在 `registerIpc()` 之前：下载记录同步读出，页面加载时就能 `download:list`；组件状态在后台读，`download:components` 等它读完。
@@ -913,6 +914,8 @@ flowchart LR
 | 本地页面加载远程内容 | 本地播放页的 CSP 没有脚本来源，只放行 `data:` 图片和 `ytdc-media:` 媒体；下载管理是主页面上的 modal，在启动页、网络错误页上打开时缩略图用 `download:thumb` 的 data URL |
 
 有意接受的取舍：内置浏览器的内容视图和主界面共用 `persist:youtube`，按需求共享登录态，没有做分区隔离（方案 17.8）。这和普通浏览器的 Cookie 行为一致。
+
+Chromium 的系统级沙箱在启动时用 `--no-sandbox` 关闭（2026-12-26，所有平台）：部分用户把客户端装在 D 盘时打不开，加这个参数后才能启动（根因未确认）。`contextIsolation`、`webPreferences.sandbox`、`nodeIntegration: false` 和 IPC 校验都不变，页面仍然拿不到 Node.js / Electron 接口；失去的是渲染进程的操作系统级沙箱保护。
 
 ---
 

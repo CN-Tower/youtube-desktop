@@ -44,6 +44,11 @@ import {
 import { PlayerManager } from './windows/player-host'
 import { initZoom, onZoomApplied, zoomPercent } from './zoom'
 
+// 部分用户把客户端装在 D 盘时打不开，加上 --no-sandbox 才能启动（2026-12 用户反馈）。
+// Chromium 的启动参数，必须在 app ready 之前追加；所有平台统一加，不区分安装位置。
+// 页面侧的 contextIsolation、sandbox、nodeIntegration: false 和 IPC 校验都不变，失去的是 Chromium 的系统级沙箱。
+app.commandLine.appendSwitch('no-sandbox')
+
 // 开发时可以用 YTDC_USER_DATA 指定独立的数据目录（测试、并行调试用）
 if (IS_DEV && process.env.YTDC_USER_DATA) app.setPath('userData', process.env.YTDC_USER_DATA)
 // 开发时可以用 YTDC_DEBUG_PORT 打开 Chromium 远程调试端口（只监听 127.0.0.1），自动化验证用

@@ -113,7 +113,7 @@ Switch modes in Settings at any time. The current video continues from the same 
 
 ### Security and privacy
 
-- Web pages run with `contextIsolation` and `sandbox`. No Node.js or Electron API is exposed to them.
+- Web pages run with `contextIsolation`; no Node.js or Electron API is exposed to them. To avoid startup failures for some Windows users (especially when installed on a non-system drive such as D:), the client starts with `--no-sandbox`, disabling Chromium's OS-level sandbox.
 - The main process checks every IPC call against the page's role, frame and origin. Requests that carry a URL are re-classified, and only YouTube video URLs are accepted.
 - Only three web permissions are granted: fullscreen, clipboard write and DRM. Notifications, location, camera and microphone are always denied.
 - Settings, cookies and logs stay on your machine.
