@@ -68,6 +68,7 @@
   "patchReadyHint": "新版本(v{version})已就绪，重启生效",
   "patchReadyVersion": "新版本 {version} 已就绪，重启生效",
   "patchRestart": "立即重启",
+  "restartUpdate": "重启更新",
   "patchApplied": "版本已更新到 v{version}",
   "restart": "重启",
   "licenses": "开源许可",

@@ -119,6 +119,18 @@
   text-overflow: ellipsis;
 }
 
+.head-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 10px;
+  margin-left: 12px;
+}
+
+.head-update {
+  gap: 6px;
+}
+
 .icon-btn {
   display: inline-flex;
   align-items: center;

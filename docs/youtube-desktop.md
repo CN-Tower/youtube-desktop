@@ -1466,10 +1466,10 @@ function closePlayer() {                        // 关闭当前页、悬浮窗�
 | `app:theme` | 页面 → 主进程 | `'dark' \| 'light'` | main、player | 记录当前主题，更新窗口和单窗口播放视图的背景色 |
 | `app:check-update` | 页面 → 主进程 | - | main | 设置 modal 的"检查更新" |
 | `app:install-update` | 页面 → 主进程 | - | main | 下载完成后重启并安装更新 |
-| `app:restart` | 页面 → 主进程 | - | main | 设置底部"重启客户端"、"关于"里增量更新的"立即重启"：`app.relaunch()` + `app.exit(0)` |
+| `app:restart` | 页面 → 主进程 | - | main | 设置底部"重启客户端"、设置弹窗顶部"重启更新"、"关于"里增量更新的"立即重启"：`app.relaunch()` + `app.exit(0)` |
 | `app:patch-status` | 页面 → 主进程 | - | main | 增量更新状态 `{ ready, version? }`：主页面加载、设置弹窗挂载时读取 |
 | `app:patch-applied` | 页面 → 主进程 | - | main | 增量更新后第一次启动时返回新版本号，只返回一次，其它情况返回空字符串：主页面提示"版本已更新到 vx"（docs/updater-patch.md） |
-| `patch:status` | 主进程 → 页面 | `{ ready, version? }` | - | 增量包下载好（或被撤回）时推送给主页面：设置按钮的小红点和弹出提示、"关于"里的小红点和提示 |
+| `patch:status` | 主进程 → 页面 | `{ ready, version? }` | - | 增量包下载好（或被撤回）时推送给主页面：设置按钮的小红点和弹出提示、设置弹窗顶部的"重启更新"按钮、"关于"里的小红点和提示 |
 | `app:open-folder` | 页面 → 主进程 | `{ folder: 'userData' \| 'logs' }` | main | 设置"开发"分组：用系统文件管理器打开目录，返回 `{ ok, error? }`（17.10） |
 | `account:get` | 页面 → 主进程 | - | main | 返回 `{ signedIn, browser, task }`（17.9） |
 | `account:sign-in` | 页面 → 主进程 | - | main | 默认登录方式：打开独立登录窗口 |
@@ -1685,7 +1685,7 @@ electron-vite 三个构建目标：
 ### 13.4 更新
 
 - electron-updater，全量更新；启动 10s 后检查一次，之后每 6 小时检查一次。流程、发布步骤见 [updater-app.md](updater-app.md)。
-- 下载完成后在设置 modal 的"关于"中提示重启；不强制更新。
+- 下载完成后在设置 modal 顶部和"关于"中提示重启；不强制更新。
 - 增量更新（只替换 app.asar，Electron 不变）：按 `https://cntower.org.cn/youtube/update.json` 灰度下载增量包（`update-<平台>-v<版本>.zip`），下次启动生效，流程和字段见 [updater-patch.md](updater-patch.md)。
 
 ### 13.5 单实例与启动参数

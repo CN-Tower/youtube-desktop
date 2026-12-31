@@ -68,6 +68,7 @@
   "patchReadyHint": "A new version (v{version}) is ready. Restart to apply.",
   "patchReadyVersion": "Version {version} is ready. Restart to apply.",
   "patchRestart": "Restart now",
+  "restartUpdate": "Restart to update",
   "patchApplied": "Updated to v{version}",
   "restart": "Restart",
   "licenses": "Open-source licenses",

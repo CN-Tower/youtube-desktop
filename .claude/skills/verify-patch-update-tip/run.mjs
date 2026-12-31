@@ -56,6 +56,28 @@ try {
   await mainWin.evaluate((bw) => bw.setSize(1200, 800))
   await sleep(800)
   const push = (s) => mainWin.evaluate((bw, s) => bw.webContents.send('patch:status', s), s)
+  // 设置 modal 在 closed Shadow DOM 里，page.evaluate 读不到；CDP 的 DOM 树能穿透，用来检查顶部的"重启更新"
+  const cdp = await main.context().newCDPSession(main)
+  await cdp.send('DOM.enable')
+  const findNode = (node, pred) => {
+    if (pred(node)) return node
+    for (const child of [...(node.children ?? []), ...(node.shadowRoots ?? [])]) {
+      const hit = findNode(child, pred)
+      if (hit) return hit
+    }
+    return null
+  }
+  const textOf = (n) => (n.nodeType === 3 ? n.nodeValue : (n.children ?? []).map(textOf).join(''))
+  const headUpdateButton = async () => {
+    const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true })
+    const btn = findNode(root, (n) => (n.attributes ?? []).some((a) => a.includes('head-update')))
+    if (!btn) return null
+    const path = findNode(btn, (n) => n.localName === 'path')
+    return {
+      text: textOf(btn).trim(),
+      icon: path?.attributes?.[path.attributes.indexOf('d') + 1] === 'M16 18v2H8v-2h8zm-4-14l-6 6h4v6h4v-6h4l-6-6z',
+    }
+  }
   const state = () =>
     main.evaluate(() => {
       const btn = document.querySelector('#ytdc-nav [data-action="settings"]')
@@ -78,7 +100,7 @@ try {
 
   // 1. 页面加载时已就绪：只显示小红点，不弹出
   let s = await state()
-  check('header 没有更新按钮，按钮组只有五个', !s.updateBtn && s.navButtons === 5, s)
+  check('header 没有更新按钮', !s.updateBtn, s)
   check('加载时已就绪：设置按钮有小红点', !!s.hasDot && s.desc === '新版本已就绪', s)
   check('加载时已就绪：不自动弹出', !s.open, s)
   await shot(main, '1-loaded', { x: 0, y: 0, width: 700, height: 200 })
@@ -106,6 +128,8 @@ try {
   s = await state()
   const modalOpen = await main.evaluate(() => document.getElementById('ytdc-settings-host')?.style.display !== 'none')
   check('点设置按钮：popover 关闭、设置打开', !s.open && modalOpen, { open: s.open, modalOpen })
+  const headBtn = await headUpdateButton()
+  check('设置弹窗顶部有"重启更新"按钮和升级图标', headBtn?.text === '重启更新' && headBtn.icon, headBtn)
 
   // 5. 设置打开着时推送：不弹出
   await push({ ready: true, version: '9.9.11' })
@@ -142,6 +166,7 @@ try {
   await mainWin.evaluate((bw) => bw.webContents.send('settings:open', { tab: 'about' }))
   await sleep(600)
   await shot(main, '5-settings-about-cleared')
+  check('撤回：设置弹窗顶部的"重启更新"按钮消失', (await headUpdateButton()) === null)
 } finally {
   await app.close().catch(() => {})
   fs.rmSync(dir, { recursive: true, force: true })
