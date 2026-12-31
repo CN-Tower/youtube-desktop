@@ -6,7 +6,7 @@
 /** 首页每行视频数的断点（home-grid 1.2）：从大到小排列，判断宽度不小于 minWidth 时取对应列数 */
 export const HOME_GRID_BREAKPOINTS: ReadonlyArray<readonly [minWidth: number, columns: number]> = [
   [1500, 5],
-  [1200, 4],
+  [1100, 4],
 ]
 
 /** 判断宽度小于所有断点时的列数 */

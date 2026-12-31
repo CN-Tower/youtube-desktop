@@ -10,12 +10,12 @@
  * 首帧兜底：--ytdc-home-columns 还没写进页面时，按 YouTube 默认菜单状态（1313px 起常驻 240px）和 1.2 的规则给值，
  * 避免骨架先画一次默认 3 列。变量写入后优先用变量。
  */
-@media (min-width: 1200px) and (max-width: 1312px) {
+@media (min-width: 1100px) and (max-width: 1312px) {
   html {
     --ytdc-home-skeleton-columns-fallback: 4;
   }
 }
-@media (min-width: 1440px) and (max-width: 1739px) {
+@media (min-width: 1340px) and (max-width: 1739px) {
   html {
     --ytdc-home-skeleton-columns-fallback: 4;
   }
