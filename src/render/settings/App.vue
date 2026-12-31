@@ -680,21 +680,19 @@ const componentsChecked = computed(() => {
             <p>{{ subtitle }}</p>
           </div>
         </div>
-        <div class="head-actions">
-          <!-- 增量包已就绪：所有分组顶部都能直接重启更新，不用先切到“关于” -->
-          <button v-if="patch.ready" type="button" class="btn primary head-update" @click="restartApp()">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path :d="ICONS.upgrade" fill="currentColor" /></svg>
-            {{ t('restartUpdate') }}
-          </button>
-          <button class="icon-btn" type="button" :title="t('close')" :aria-label="t('close')" @click="api.close()">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-              />
-            </svg>
-          </button>
-        </div>
+        <!-- 增量包已就绪：所有分组顶部都能直接重启更新，不用先切到“关于” -->
+        <button v-if="patch.ready" type="button" class="btn head-update" @click="restartApp()">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path :d="ICONS.upgrade" fill="currentColor" /></svg>
+          {{ patch.version ? t('restartUpdateVersion', { version: patch.version }) : t('restartUpdate') }}
+        </button>
+        <button class="icon-btn head-close" type="button" :title="t('close')" :aria-label="t('close')" @click="api.close()">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+            />
+          </svg>
+        </button>
       </header>
 
       <div class="body">

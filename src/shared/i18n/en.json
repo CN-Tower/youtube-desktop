@@ -69,6 +69,7 @@
   "patchReadyVersion": "Version {version} is ready. Restart to apply.",
   "patchRestart": "Restart now",
   "restartUpdate": "Restart to update",
+  "restartUpdateVersion": "Restart to update (v{version})",
   "patchApplied": "Updated to v{version}",
   "restart": "Restart",
   "licenses": "Open-source licenses",

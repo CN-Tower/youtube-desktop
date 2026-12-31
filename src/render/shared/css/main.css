@@ -361,14 +361,14 @@ html[dark] #ytdc-update-tip {
 }
 .ytdc-update-tip-btn:hover { background: rgba(0, 0, 0, 0.1); }
 .ytdc-update-tip-btn:focus-visible { box-shadow: 0 0 0 2px #065fd4; }
-.ytdc-update-tip-btn.ytdc-primary { background: #0f0f0f; color: #fff; }
-.ytdc-update-tip-btn.ytdc-primary:hover { background: #272727; }
+.ytdc-update-tip-btn.ytdc-primary { background: #ff0033; color: #fff; }
+.ytdc-update-tip-btn.ytdc-primary:hover { background: #e6002e; }
 .ytdc-update-tip-btn:disabled { opacity: 0.5; cursor: default; }
 html[dark] .ytdc-update-tip-btn { background: rgba(255, 255, 255, 0.1); color: #f1f1f1; }
 html[dark] .ytdc-update-tip-btn:hover { background: rgba(255, 255, 255, 0.2); }
 html[dark] .ytdc-update-tip-btn:focus-visible { box-shadow: 0 0 0 2px #3ea6ff; }
-html[dark] .ytdc-update-tip-btn.ytdc-primary { background: #f1f1f1; color: #0f0f0f; }
-html[dark] .ytdc-update-tip-btn.ytdc-primary:hover { background: #d9d9d9; }
+html[dark] .ytdc-update-tip-btn.ytdc-primary { background: #ff4d68; color: #fff; }
+html[dark] .ytdc-update-tip-btn.ytdc-primary:hover { background: #ff3355; }
 
 /* ===== 主窗口不播放（docs 7.9）===== */
 ytd-video-preview,

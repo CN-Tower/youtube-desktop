@@ -69,6 +69,7 @@
   "patchReadyVersion": "新版本 {version} 已就緒，重新啟動後生效",
   "patchRestart": "立即重新啟動",
   "restartUpdate": "重新啟動以更新",
+  "restartUpdateVersion": "重新啟動以更新(v{version})",
   "patchApplied": "版本已更新至 v{version}",
   "restart": "重新啟動",
   "licenses": "開放原始碼授權",

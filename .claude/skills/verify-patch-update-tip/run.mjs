@@ -59,6 +59,7 @@ try {
   // 设置 modal 在 closed Shadow DOM 里，page.evaluate 读不到；CDP 的 DOM 树能穿透，用来检查顶部的"重启更新"
   const cdp = await main.context().newCDPSession(main)
   await cdp.send('DOM.enable')
+  await cdp.send('CSS.enable')
   const findNode = (node, pred) => {
     if (pred(node)) return node
     for (const child of [...(node.children ?? []), ...(node.shadowRoots ?? [])]) {
@@ -73,9 +74,22 @@ try {
     const btn = findNode(root, (n) => (n.attributes ?? []).some((a) => a.includes('head-update')))
     if (!btn) return null
     const path = findNode(btn, (n) => n.localName === 'path')
+    const head = findNode(root, (n) => n.localName === 'header' && (n.attributes ?? []).some((a) => a === 'head'))
+    const center = async (nodeId) => {
+      const { model } = await cdp.send('DOM.getBoxModel', { nodeId })
+      return (model.content[0] + model.content[4]) / 2
+    }
+    const [btnCenter, headCenter] = await Promise.all([center(btn.nodeId), center(head.nodeId)])
+    const { computedStyle } = await cdp.send('CSS.getComputedStyleForNode', { nodeId: btn.nodeId })
+    const style = Object.fromEntries(computedStyle.map((s) => [s.name, s.value]))
     return {
       text: textOf(btn).trim(),
       icon: path?.attributes?.[path.attributes.indexOf('d') + 1] === 'M16 18v2H8v-2h8zm-4-14l-6 6h4v6h4v-6h4l-6-6z',
+      offset: Math.round(btnCenter - headCenter),
+      bg: style['background-color'],
+      borderWidth: style['border-top-width'],
+      borderColor: style['border-top-color'],
+      textColor: style.color,
     }
   }
   const state = () =>
@@ -95,6 +109,8 @@ try {
         btnCenter: Math.round(b.left + b.width / 2),
         tipCenter: Math.round(t.left + t.width / 2),
         gap: Math.round(t.top - b.bottom),
+        restartBg: getComputedStyle(tip.querySelector('.ytdc-primary')).backgroundColor,
+        restartColor: getComputedStyle(tip.querySelector('.ytdc-primary')).color,
       }
     })
 
@@ -112,6 +128,8 @@ try {
   check('推送就绪：自动弹出', s.open, s)
   check('文案带版本号', s.text === '新版本(v9.9.10)已就绪，重启生效', s.text)
   check('popover 水平居中在设置按钮下方', Math.abs(s.btnCenter - s.tipCenter) <= 1 && s.gap >= 8 && s.gap <= 12, s)
+  const primaryBg = theme === 'dark' ? 'rgb(255, 77, 104)' : 'rgb(255, 0, 51)'
+  check('“重启”按钮用主色', s.restartBg === primaryBg && s.restartColor === 'rgb(255, 255, 255)', s)
   await shot(main, '2-popover', { x: 0, y: 0, width: 700, height: 260 })
 
   // 3. 点其它位置关闭；小红点保留
@@ -129,7 +147,17 @@ try {
   const modalOpen = await main.evaluate(() => document.getElementById('ytdc-settings-host')?.style.display !== 'none')
   check('点设置按钮：popover 关闭、设置打开', !s.open && modalOpen, { open: s.open, modalOpen })
   const headBtn = await headUpdateButton()
-  check('设置弹窗顶部有"重启更新"按钮和升级图标', headBtn?.text === '重启更新' && headBtn.icon, headBtn)
+  check(
+    '设置弹窗顶部居中显示空心主色的带版本号和升级图标的"重启更新"按钮',
+    /^重启更新\(v\d+\.\d+\.\d+\)$/.test(headBtn?.text ?? '') &&
+      headBtn.icon &&
+      Math.abs(headBtn.offset) <= 1 &&
+      headBtn.bg === 'rgba(0, 0, 0, 0)' &&
+      headBtn.borderWidth === '1px' &&
+      headBtn.borderColor === (theme === 'dark' ? 'rgb(255, 77, 104)' : 'rgb(255, 0, 51)') &&
+      headBtn.textColor === (theme === 'dark' ? 'rgb(255, 77, 104)' : 'rgb(255, 0, 51)'),
+    headBtn,
+  )
 
   // 5. 设置打开着时推送：不弹出
   await push({ ready: true, version: '9.9.11' })
